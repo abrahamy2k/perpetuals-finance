@@ -1,0 +1,202 @@
+import Foundation
+import XCTest
+
+@testable import TradingCore
+
+/// Every figure quoted in the product copy, produced by the core and its formatters.
+final class CopyFiguresTests: XCTestCase {
+    private struct MarketRow {
+        let symbol: String
+        let price: String
+        let change: String
+        let maxLeverage: String
+    }
+
+    private struct PositionRow {
+        let pnl: String
+        let returnOnMargin: String
+        let liquidation: String
+        let distance: String
+    }
+
+    private let rules = TradingRules.demo
+
+    private func solPreview(
+        margin: Decimal = 70,
+        leverage: Int = 5,
+        price: String = "187.01",
+        kind: OrderKind = .market
+    ) throws -> OrderPreview {
+        var sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        sol.price = .exact(price)
+        let ticket = OrderTicket(market: sol, direction: .long, kind: kind, margin: margin, leverage: leverage)
+        return OrderPreview(ticket: ticket, margin: margin, rules: rules)
+    }
+
+    /// "Liquidation price $150.54 · 19.5% below" and "you lose your $70.00 margin".
+    func testTicketLiquidationLine() throws {
+        let preview = try solPreview()
+        XCTAssertEqual(NumberFormat.price(preview.liquidationPrice), "$150.54")
+        XCTAssertEqual(NumberFormat.distancePercent(preview.distanceToLiquidation), "19.5%")
+        XCTAssertEqual(NumberFormat.dollars(preview.margin), "$70.00")
+    }
+
+    /// "At 25X, a 3.5% drop closes this position."
+    func testHighLeverageNotice() throws {
+        let preview = try solPreview(leverage: 25)
+        XCTAssertEqual(NumberFormat.leverage(preview.leverage), "25X")
+        XCTAssertEqual(NumberFormat.distancePercent(preview.distanceToLiquidation), "3.5%")
+        XCTAssertEqual(NumberFormat.dollars(preview.size), "$1,750.00")
+        XCTAssertEqual(NumberFormat.price(preview.liquidationPrice), "$180.46")
+    }
+
+    /// "You have $1,950.14 available." and "The smallest position is $10.00."
+    func testTicketIssuesCarryTheirFigures() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        let above = TicketValidator.evaluate(
+            OrderTicket(market: sol, direction: .long, margin: 2000, leverage: 5),
+            available: DemoData.account.available,
+            rules: rules
+        )
+        guard case .aboveAvailable(let available)? = above.issues.first else {
+            return XCTFail("Expected above available, got \(above.issues)")
+        }
+        XCTAssertEqual(NumberFormat.dollars(available), "$1,950.14")
+
+        let below = TicketValidator.evaluate(
+            OrderTicket(market: sol, direction: .long, margin: 1, leverage: 5),
+            available: DemoData.account.available,
+            rules: rules
+        )
+        guard case .belowMinimum(let minimum)? = below.issues.first else {
+            return XCTFail("Expected below minimum, got \(below.issues)")
+        }
+        XCTAssertEqual(NumberFormat.dollars(minimum), "$10.00")
+    }
+
+    /// "Your position is liquidated at $150.54, before this stop loss. Set it above $150.54."
+    func testStopLossTooFar() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        let ticket = OrderTicket(
+            market: sol, direction: .long, margin: 70, leverage: 5, autoClose: AutoClose(stopLoss: 150)
+        )
+        let state = TicketValidator.evaluate(ticket, available: DemoData.account.available, rules: rules)
+        guard case .stopLossBeyondLiquidation(let liquidation)? = state.issues.first else {
+            return XCTFail("Expected the stop loss to be blocked, got \(state.issues)")
+        }
+        XCTAssertEqual(NumberFormat.price(liquidation), "$150.54")
+    }
+
+    /// "Review order · Open long · $70": the button repeats the amount as typed.
+    func testReviewButtonShowsTheAmountAsTyped() {
+        var input = AmountInput()
+        input.press(.digit(7))
+        input.press(.digit(0))
+        XCTAssertEqual(input.display, "$70")
+    }
+
+    /// "SOL moved to $187.34 while you were reviewing. Your liquidation price is now $150.81."
+    func testPriceMovedDuringReview() throws {
+        let moved = try solPreview(price: "187.34")
+        XCTAssertEqual(NumberFormat.price(moved.entryPrice), "$187.34")
+        XCTAssertEqual(NumberFormat.price(moved.liquidationPrice), "$150.81")
+    }
+
+    /// "Long SOL opened. $350.00 at $187.01. Liquidation at $150.54."
+    func testPositionOpened() throws {
+        let preview = try solPreview()
+        XCTAssertEqual(NumberFormat.dollars(preview.size), "$350.00")
+        XCTAssertEqual(NumberFormat.price(preview.entryPrice), "$187.01")
+        XCTAssertEqual(NumberFormat.price(preview.liquidationPrice), "$150.54")
+        XCTAssertEqual(NumberFormat.quantity(preview.quantity, asset: "SOL"), "1.8716 SOL")
+        XCTAssertEqual(NumberFormat.dollars(preview.fee), "$0.18")
+    }
+
+    /// "Limit order placed. Opens when SOL reaches $180.00."
+    func testLimitPlaced() throws {
+        let preview = try solPreview(kind: .limit(price: 180))
+        XCTAssertEqual(NumberFormat.price(preview.entryPrice), "$180.00")
+    }
+
+    /// "DOGE long is 4.3% from liquidation." and "SOL long is 2.6% from liquidation at $146.83."
+    func testAlerts() throws {
+        let doge = try XCTUnwrap(DemoData.snapshots.first { $0.position.id == "demo-doge-long" })
+        XCTAssertEqual(NumberFormat.distancePercent(doge.risk.distanceToLiquidation), "4.3%")
+
+        let sol = try XCTUnwrap(DemoData.positions.first { $0.id == "demo-sol-long" })
+        let danger = sol.snapshot(markPrice: .exact("150.80"), rules: rules)
+        XCTAssertEqual(NumberFormat.distancePercent(danger.risk.distanceToLiquidation), "2.6%")
+        XCTAssertEqual(NumberFormat.price(danger.liquidationPrice), "$146.83")
+        XCTAssertEqual(NumberFormat.signedDollars(danger.unrealisedPnL), "\u{2212}$60.64")
+        XCTAssertEqual(NumberFormat.signedPercent(danger.returnOnMargin), "\u{2212}86.62%")
+    }
+
+    /// "SOL long was liquidated at $146.83. You lost the $70.00 margin on this position."
+    func testLiquidated() throws {
+        let sol = try XCTUnwrap(DemoData.positions.first { $0.id == "demo-sol-long" })
+        let liquidated = sol.snapshot(markPrice: .exact("146.83"), rules: rules)
+        XCTAssertTrue(liquidated.isLiquidated)
+        XCTAssertEqual(NumberFormat.price(liquidated.liquidationPrice), "$146.83")
+        XCTAssertEqual(NumberFormat.dollars(sol.margin), "$70.00")
+    }
+
+    /// Account line: "available $1,950.14 · margin in positions $420.00 · unrealised PnL −$78.39 ·
+    /// total equity $2,291.75".
+    func testAccountLine() {
+        let summary = DemoData.accountSummary
+        XCTAssertEqual(NumberFormat.dollars(summary.available), "$1,950.14")
+        XCTAssertEqual(NumberFormat.dollars(summary.marginInPositions), "$420.00")
+        XCTAssertEqual(NumberFormat.signedDollars(summary.unrealisedPnL), "\u{2212}$78.39")
+        XCTAssertEqual(NumberFormat.dollars(summary.equity), "$2,291.75")
+    }
+
+    /// Market list and SOL stats as the specification writes them.
+    func testMarketRows() throws {
+        let expected = [
+            MarketRow(symbol: "BTC-USD", price: "$118,142.72", change: "+1.12%", maxLeverage: "80X"),
+            MarketRow(symbol: "ETH-USD", price: "$3,790.12", change: "+0.90%", maxLeverage: "45X"),
+            MarketRow(symbol: "XRP-USD", price: "$3.52", change: "+0.80%", maxLeverage: "40X"),
+            MarketRow(symbol: "SOL-USD", price: "$187.01", change: "\u{2212}0.75%", maxLeverage: "25X"),
+            MarketRow(symbol: "LTC-USD", price: "$108.52", change: "+0.80%", maxLeverage: "40X"),
+            MarketRow(symbol: "UNI-USD", price: "$10.19", change: "+0.87%", maxLeverage: "40X"),
+            MarketRow(symbol: "ADA-USD", price: "$0.8204", change: "+0.30%", maxLeverage: "20X"),
+            MarketRow(symbol: "TRX-USD", price: "$0.3412", change: "\u{2212}0.11%", maxLeverage: "20X"),
+            MarketRow(symbol: "DOGE-USD", price: "$0.2214", change: "\u{2212}0.31%", maxLeverage: "10X"),
+            MarketRow(symbol: "PENGU-USD", price: "$0.036704", change: "+2.18%", maxLeverage: "5X"),
+        ]
+        XCTAssertEqual(DemoData.markets.map(\.symbol), expected.map(\.symbol))
+        for (market, row) in zip(DemoData.markets, expected) {
+            XCTAssertEqual(NumberFormat.price(market.price), row.price, market.symbol)
+            XCTAssertEqual(NumberFormat.signedPercent(market.change24h), row.change, market.symbol)
+            XCTAssertEqual(NumberFormat.leverage(market.maxLeverage), row.maxLeverage, market.symbol)
+        }
+
+        let stats = DemoData.solStats
+        XCTAssertEqual(NumberFormat.compactDollars(stats.volume24h), "$5.93B")
+        XCTAssertEqual(NumberFormat.price(stats.high24h), "$189.98")
+        XCTAssertEqual(NumberFormat.compactDollars(stats.openInterest), "$1.07B")
+        XCTAssertEqual(NumberFormat.fundingPercent(stats.fundingRatePerHour), "0.0041%")
+    }
+
+    /// Position table rows as displayed.
+    func testPositionRows() throws {
+        let rows: [String: PositionRow] = [
+            "demo-sol-long": PositionRow(
+                pnl: "+$8.85", returnOnMargin: "+12.64%", liquidation: "$146.83", distance: "21.5%"
+            ),
+            "demo-eth-short": PositionRow(
+                pnl: "+$20.45", returnOnMargin: "+13.63%", liquidation: "$4,207.54", distance: "11.0%"
+            ),
+            "demo-doge-long": PositionRow(
+                pnl: "\u{2212}$107.69", returnOnMargin: "\u{2212}53.85%", liquidation: "$0.2118", distance: "4.3%"
+            ),
+        ]
+        for snapshot in DemoData.snapshots {
+            let row = try XCTUnwrap(rows[snapshot.position.id])
+            XCTAssertEqual(NumberFormat.signedDollars(snapshot.unrealisedPnL), row.pnl)
+            XCTAssertEqual(NumberFormat.signedPercent(snapshot.returnOnMargin), row.returnOnMargin)
+            XCTAssertEqual(NumberFormat.price(snapshot.liquidationPrice), row.liquidation)
+            XCTAssertEqual(NumberFormat.distancePercent(snapshot.risk.distanceToLiquidation), row.distance)
+        }
+    }
+}
