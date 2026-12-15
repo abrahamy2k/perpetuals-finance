@@ -1,0 +1,23 @@
+// swift-tools-version: 6.0
+
+import PackageDescription
+
+let package = Package(
+    name: "PerpetualsKit",
+    platforms: [
+        .iOS("26.0"),
+        .macOS(.v14),
+    ],
+    products: [
+        .library(name: "TradingCore", targets: ["TradingCore"]),
+    ],
+    targets: [
+        // Pure Swift on Foundation only, so it builds and tests on Linux as well as Apple platforms.
+        .target(name: "TradingCore"),
+        .testTarget(
+            name: "TradingCoreTests",
+            dependencies: ["TradingCore"]
+        ),
+    ],
+    swiftLanguageModes: [.v6]
+)
