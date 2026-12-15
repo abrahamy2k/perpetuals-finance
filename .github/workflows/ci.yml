@@ -1,0 +1,77 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  PACKAGE_PATH: Packages/PerpetualsKit
+
+jobs:
+  lint:
+    name: Lint
+    runs-on: ubuntu-latest
+    container: ghcr.io/realm/swiftlint:latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: SwiftLint
+        run: swiftlint lint --strict --reporter github-actions-logging
+
+  core-linux:
+    name: Core on Linux
+    runs-on: ubuntu-latest
+    container: swift:6.2-noble
+    steps:
+      - uses: actions/checkout@v4
+      - name: Check formatting
+        run: >
+          swift format lint --strict --recursive
+          App "$PACKAGE_PATH/Package.swift" "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
+      - name: Build
+        run: swift build --package-path "$PACKAGE_PATH" -Xswiftc -warnings-as-errors
+      - name: Test
+        run: swift test --package-path "$PACKAGE_PATH" --parallel
+
+  apple:
+    name: App and all tests on macOS
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v4
+      - name: Select Xcode
+        uses: maxim-lobanov/setup-xcode@v1
+        with:
+          xcode-version: latest-stable
+      - name: Install XcodeGen
+        run: brew install xcodegen
+      - name: Generate project
+        run: xcodegen generate
+      - name: Test package on macOS
+        run: swift test --package-path "$PACKAGE_PATH" --parallel
+      - name: Pick a simulator
+        run: |
+          udid=$(xcrun simctl list devices available --json | python3 -c '
+          import json, sys
+          devices = json.load(sys.stdin)["devices"]
+          print(next(d["udid"] for runtime, items in devices.items() if "iOS" in runtime
+                     for d in items if d["name"].startswith("iPhone")))')
+          echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Build app
+        run: >
+          xcodebuild build
+          -project Perpetuals.xcodeproj -scheme Perpetuals
+          -destination "id=$SIMULATOR_UDID"
+          CODE_SIGNING_ALLOWED=NO
+      - name: Test on iOS Simulator
+        run: >
+          xcodebuild test
+          -project Perpetuals.xcodeproj -scheme Perpetuals
+          -destination "id=$SIMULATOR_UDID"
+          CODE_SIGNING_ALLOWED=NO
