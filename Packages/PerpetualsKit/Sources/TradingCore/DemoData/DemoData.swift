@@ -107,8 +107,11 @@ public enum DemoData {
                 ),
                 marketSymbol: "XRP-USD",
                 amount: TradingMath.realisedPnL(
-                    direction: .long, margin: xrpClosedMargin, leverage: 10,
-                    entryPrice: .exact("3.40"), exitPrice: .exact("3.52"), feeRate: fee
+                    ClosedTrade(
+                        direction: .long, margin: xrpClosedMargin, leverage: 10,
+                        entryPrice: .exact("3.40"), exitPrice: .exact("3.52")
+                    ),
+                    feeRate: fee
                 ).cents
             ),
             ActivityEntry(
@@ -119,8 +122,11 @@ public enum DemoData {
                 ),
                 marketSymbol: "TRX-USD",
                 amount: TradingMath.realisedPnL(
-                    direction: .short, margin: trxStoppedMargin, leverage: 5,
-                    entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412"), feeRate: fee
+                    ClosedTrade(
+                        direction: .short, margin: trxStoppedMargin, leverage: 5,
+                        entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412")
+                    ),
+                    feeRate: fee
                 ).cents
             ),
             ActivityEntry(

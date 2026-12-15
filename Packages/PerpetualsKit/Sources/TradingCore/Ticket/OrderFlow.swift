@@ -59,10 +59,7 @@ public struct OrderFlow: Hashable, Sendable {
             return .submitting(preview)
 
         case (.submitting(let preview), .submissionSucceeded):
-            switch preview.kind {
-            case .market: return .completed(.positionOpened(preview))
-            case .limit: return .completed(.limitOrderPlaced(preview))
-            }
+            return .completed(outcome(for: preview))
 
         case (.submitting(let preview), .submissionFailed):
             return .failed(preview)
@@ -72,6 +69,13 @@ public struct OrderFlow: Hashable, Sendable {
 
         default:
             return state
+        }
+    }
+
+    private func outcome(for preview: OrderPreview) -> OrderOutcome {
+        switch preview.kind {
+        case .market: return .positionOpened(preview)
+        case .limit: return .limitOrderPlaced(preview)
         }
     }
 

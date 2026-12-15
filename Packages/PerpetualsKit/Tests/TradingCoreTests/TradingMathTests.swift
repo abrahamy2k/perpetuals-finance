@@ -167,9 +167,8 @@ final class TradingMathTests: XCTestCase {
     }
 
     func testRealisedPnLChargesTheTakerFeeOnSizeTwice() {
-        let flat = TradingMath.realisedPnL(
-            direction: .long, margin: 70, leverage: 5, entryPrice: price, exitPrice: price, feeRate: rules.takerFeeRate
-        )
+        let trade = ClosedTrade(direction: .long, margin: 70, leverage: 5, entryPrice: price, exitPrice: price)
+        let flat = TradingMath.realisedPnL(trade, feeRate: rules.takerFeeRate)
         XCTAssertEqual(flat, .exact("-0.35"))
     }
 

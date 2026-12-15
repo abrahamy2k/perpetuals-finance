@@ -8,7 +8,7 @@ final class ArchivoTests: XCTestCase {
     private static let weightTag = 0x7767_6874
     private static let widthTag = 0x7764_7468
 
-    override class func setUp() {
+    override static func setUp() {
         super.setUp()
         Archivo.register()
     }

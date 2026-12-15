@@ -145,17 +145,29 @@ public enum TradingMath {
     ///
     /// Both fees are the taker rate on the position size (margin times leverage), as the
     /// specification states: "0.05% of size on open and on close".
-    public static func realisedPnL(
-        direction: Direction,
-        margin: Decimal,
-        leverage: Int,
-        entryPrice: Decimal,
-        exitPrice: Decimal,
-        feeRate: Decimal
-    ) -> Decimal {
-        let openSize = size(margin: margin, leverage: leverage)
-        let units = quantity(size: openSize, price: entryPrice)
-        let gross = unrealisedPnL(direction: direction, quantity: units, entryPrice: entryPrice, markPrice: exitPrice)
+    public static func realisedPnL(_ trade: ClosedTrade, feeRate: Decimal) -> Decimal {
+        let openSize = size(margin: trade.margin, leverage: trade.leverage)
+        let units = quantity(size: openSize, price: trade.entryPrice)
+        let gross = unrealisedPnL(
+            direction: trade.direction, quantity: units, entryPrice: trade.entryPrice, markPrice: trade.exitPrice
+        )
         return gross - 2 * fee(size: openSize, rate: feeRate)
+    }
+}
+
+/// A position from open to close, as the input to its realised result.
+public struct ClosedTrade: Hashable, Sendable {
+    public let direction: Direction
+    public let margin: Decimal
+    public let leverage: Int
+    public let entryPrice: Decimal
+    public let exitPrice: Decimal
+
+    public init(direction: Direction, margin: Decimal, leverage: Int, entryPrice: Decimal, exitPrice: Decimal) {
+        self.direction = direction
+        self.margin = margin
+        self.leverage = leverage
+        self.entryPrice = entryPrice
+        self.exitPrice = exitPrice
     }
 }

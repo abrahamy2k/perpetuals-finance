@@ -155,7 +155,8 @@ final class DemoDataTests: XCTestCase {
         let gross = TradingMath.unrealisedPnL(
             direction: .long, quantity: units, entryPrice: .exact("3.40"), markPrice: .exact("3.52")
         )
-        let feeOnExitValue = TradingMath.fee(size: 1000, rate: rules.takerFeeRate)
+        let feeOnExitValue =
+            TradingMath.fee(size: 1000, rate: rules.takerFeeRate)
             + TradingMath.fee(size: units * .exact("3.52"), rate: rules.takerFeeRate)
         XCTAssertEqual((gross - feeOnExitValue).cents, specification)
     }
