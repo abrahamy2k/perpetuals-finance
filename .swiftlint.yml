@@ -1,0 +1,51 @@
+included:
+  - App
+  - Packages/PerpetualsKit/Sources
+  - Packages/PerpetualsKit/Tests
+
+excluded:
+  - Packages/PerpetualsKit/.build
+
+opt_in_rules:
+  - closure_spacing
+  - contains_over_filter_count
+  - contains_over_first_not_nil
+  - empty_count
+  - empty_string
+  - explicit_init
+  - fatal_error_message
+  - first_where
+  - implicitly_unwrapped_optional
+  - last_where
+  - modifier_order
+  - multiline_parameters
+  - operator_usage_whitespace
+  - redundant_nil_coalescing
+  - sorted_first_last
+  - toggle_bool
+  - vertical_whitespace_closing_braces
+  - yoda_condition
+
+disabled_rules:
+  # swift-format owns layout: trailing commas and wrapping.
+  - trailing_comma
+  - opening_brace
+
+line_length:
+  warning: 120
+  error: 140
+  ignores_comments: false
+
+identifier_name:
+  min_length: 1
+  excluded:
+    - id
+
+type_body_length:
+  warning: 300
+
+file_length:
+  warning: 400
+
+function_body_length:
+  warning: 60
