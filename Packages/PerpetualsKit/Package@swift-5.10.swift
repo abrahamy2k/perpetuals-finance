@@ -15,12 +15,23 @@ let package = Package(
     ],
     products: [
         .library(name: "TradingCore", targets: ["TradingCore"]),
+        .library(name: "DesignSystem", targets: ["DesignSystem"]),
     ],
     targets: [
         .target(name: "TradingCore", swiftSettings: strictConcurrency),
+        .target(
+            name: "DesignSystem",
+            resources: [.process("Resources")],
+            swiftSettings: strictConcurrency
+        ),
         .testTarget(
             name: "TradingCoreTests",
             dependencies: ["TradingCore"],
+            swiftSettings: strictConcurrency
+        ),
+        .testTarget(
+            name: "DesignSystemTests",
+            dependencies: ["DesignSystem"],
             swiftSettings: strictConcurrency
         ),
     ]

@@ -10,13 +10,23 @@ let package = Package(
     ],
     products: [
         .library(name: "TradingCore", targets: ["TradingCore"]),
+        .library(name: "DesignSystem", targets: ["DesignSystem"]),
     ],
     targets: [
         // Pure Swift on Foundation only, so it builds and tests on Linux as well as Apple platforms.
         .target(name: "TradingCore"),
+        // Tokens and typography. Compiles to an empty module where SwiftUI is not available.
+        .target(
+            name: "DesignSystem",
+            resources: [.process("Resources")]
+        ),
         .testTarget(
             name: "TradingCoreTests",
             dependencies: ["TradingCore"]
+        ),
+        .testTarget(
+            name: "DesignSystemTests",
+            dependencies: ["DesignSystem"]
         ),
     ],
     swiftLanguageModes: [.v6]
