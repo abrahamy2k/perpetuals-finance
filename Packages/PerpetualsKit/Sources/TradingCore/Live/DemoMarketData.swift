@@ -26,17 +26,7 @@ public actor DemoMarketData: MarketData {
     ) {
         current = Dictionary(
             markets.map { market in
-                (
-                    market.symbol,
-                    LiveMarket(
-                        listing: MarketListing(baseAsset: market.baseAsset, name: market.name),
-                        markPrice: market.price,
-                        change24h: market.change24h,
-                        maxLeverage: market.maxLeverage,
-                        margin: VenueMarginRule(maxLeverage: market.maxLeverage),
-                        rules: DemoData.rules
-                    )
-                )
+                (market.symbol, LiveMarket(demo: market))
             },
             uniquingKeysWith: { first, _ in first }
         )
