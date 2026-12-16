@@ -22,7 +22,9 @@ let package = Package(
         ),
         .testTarget(
             name: "TradingCoreTests",
-            dependencies: ["TradingCore"]
+            dependencies: ["TradingCore"],
+            // Copy of shared/test-vectors.json, refreshed by scripts/sync-vectors.sh.
+            resources: [.copy("Vectors/test-vectors.json")]
         ),
         .testTarget(
             name: "DesignSystemTests",
