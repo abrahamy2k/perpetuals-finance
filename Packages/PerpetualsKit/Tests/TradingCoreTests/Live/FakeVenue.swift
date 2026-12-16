@@ -163,3 +163,15 @@ func eventually(_ condition: @Sendable () async -> Bool) async -> Bool {
     }
     return false
 }
+
+/// Runs a client in its own task and collects its events until the stream ends.
+func collectEvents(_ client: HyperliquidClient, coins: [String] = ["SOL", "BTC"]) -> Task<[VenueClientEvent], Never> {
+    let stream = client.events(coins: coins)
+    return Task {
+        var events: [VenueClientEvent] = []
+        for await event in stream {
+            events.append(event)
+        }
+        return events
+    }
+}

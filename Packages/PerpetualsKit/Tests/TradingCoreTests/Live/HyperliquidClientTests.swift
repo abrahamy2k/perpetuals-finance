@@ -124,7 +124,7 @@ final class HyperliquidClientTests: XCTestCase {
             }
             try await WaitLog.forever()
         }
-        let task = Task { await Self.run(client) }
+        let task = collectEvents(client)
         let checked = await eventually { log.waits.filter { $0 == .livenessCheck }.count >= 2 }
         XCTAssertTrue(checked)
         let opened = await sockets.opened.count
@@ -139,7 +139,7 @@ final class HyperliquidClientTests: XCTestCase {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
         let client = try client(sockets, clock: clock) { _ in try await WaitLog.forever() }
-        let task = Task { await Self.run(client) }
+        let task = collectEvents(client)
         let connected = await eventually { await sockets.opened.count == 1 }
         XCTAssertTrue(connected)
         task.cancel()
