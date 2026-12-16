@@ -39,13 +39,7 @@ public struct Position: Identifiable, Hashable, Codable, Sendable {
     }
 
     public func liquidationPrice(rules: TradingRules) -> Decimal {
-        TradingMath.liquidationPrice(
-            direction: direction,
-            entryPrice: entryPrice,
-            margin: margin,
-            size: size,
-            maintenanceMarginRate: rules.maintenanceMarginRate
-        )
+        rules.liquidationPrice(direction: direction, entryPrice: entryPrice, margin: margin, size: size)
     }
 
     /// Everything the interface shows about this position at a given mark price.
@@ -69,7 +63,7 @@ public struct PositionSnapshot: Hashable, Sendable {
     public let isLiquidated: Bool
     /// `size ÷ margin`: the leverage at open until margin is added.
     public let effectiveLeverage: Decimal
-    /// `M − mmr × S`: what the position can lose before liquidation, in dollars.
+    /// What the position can lose before liquidation, in dollars: `M − mmr × S` in demo mode.
     public let largestLoss: Decimal
     /// Gap between entry and liquidation as a fraction of the mark: the entry tick on the full meter.
     public let entryGap: Decimal
@@ -103,8 +97,8 @@ public struct PositionSnapshot: Hashable, Sendable {
             direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice
         )
         self.effectiveLeverage = TradingMath.effectiveLeverage(size: position.size, margin: position.margin)
-        self.largestLoss = TradingMath.largestLoss(
-            margin: position.margin, size: position.size, maintenanceMarginRate: rules.maintenanceMarginRate
+        self.largestLoss = rules.largestLoss(
+            direction: direction, entryPrice: position.entryPrice, margin: position.margin, size: position.size
         )
         self.entryGap = markPrice > 0 ? abs(position.entryPrice - liquidationPrice) / markPrice : 0
     }

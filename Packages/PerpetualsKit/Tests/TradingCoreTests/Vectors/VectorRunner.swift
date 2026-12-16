@@ -184,5 +184,6 @@ final class VectorRunner {
         runOrderFlow()
         runAmountInput()
         runFeed()
+        runLive()
     }
 }

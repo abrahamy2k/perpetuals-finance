@@ -1,22 +1,25 @@
 #!/bin/sh
-# Copies the shared test vectors into the package's test resources.
+# Copies the shared test vectors and the venue fixtures into the package's test resources.
 #
-#   scripts/sync-vectors.sh            copy ../shared/test-vectors.json into the package
-#   scripts/sync-vectors.sh --check    exit 1 if the copy differs from ../shared/test-vectors.json
+#   scripts/sync-vectors.sh            copy ../shared/test-vectors.json and ../shared/fixtures into the package
+#   scripts/sync-vectors.sh --check    exit 1 if a copy differs from ../shared
 #
-# The shared file lives next to this repository (perpetuals/shared). Pass another path as the
+# The shared files live next to this repository (perpetuals/shared). Pass another shared folder as the
 # last argument to use a different source. Without a source, --check reports that it was skipped.
 set -eu
 
 root=$(cd "$(dirname "$0")/.." && pwd)
-copy="$root/Packages/PerpetualsKit/Tests/TradingCoreTests/Vectors/test-vectors.json"
+tests="$root/Packages/PerpetualsKit/Tests/TradingCoreTests"
+copy="$tests/Vectors/test-vectors.json"
+fixtures="$tests/Fixtures"
 
 mode=sync
 if [ "${1:-}" = "--check" ]; then
     mode=check
     shift
 fi
-source=${1:-"$root/../shared/test-vectors.json"}
+shared=${1:-"$root/../shared"}
+source="$shared/test-vectors.json"
 
 if [ ! -f "$source" ]; then
     if [ "$mode" = check ]; then
@@ -28,13 +31,28 @@ if [ ! -f "$source" ]; then
 fi
 
 if [ "$mode" = check ]; then
+    status=0
     if cmp -s "$source" "$copy"; then
         echo "The vectors copy matches $source"
-        exit 0
+    else
+        echo "The vectors copy is stale. Run scripts/sync-vectors.sh" >&2
+        status=1
     fi
-    echo "The vectors copy is stale. Run scripts/sync-vectors.sh" >&2
-    exit 1
+    if [ -d "$shared/fixtures" ]; then
+        if diff -r "$shared/fixtures" "$fixtures" >/dev/null 2>&1; then
+            echo "The fixtures copy matches $shared/fixtures"
+        else
+            echo "The fixtures copy is stale. Run scripts/sync-vectors.sh" >&2
+            status=1
+        fi
+    fi
+    exit $status
 fi
 
 cp "$source" "$copy"
 echo "Copied $source"
+if [ -d "$shared/fixtures" ]; then
+    mkdir -p "$fixtures"
+    cp -R "$shared/fixtures/." "$fixtures/"
+    echo "Copied $shared/fixtures"
+fi

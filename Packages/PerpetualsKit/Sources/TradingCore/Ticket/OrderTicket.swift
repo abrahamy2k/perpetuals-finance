@@ -57,15 +57,21 @@ public struct OrderTicket: Hashable, Sendable {
 
     /// Leverage a new ticket opens at: the last leverage used on the market if it opens Safe
     /// (18X or below under the demo rules), otherwise 3X.
+    ///
+    /// - Parameter maximum: the market's maximum leverage. A remembered leverage above it is clamped
+    ///   to it first, then follows the same rule (live mode, where the venue sets the maximum).
     public static func rememberedLeverage(
         last: Int?,
         rules: TradingRules,
+        maximum: Int? = nil,
         riskRule: RiskRule = .standard
     ) -> Int {
-        guard let last, last >= 1 else { return defaultLeverage }
-        let distance = TradingMath.moveToLiquidation(leverage: last, maintenanceMarginRate: rules.maintenanceMarginRate)
+        let fallback = min(defaultLeverage, max(maximum ?? defaultLeverage, 1))
+        guard var last, last >= 1 else { return fallback }
+        if let maximum, maximum >= 1 { last = min(last, maximum) }
+        let distance = rules.moveToLiquidation(leverage: last)
         let state = riskRule.assess(RiskReading(distanceToLiquidation: distance, bufferLeft: 1)).state
-        return state == .safe ? last : defaultLeverage
+        return state == .safe ? last : fallback
     }
 }
 
@@ -80,7 +86,7 @@ public struct OrderPreview: Hashable, Sendable {
     public let quantity: Decimal
     public let entryPrice: Decimal
     public let liquidationPrice: Decimal
-    /// Gap between the entry and the liquidation price, as a fraction of the entry: `1/L − mmr`.
+    /// Gap between the entry and the liquidation price, as a fraction of the entry: `1/L − mmr` in demo mode.
     public let distanceToLiquidation: Decimal
     /// A new position has a full buffer, so its state comes from the distance floor.
     public let assessment: RiskAssessment
@@ -99,12 +105,8 @@ public struct OrderPreview: Hashable, Sendable {
         let entryPrice = ticket.referencePrice
         let (margin, size) = ticket.marginAndSize(for: amount)
         let direction = ticket.direction
-        let liquidationPrice = TradingMath.liquidationPrice(
-            direction: direction,
-            entryPrice: entryPrice,
-            margin: margin,
-            size: size,
-            maintenanceMarginRate: rules.maintenanceMarginRate
+        let liquidationPrice = rules.liquidationPrice(
+            direction: direction, entryPrice: entryPrice, margin: margin, size: size
         )
         let distance = TradingMath.distanceToLiquidation(
             direction: direction, markPrice: entryPrice, liquidationPrice: liquidationPrice
