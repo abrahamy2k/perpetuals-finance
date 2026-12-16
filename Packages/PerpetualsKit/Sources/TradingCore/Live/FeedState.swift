@@ -54,6 +54,13 @@ public struct FeedStateMachine: Hashable, Sendable {
         )
     }
 
+    /// Starts following markets that were not followed yet, as Loading. Known markets keep their state.
+    public mutating func track(_ symbols: [String]) {
+        for symbol in symbols where markets[symbol] == nil {
+            markets[symbol] = MarketFeed(status: .loading, lastMark: nil, lastMarkAt: nil)
+        }
+    }
+
     public subscript(symbol: String) -> MarketFeed? {
         markets[symbol]
     }

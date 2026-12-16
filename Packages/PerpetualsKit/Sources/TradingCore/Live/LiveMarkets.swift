@@ -32,6 +32,22 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
 
     public var id: String { listing.symbol }
 
+    /// The market with a fresh asset context applied. `nil` when the context has no usable mark,
+    /// so the last reading stays as it was.
+    public func updated(with context: VenueAssetContext) -> LiveMarket? {
+        guard let mark = context.validMark else { return nil }
+        return LiveMarket(
+            listing: listing,
+            markPrice: mark,
+            change24h: LiveMarkets.change24h(mark: mark, previousDay: context.previousDayPrice),
+            maxLeverage: maxLeverage,
+            margin: margin,
+            fundingRatePerHour: context.funding,
+            openInterest: context.openInterest.map { $0 * mark },
+            volume24h: context.dayNotionalVolume
+        )
+    }
+
     /// The rules for this market in live mode: the venue's maintenance rule and base taker fee.
     public var rules: TradingRules {
         .live(margin: margin)
