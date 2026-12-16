@@ -75,7 +75,7 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(refresh, [.refreshFailed])
     }
 
-    /// Parity: a snapshot counts as of its request time; a newer socket mark stays, the venue's rules apply.
+    /// A snapshot counts as of its request time; a newer socket mark stays, the venue's rules apply.
     func testAnOlderSnapshotKeepsTheNewerSocketPrice() async throws {
         let data = try session()
         _ = await data.apply(.snapshot(try snapshot(), at: start))
@@ -88,7 +88,7 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(sol?.maxLeverage, 20)
     }
 
-    /// N4: a listener that joins a running session first gets its current state.
+    /// A listener that joins a running session first gets its current state.
     func testALateListenerGetsTheCurrentState() async throws {
         let data = try session()
         _ = await data.apply(.snapshot(try snapshot(), at: start))
@@ -102,7 +102,7 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(since, start)
     }
 
-    /// N4: when the last listener leaves, the session stops and closes its socket.
+    /// When the last listener leaves, the session stops and closes its socket.
     func testTheLastListenerLeavingClosesTheSocket() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
@@ -143,7 +143,7 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(events, [.venueError("Invalid subscription")])
     }
 
-    /// M2: every price feed caller shares the session's one socket, and a closed socket reads Stale.
+    /// Every price feed caller shares the session's one socket, and a closed socket reads Stale.
     func testPriceFeedCallersShareOneSocketAndSeeStaleOnClose() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(

@@ -58,7 +58,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(events.last, .disconnected(at: 0, retryInSeconds: 1))
     }
 
-    /// B1: a socket that opens and closes without a valid mark never resets the backoff.
+    /// A socket that opens and closes without a valid mark never resets the backoff.
     func testAFlappingSocketBacksOffAllTheWay() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(Array(repeating: [SocketStep.drop], count: 8), clock: clock)
@@ -69,7 +69,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(opened, 7)
     }
 
-    /// B1 and N3: the backoff resets only once a connection holds: a valid mark and 30 seconds open.
+    /// The backoff resets only once a connection holds: a valid mark and 30 seconds open.
     func testTheBackoffResetsOnlyAfterTheConnectionHolds() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(
@@ -86,7 +86,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(log.backoffs, [1, 2, 4, 8, 1, 2])
     }
 
-    /// B2: a socket with no frame of any kind is replaced exactly 100 seconds after its last frame.
+    /// A socket with no frame of any kind is replaced exactly 100 seconds after its last frame.
     func testASilentSocketIsReplacedAtExactlyOneHundredSeconds() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.advance(7_000), .message(#"{"channel":"pong"}"#), .hang]], clock: clock)
@@ -114,7 +114,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(events.last, .disconnected(at: 107_000, retryInSeconds: 1))
     }
 
-    /// Parity: a snapshot is reported with the time it was requested, not the time it answered.
+    /// A snapshot is reported with the time it was requested, not the time it answered.
     func testSnapshotsAreStampedAtRequestTime() async throws {
         let clock = FakeClock(1_000)
         let sockets = ScriptedSockets([[.drop]], clock: clock)
@@ -128,7 +128,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(clock.now, 3_500)
     }
 
-    /// B3: stopping closes the socket even when `receive()` ignores task cancellation.
+    /// Stopping closes the socket even when `receive()` ignores task cancellation.
     func testStoppingClosesTheSocketMidReceive() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
@@ -145,7 +145,7 @@ final class HyperliquidClientTests: XCTestCase {
         _ = await task.value
     }
 
-    /// M1: a failed periodic snapshot is reported and the socket kept.
+    /// A failed periodic snapshot is reported and the socket kept.
     func testAFailedRefreshKeepsTheSocket() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
@@ -166,7 +166,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(opened, 1)
     }
 
-    /// M4: an error the venue sends is reported.
+    /// An error the venue sends is reported.
     func testVenueErrorsAreReported() async throws {
         let clock = FakeClock()
         let error = SocketStep.message(#"{"channel":"error","data":"Invalid subscription"}"#)

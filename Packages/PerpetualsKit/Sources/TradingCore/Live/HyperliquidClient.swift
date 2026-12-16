@@ -34,7 +34,7 @@ public enum ClientWait: Hashable, Sendable {
 /// Read only client for Hyperliquid's public data: one REST snapshot, one socket with one
 /// `activeAssetCtx` subscription per market, reconnect with backoff.
 ///
-/// The rules match live-data.md §7 and the web client:
+/// The rules match the product specification and the web client:
 /// - Backoff: 1, 2, 4, 8, 16, then every 30 seconds. It resets only after the connection holds: it
 ///   delivered a valid asset context and stayed open for 30 seconds. A socket that opens and closes
 ///   at once, or drops after one mark, still backs off (at most about 6 connections a minute, under

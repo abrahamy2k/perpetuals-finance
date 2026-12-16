@@ -66,3 +66,12 @@ extension LiveSessionTesting {
         return stream
     }
 }
+
+extension LiveMarketData {
+    /// Waits, for at most about a second, until no gap check is pending.
+    func settleRestores() async {
+        for _ in 0..<500 where !restoring.isEmpty {
+            try? await Task.sleep(nanoseconds: 2_000_000)
+        }
+    }
+}

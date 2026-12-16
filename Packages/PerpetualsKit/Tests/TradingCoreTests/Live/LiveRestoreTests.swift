@@ -6,7 +6,7 @@ import XCTest
 /// Restored in the live session: the gap check before the price, candles only for open positions,
 /// at most 5 seconds of waiting, and other markets never held.
 final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
-    /// N2: Restored and the gap check of every open position come before the restored price.
+    /// Restored and the gap check of every open position come before the restored price.
     func testTheGapCheckComesBeforeTheRestoredPrice() async throws {
         let endpoint = try FakeEndpoint()
         let data = try session(positions: [solLong, solShort], endpoint: endpoint)
@@ -43,7 +43,7 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         XCTAssertTrue(writable)
     }
 
-    /// N1: a market with no open position needs no candles, and its price follows Restored at once.
+    /// A market with no open position needs no candles, and its price follows Restored at once.
     func testNoCandlesWithoutOpenPositions() async throws {
         let endpoint = try FakeEndpoint()
         let data = try session(endpoint: endpoint)
@@ -59,7 +59,7 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(candleCalls, 0)
     }
 
-    /// N1: while one market waits for its candles, other markets' prices keep flowing.
+    /// While one market waits for its candles, other markets' prices keep flowing.
     func testAPendingGapCheckDoesNotHoldOtherMarkets() async throws {
         let endpoint = try FakeEndpoint(holdCandles: true)
         let data = try session(positions: [solLong], endpoint: endpoint)
@@ -88,7 +88,7 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         XCTAssertTrue(writable)
     }
 
-    /// N2: candles that take longer than 5 seconds are not waited for; the restored mark decides.
+    /// Candles that take longer than 5 seconds are not waited for; the restored mark decides.
     func testCandlesAreWaitedForAtMostFiveSeconds() async throws {
         let endpoint = try FakeEndpoint(holdCandles: true)
         let waits = WaitLog()
@@ -121,7 +121,7 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         await endpoint.releaseCandles()
     }
 
-    /// Parity with web: a lost connection drops the pending gap check, and the next restore covers the whole gap.
+    /// A lost connection drops the pending gap check, and the next restore covers the whole gap.
     func testALostConnectionDropsThePendingGapCheck() async throws {
         let endpoint = try FakeEndpoint(holdCandles: true)
         let data = try session(positions: [solLong], endpoint: endpoint)

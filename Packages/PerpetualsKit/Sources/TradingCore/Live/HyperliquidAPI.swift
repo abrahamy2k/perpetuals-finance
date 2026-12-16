@@ -26,7 +26,7 @@ public enum HyperliquidAPI {
         return (try? encoder.encode(request)) ?? Data()
     }
 
-    /// The M2 chart and the 24 hour high: 15 minute candles over the last 24 hours.
+    /// The market detail chart and the 24 hour high: 15 minute candles over the last 24 hours.
     public static func dayCandlesBody(coin: String, now: Int64) -> Data {
         candleSnapshotBody(coin: coin, interval: .fifteenMinutes, start: now - 24 * 60 * minute, end: now)
     }

@@ -121,7 +121,7 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
 }
 
 public enum LiveMarkets {
-    /// The spec's 22 markets, in its order (flows.md §7). Live mode shows those the venue lists.
+    /// The product's 22 markets, in its order. Live mode shows those the venue lists.
     public static let catalogue: [MarketListing] = [
         ("BTC", "Bitcoin"), ("ETH", "Ethereum"), ("XRP", "XRP"), ("SOL", "Solana"), ("LTC", "Litecoin"),
         ("UNI", "Uniswap"), ("ADA", "Cardano"), ("TRX", "Tron"), ("DOGE", "Dogecoin"), ("PENGU", "Pudgy Penguins"),

@@ -31,11 +31,13 @@ public actor LiveMarketData: MarketData {
     private var feed = FeedStateMachine(symbols: [])
     private var loaded = false
     private var listeners = Listeners()
+    /// True while anyone listens.
+    var hasListeners: Bool { !listeners.isEmpty }
     private var run: Task<Void, Never>?
     /// Bumped on every start, so a stopped run cannot end a newer one.
     private var generation = 0
     /// Markets whose gap check is running: their latest price waits for it.
-    private var restoring: [String: (market: LiveMarket, at: Int64)] = [:]
+    private(set) var restoring: [String: (market: LiveMarket, at: Int64)] = [:]
     /// Identifies each pending restore, so only its own answer can finish it.
     private var restoreTokens: [String: Int] = [:]
     private var restoreCount = 0
@@ -193,16 +195,6 @@ public actor LiveMarketData: MarketData {
         }
     }
 
-    /// True while anyone listens, for tests.
-    var hasListeners: Bool { !listeners.isEmpty }
-
-    /// Waits for the gap checks that are running, for tests.
-    func settleRestores() async {
-        for _ in 0..<500 where !restoring.isEmpty {
-            try? await Task.sleep(nanoseconds: 2_000_000)
-        }
-    }
-
     // MARK: Rules
 
     /// Applies one client event and returns what the session reports at once. Gap checks that need
@@ -260,8 +252,9 @@ public actor LiveMarketData: MarketData {
     private func arrived(_ market: LiveMarket, at time: Int64) async -> [MarketDataEvent] {
         let symbol = market.id
         let changes = feed.receiveMark(market.markPrice, symbol: symbol, at: time)
-        if restoring[symbol] != nil {
-            restoring[symbol] = (market, time)
+        if let held = restoring[symbol] {
+            // The gap check is still running: keep the newest mark for when it ends.
+            if time >= held.at { restoring[symbol] = (market, time) }
             return []
         }
         guard let gap = changes.lazy.compactMap(Self.restoredGap).first else {
