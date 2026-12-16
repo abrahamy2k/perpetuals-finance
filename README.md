@@ -19,7 +19,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 119 tests, 0 failures, including all 383 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 121 tests, 0 failures, including all 405 shared test vectors.
 * The project targets Swift 6 and Xcode 27. The Swift 6 language mode, the `DesignSystem` target, its tests and the app target have not been compiled yet. The macOS job in CI is the first place they build.
 
 ## Structure
@@ -91,7 +91,7 @@ CI runs three jobs on every push and pull request: SwiftLint; the core on Linux 
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 383 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. `SharedVectorsTests` runs every case and fails if any case has no check or the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 405 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. `SharedVectorsTests` runs every case and fails if any case has no check or the count differs.
 
 This repository stands alone, so it carries a copy of the file. `scripts/sync-vectors.sh` refreshes it from `../shared/test-vectors.json`; with `--check` it exits with an error when the copy is stale. The same comparison runs as a test whenever the shared file sits next to the repository.
 
@@ -111,20 +111,12 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 * **Trading maths** for isolated margin and linear contracts, with the maintenance margin on the entry notional: size and margin from each other, quantity, liquidation price from margin and size (so adding margin moves it), unrealised and realised PnL, return on margin, take profit and stop loss price from a target return and back, largest loss before liquidation, buffer left, distance to liquidation, fees, funding, effective leverage, price move and slippage limit.
 * **Venue rules are injected** through `TradingRules`. The demo assumptions are a maintenance margin rate of 0.5%, a fee of 0.05% of the notional at each fill (the size on open, quantity times exit price on close), fees left out of the liquidation price, and a $10.00 minimum margin.
 * **Risk rule** (`RiskRule`): the state is the worse of the buffer reading (above 50% Safe, 20 to 50% Caution, below 20% Danger) and the distance floor (under 5% at least Caution, under 2% Danger), on unrounded values, with the reason line that set it. A worse state is entered at once; a better one only through a band of 5 points of buffer and 0.5 points of distance, and a user action reads fresh. The Distance meter maps 0 to 20% of the mark price onto its track. The thresholds are injected because they are not validated with people yet.
-* **Number formatting** in one place: two decimals for dollars, price decimals by magnitude (2, 4 or 6), the sign before the currency symbol with a true minus sign, no sign on zero, K, M and B only for market statistics. Two figures round toward danger: the liquidation price rounds toward the mark, and distance and buffer round down. Separators follow the region passed in; the currency is always dollars.
+* **Number formatting** in one place: two decimals for dollars, price decimals by magnitude (2, 4 or 6), the sign before the currency symbol with a true minus sign, no sign on zero, K, M, B and T only for market statistics. Two figures round toward danger: the liquidation price rounds toward the mark, and distance and buffer round down. A band of decimals or a unit is always chosen from the value after the rounding used to show it: 0.99999 reads `$1.00`, a long liquidation price of 0.99994 reads `$1.00`, 999.995 reads `$1.00K` and 999,999 reads `$1.00M`. The demo walk stores each price at the decimals it is shown with. Separators follow the region passed in; the currency is always dollars.
 * **Amount input** is a small state machine that keeps exactly what was typed (`$70`, `$70.`, `$70.5`), refuses keys that would make an invalid amount, and reads pasted text with the region's separators.
 * **Order ticket** in margin or size mode (the field typed last holds when leverage changes), validated with every issue at once and the figure its message needs: above available, below the minimum margin, leverage out of range, missing limit price, take profit or stop loss on the wrong side of the reference price, stop loss beyond liquidation. On an open position, auto close is checked against the mark and adds notices when a stop keeps a profit or a take profit closes at a loss.
 * **Position actions**: close estimates for a share of a position, the minimum left after a partial close, and adding margin with the readings before and after.
 * **Order flow** from review to result: reviewing, price moved (from 0.10%, or a change of state; must be accepted), submitting with a slippage limit, then filled, rejected, not sent or unknown, with lookup until the order is found, confirmed absent or still checking. Only a rejection or a request that never left says nothing was charged.
 * **Price feed** behind a protocol returning an `AsyncStream`. The demo feed is a seeded random walk, so tests, previews and recordings replay the same session.
-
-## Open alignment points
-
-The specification is silent on these, no vector covers them, and the two cores differ today. They wait for a product decision, then both cores follow.
-
-* A price whose rounded value reaches the band above takes that band's decimals here (0.99999 reads `$1.00`); the TypeScript core uses the raw magnitude.
-* The demo walk takes the decimals of the new price, so a price can cross a band; the TypeScript core takes them from the current price.
-* `compactDollars` keeps the sign and rolls 999,999 over to `$1.00M`; the TypeScript core does neither.
 
 ## Demo data
 
