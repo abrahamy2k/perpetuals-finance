@@ -2,7 +2,7 @@
 
 A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order. It is built in Swift and SwiftUI for iOS 26 and later.
 
-The product follows one principle: **always know where the line is**. Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
+Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
 Designed and built by Abraham Toro Gómez.
 
@@ -19,8 +19,8 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 170 tests, 0 failures, including all 466 shared test vectors.
-* The project targets Swift 6 and Xcode 27. The Swift 6 language mode, the `DesignSystem` target, its tests and the app target have not been compiled yet. The macOS job in CI is the first place they build.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 180 tests, 0 failures, including all 472 shared test vectors.
+* CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure
 
@@ -56,7 +56,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ## Requirements
 
-* Xcode 27 with the iOS 26 SDK or later, on macOS Tahoe 26.6 or later
+* Xcode 26.6 or later with the iOS 26 SDK (the version CI builds with), on macOS Tahoe 26 or later
 * [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the Xcode project
 * For the core on Linux: a Swift 6 toolchain
 
@@ -89,13 +89,24 @@ swiftlint lint --strict
 swift format lint --strict --recursive App Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-CI runs three jobs on every push and pull request: SwiftLint; the core on Linux (format check, vectors copy check, build with warnings as errors, tests); and on macOS, the package tests, the app build and every test on an iOS Simulator.
+CI runs on every push to any branch and on every pull request, in three jobs:
+* **Lint:** SwiftLint, from an image pinned by digest.
+* **Core on Linux** (Swift 6.2):
+  * the swift-format check;
+  * the SHA-256 of the vectors and fixtures copies, against `Tests/TradingCoreTests/SHA256SUMS`;
+  * a build of the package and its tests with warnings as errors;
+  * the tests.
+* **macOS** (Xcode 26.6): the package tests, the app build and every test on an iOS Simulator.
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 466 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. `SharedVectorsTests` runs every case and fails if any case has no check or the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 472 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
-This repository stands alone, so it carries a copy of the file. `scripts/sync-vectors.sh` refreshes it from `../shared/test-vectors.json`; with `--check` it exits with an error when the copy is stale. The same comparison runs as a test whenever the shared file sits next to the repository.
+This repository stands alone, so it carries a copy of the file and of the venue fixtures.
+* `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.
+* `scripts/sync-vectors.sh --check` never skips. It verifies every copied file against the recorded hashes, and when `../shared` sits next to the repository it also checks that the copies match it.
+* CI runs the check without `../shared`, so the recorded hashes are what CI enforces.
+* The recorded hash of the vectors is the one the Design Engineer publishes with each file.
 
 ## Why XcodeGen
 
@@ -120,13 +131,15 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 * **Order flow** from review to result: reviewing, price moved (from 0.10%, or a change of state; must be accepted), submitting with a slippage limit, then filled, rejected, not sent or unknown, with lookup until the order is found, confirmed absent or still checking. Only a rejection or a request that never left says nothing was charged.
 * **Price feed** behind a protocol returning an `AsyncStream`. The demo feed is a seeded random walk, so tests, previews and recordings replay the same session.
 * **Live mode** (logic only, no screens yet): prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
-  * `LiveMarketData` is one session per app process. It runs one `HyperliquidClient`, so there is one socket however many screens listen.
+  * A session is `LiveMarketData` or `DemoMarketData` (the seeded walk), behind one `MarketData` interface; one source per session, never mixed.
+  * `LiveMarketData` is one session per app process. It runs one `HyperliquidClient`, so there is one socket however many screens listen. A listener that joins late first gets the current state, and the session stops when the last listener leaves.
   * It shows only the spec's markets that the venue lists, from each snapshot, and never shows a demo price.
   * A market with no valid mark for 10 seconds, or with a closed connection, goes Stale. It keeps its last reading, and writes and fills are off.
-  * When prices return, the session reads the gap's candles and runs `StaleGapCheck` on every open position in that market.
+  * When prices return, the session sends `restored`, then the gap check (`StaleGapCheck`) of each open position, then the price. A market with open positions stays Stale while the gap's candles load, for at most 5 seconds. A market without positions needs no candles and is never held, and other markets keep flowing.
+  * A snapshot counts as of the time it was requested: a newer socket price stays, while the venue's leverage and tiers from the snapshot apply.
   * The client takes a `metaAndAssetCtxs` snapshot, then subscribes to `activeAssetCtx` for each market.
-  * It reconnects after 1, 2, 4, 8 and 16 seconds, then every 30. The backoff resets only after the connection delivers a valid mark.
-  * It pings every 50 seconds and replaces a socket that sends no frame for 100 seconds. A failed refresh keeps the socket.
+  * It reconnects after 1, 2, 4, 8 and 16 seconds, then every 30. The backoff resets only once a connection holds: it delivered a valid mark and stayed open for 30 seconds.
+  * It pings every 50 seconds and replaces a socket exactly 100 seconds after its last frame of any kind. A failed refresh keeps the socket.
   * Stopping closes the socket and cancels any request in flight.
   * Every venue number is read as an exact decimal from its string.
   * The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%.
@@ -135,12 +148,12 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 
 ## Demo data
 
-Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and nothing here connects to a venue or to the network. The interface will label demo data and simulated funds wherever they appear.
+Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and nothing here connects to a venue or to the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
 
 ## Typography and licences
 
 The interface typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), a variable font with weight (100 to 900) and width (62 to 125) axes, by the Archivo Project Authors. It ships in `Packages/PerpetualsKit/Sources/DesignSystem/Resources/Fonts/` with its licence, the SIL Open Font License 1.1 (`OFL.txt`), and is bundled with the app under that licence.
 
-The market coin marks in `Resources/CoinIcons/` are unmodified copies from [web3icons](https://github.com/0xa3k5/web3icons) (`@web3icons/core` 4.0.62), MIT, "Copyright (c) 2024 0xa3k5". The licence travels with them in `LICENSE`, and `SOURCES.md` records the origin and SHA-256 of each file. PENGU has no openly licensed mark, so it gets a neutral lettered monogram instead.
+The market coin marks in `Resources/CoinIcons/` are unmodified copies from [web3icons](https://github.com/0xa3k5/web3icons) (`@web3icons/core` 4.0.62), MIT, "Copyright (c) 2024 0xa3k5". The licence travels with them in `LICENSE`, and `SOURCES.md` records the origin and SHA-256 of each file. PENGU has no openly licensed mark. It will get a neutral lettered monogram, which is planned and not built yet.
 
 Design tokens are mirrored from the Figma file, which is their source of truth. Their values change in Figma first.
