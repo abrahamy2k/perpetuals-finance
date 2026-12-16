@@ -137,7 +137,14 @@ extension VectorRunner {
         let values = splitMix["first"].array.map { _ in String(generator.next()) }
         expect(values, splitMix["first"].array.map(\.text), splitMix["id"].text)
 
-        let walk = vectors["feed"]["priceWalk"]
+        // Every price walk in the file, including the one whose prices cross a magnitude band.
+        let walks = vectors["feed"].object.filter { $0.value.has("steps") }
+        for key in walks.keys.sorted() {
+            runPriceWalk(walks[key] ?? .null)
+        }
+    }
+
+    private func runPriceWalk(_ walk: JSON) {
         let id = walk["id"].text
         visit(id)
         let markets = walk["markets"].array.map { market($0["symbol"].text, price: $0["price"].text) }
@@ -147,9 +154,9 @@ extension VectorRunner {
             maxStepBasisPoints: walk["maxStepBasisPoints"].int ?? 15
         )
         for (index, step) in walk["steps"].array.enumerated() {
-            let ticks = demo.next().map { "\($0.symbol) \($0.price) \($0.sequence)" }
+            let ticks = demo.next()
             let wanted = step.array.map { "\($0["symbol"].text) \(decimal($0["price"])) \($0["sequence"].int ?? 0)" }
-            expect(ticks, wanted, "\(id) step \(index + 1)")
+            expect(ticks.map { "\($0.symbol) \($0.price) \($0.sequence)" }, wanted, "\(id) step \(index + 1)")
         }
     }
 }
