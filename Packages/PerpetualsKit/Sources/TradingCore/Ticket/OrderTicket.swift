@@ -1,12 +1,22 @@
 import Foundation
 
+/// Which field was typed last. It holds when leverage changes; the other is derived.
+public enum AmountMode: String, Hashable, Codable, Sendable {
+    case margin
+    case size
+}
+
 /// The order being built on the trade screen, before it is valid or confirmed.
 public struct OrderTicket: Hashable, Sendable {
+    /// Leverage a ticket opens at when the remembered one would not open Safe.
+    public static let defaultLeverage = 3
+
     public var market: Market
     public var direction: Direction
     public var kind: OrderKind
-    /// What the user puts in. `nil` while nothing is typed.
-    public var margin: Decimal?
+    /// What the user typed, read as margin or size by `amountMode`. `nil` while nothing is typed.
+    public var amount: Decimal?
+    public var amountMode: AmountMode
     public var leverage: Int
     public var autoClose: AutoClose
 
@@ -14,24 +24,48 @@ public struct OrderTicket: Hashable, Sendable {
         market: Market,
         direction: Direction,
         kind: OrderKind = .market,
-        margin: Decimal? = nil,
+        amount: Decimal? = nil,
+        amountMode: AmountMode = .margin,
         leverage: Int,
         autoClose: AutoClose = .none
     ) {
         self.market = market
         self.direction = direction
         self.kind = kind
-        self.margin = margin
+        self.amount = amount
+        self.amountMode = amountMode
         self.leverage = leverage
         self.autoClose = autoClose
     }
 
-    /// Price the position would open at: the market price, or the limit price.
-    public var entryPrice: Decimal {
+    /// Reference price: the mark for a market order, the limit price for a limit order.
+    /// The position opens at it, and take profit and stop loss are validated against it.
+    public var referencePrice: Decimal {
         switch kind {
         case .market: market.price
         case .limit(let price): price
         }
+    }
+
+    /// Margin and size for a typed amount: `S = M × L` in margin mode, `M = S ÷ L` in size mode.
+    public func marginAndSize(for amount: Decimal) -> (margin: Decimal, size: Decimal) {
+        switch amountMode {
+        case .margin: (amount, TradingMath.size(margin: amount, leverage: leverage))
+        case .size: (TradingMath.marginForSize(amount, leverage: leverage), amount)
+        }
+    }
+
+    /// Leverage a new ticket opens at: the last leverage used on the market if it opens Safe
+    /// (18X or below under the demo rules), otherwise 3X.
+    public static func rememberedLeverage(
+        last: Int?,
+        rules: TradingRules,
+        riskRule: RiskRule = .standard
+    ) -> Int {
+        guard let last, last >= 1 else { return defaultLeverage }
+        let distance = TradingMath.moveToLiquidation(leverage: last, maintenanceMarginRate: rules.maintenanceMarginRate)
+        let state = riskRule.assess(RiskReading(distanceToLiquidation: distance, bufferLeft: 1)).state
+        return state == .safe ? last : defaultLeverage
     }
 }
 
@@ -46,8 +80,13 @@ public struct OrderPreview: Hashable, Sendable {
     public let quantity: Decimal
     public let entryPrice: Decimal
     public let liquidationPrice: Decimal
-    /// Gap between the entry price and the liquidation price, as a fraction of the entry price.
+    /// Gap between the entry and the liquidation price, as a fraction of the entry: `1/L − mmr`.
     public let distanceToLiquidation: Decimal
+    /// A new position has a full buffer, so its state comes from the distance floor.
+    public let assessment: RiskAssessment
+    /// Shown on the ticket when the position would open in Caution or Danger. Never a modal.
+    public let highLeverageNotice: Bool
+    /// Fee on the size at the opening fill.
     public let fee: Decimal
     public let autoClose: AutoClose
     /// Dollar result if the take profit is reached, before fees.
@@ -55,42 +94,51 @@ public struct OrderPreview: Hashable, Sendable {
     /// Dollar result if the stop loss is reached, before fees. Negative.
     public let stopLossResult: Decimal?
 
-    public init(ticket: OrderTicket, margin: Decimal, rules: TradingRules) {
-        let entryPrice = ticket.entryPrice
-        let size = TradingMath.size(margin: margin, leverage: ticket.leverage)
-        let quantity = TradingMath.quantity(size: size, price: entryPrice)
+    /// - Parameter amount: the typed amount, read as margin or size by the ticket's `amountMode`.
+    public init(ticket: OrderTicket, amount: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
+        let entryPrice = ticket.referencePrice
+        let (margin, size) = ticket.marginAndSize(for: amount)
+        let direction = ticket.direction
         let liquidationPrice = TradingMath.liquidationPrice(
-            direction: ticket.direction,
+            direction: direction,
             entryPrice: entryPrice,
-            leverage: ticket.leverage,
+            margin: margin,
+            size: size,
             maintenanceMarginRate: rules.maintenanceMarginRate
+        )
+        let distance = TradingMath.distanceToLiquidation(
+            direction: direction, markPrice: entryPrice, liquidationPrice: liquidationPrice
+        )
+        let assessment = riskRule.assess(
+            RiskReading(
+                distanceToLiquidation: distance,
+                bufferLeft: TradingMath.bufferLeft(
+                    direction: direction,
+                    entryPrice: entryPrice,
+                    markPrice: entryPrice,
+                    liquidationPrice: liquidationPrice
+                )
+            )
         )
         func result(at price: Decimal?) -> Decimal? {
             price.map {
-                TradingMath.unrealisedPnL(
-                    direction: ticket.direction,
-                    quantity: quantity,
-                    entryPrice: entryPrice,
-                    markPrice: $0
-                )
+                TradingMath.unrealisedPnL(direction: direction, size: size, entryPrice: entryPrice, markPrice: $0)
             }
         }
 
         self.marketSymbol = ticket.market.symbol
-        self.direction = ticket.direction
+        self.direction = direction
         self.kind = ticket.kind
         self.margin = margin
         self.leverage = ticket.leverage
         self.size = size
-        self.quantity = quantity
+        self.quantity = TradingMath.quantity(size: size, price: entryPrice)
         self.entryPrice = entryPrice
         self.liquidationPrice = liquidationPrice
-        self.distanceToLiquidation = TradingMath.distanceToLiquidation(
-            direction: ticket.direction,
-            markPrice: entryPrice,
-            liquidationPrice: liquidationPrice
-        )
-        self.fee = TradingMath.fee(size: size, rate: rules.takerFeeRate)
+        self.distanceToLiquidation = distance
+        self.assessment = assessment
+        self.highLeverageNotice = assessment.state != .safe
+        self.fee = TradingMath.fee(notional: size, rate: rules.feeRate)
         self.autoClose = ticket.autoClose
         self.takeProfitResult = result(at: ticket.autoClose.takeProfit)
         self.stopLossResult = result(at: ticket.autoClose.stopLoss)
@@ -102,6 +150,7 @@ public struct OrderPreview: Hashable, Sendable {
             direction: direction,
             kind: kind,
             margin: margin,
+            size: size,
             leverage: leverage,
             autoClose: autoClose
         )

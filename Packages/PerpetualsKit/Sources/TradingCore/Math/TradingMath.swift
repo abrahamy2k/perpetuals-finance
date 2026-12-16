@@ -1,45 +1,55 @@
 import Foundation
 
-/// The formulas behind every figure on screen. Isolated margin, linear contracts.
+/// The formulas behind every figure on screen. Isolated margin, linear contracts,
+/// maintenance margin on the entry notional.
 ///
 /// Ratios are fractions everywhere: 0.195 means 19.5 percent. Results are exact;
 /// rounding belongs to formatting.
 public enum TradingMath {
-    /// Position size in dollars: margin times leverage.
+    /// Position size in dollars: `S = M × L`.
     public static func size(margin: Decimal, leverage: Int) -> Decimal {
         margin * Decimal(leverage)
     }
 
-    /// Quantity of the underlying asset: size divided by price.
+    /// Margin when the size was typed last: `M = S ÷ L`.
+    public static func marginForSize(_ size: Decimal, leverage: Int) -> Decimal {
+        guard leverage > 0 else { return 0 }
+        return size / Decimal(leverage)
+    }
+
+    /// Quantity of the underlying asset: `Q = S ÷ P`.
     public static func quantity(size: Decimal, price: Decimal) -> Decimal {
         guard price > 0 else { return 0 }
         return size / price
     }
 
-    /// Price at which the position is closed and its margin lost.
+    /// Price at which the position is closed and its margin lost. Fees are left out.
     ///
-    /// Long: `entry × (1 − 1/leverage + mmr)`. Short: `entry × (1 + 1/leverage − mmr)`.
-    /// Fees are left out of the liquidation price.
+    /// Long: `P × (1 − M/S + mmr)`. Short: `P × (1 + M/S − mmr)`. Margin and size are separate
+    /// inputs because adding margin moves the liquidation price and leaves the size.
     public static func liquidationPrice(
         direction: Direction,
         entryPrice: Decimal,
-        leverage: Int,
+        margin: Decimal,
+        size: Decimal,
         maintenanceMarginRate: Decimal
     ) -> Decimal {
-        let move = moveToLiquidation(leverage: leverage, maintenanceMarginRate: maintenanceMarginRate)
+        guard size > 0 else { return 0 }
+        let move = margin / size - maintenanceMarginRate
         switch direction {
         case .long: return entryPrice * (1 - move)
         case .short: return entryPrice * (1 + move)
         }
     }
 
-    /// Adverse price move, as a fraction of the entry price, that liquidates a new position.
-    /// At 25X with a 0.5 percent maintenance margin this is 3.5 percent.
+    /// Adverse price move, as a fraction of the entry price, that liquidates a new position:
+    /// `1/L − mmr`. At 25X with a 0.5 percent maintenance margin this is 3.5 percent.
     public static func moveToLiquidation(leverage: Int, maintenanceMarginRate: Decimal) -> Decimal {
         guard leverage > 0 else { return 0 }
         return 1 / Decimal(leverage) - maintenanceMarginRate
     }
 
+    /// Unrealised PnL from a quantity: long `Q × (K − P)`, short `Q × (P − K)`.
     public static func unrealisedPnL(
         direction: Direction,
         quantity: Decimal,
@@ -52,14 +62,31 @@ public enum TradingMath {
         }
     }
 
+    /// Unrealised PnL from the size: long `S × (K − P) ÷ P`, short `S × (P − K) ÷ P`.
+    ///
+    /// Equal to `Q × (K − P)`, but multiplying before dividing keeps exact results exact:
+    /// SOL from $182.40 to $153.90 loses exactly $54.6875, a return of exactly −78.125%.
+    public static func unrealisedPnL(
+        direction: Direction,
+        size: Decimal,
+        entryPrice: Decimal,
+        markPrice: Decimal
+    ) -> Decimal {
+        guard entryPrice > 0 else { return 0 }
+        switch direction {
+        case .long: return size * (markPrice - entryPrice) / entryPrice
+        case .short: return size * (entryPrice - markPrice) / entryPrice
+        }
+    }
+
     /// PnL divided by margin.
     public static func returnOnMargin(pnl: Decimal, margin: Decimal) -> Decimal {
         guard margin > 0 else { return 0 }
         return pnl / margin
     }
 
-    /// Price at which a position reaches a given return on margin.
-    /// A take profit of plus 50 percent is `0.5`; a stop loss of minus 25 percent is `-0.25`.
+    /// Price at which a position reaches a given return on margin: long `P × (1 + r/L)`,
+    /// short `P × (1 − r/L)`. A take profit of plus 50 percent is `0.5`; a stop loss of minus 25 percent is `-0.25`.
     public static func price(
         forReturnOnMargin target: Decimal,
         direction: Direction,
@@ -89,46 +116,61 @@ public enum TradingMath {
         }
     }
 
-    /// Largest share of the margin that can be lost before liquidation: `1 − mmr × leverage`.
-    public static func largestLossShare(leverage: Int, maintenanceMarginRate: Decimal) -> Decimal {
-        1 - maintenanceMarginRate * Decimal(leverage)
+    /// Largest loss before liquidation, in dollars: `M − mmr × S`.
+    public static func largestLoss(margin: Decimal, size: Decimal, maintenanceMarginRate: Decimal) -> Decimal {
+        margin - maintenanceMarginRate * size
     }
 
-    /// Share of the loss allowance not yet used. 1 while the position is in profit, never below 0.
-    public static func bufferLeft(
-        pnl: Decimal,
-        margin: Decimal,
-        leverage: Int,
-        maintenanceMarginRate: Decimal
-    ) -> Decimal {
-        guard pnl < 0 else { return 1 }
-        let allowance = largestLossShare(leverage: leverage, maintenanceMarginRate: maintenanceMarginRate) * margin
-        guard allowance > 0 else { return 0 }
-        return max(0, 1 - (-pnl / allowance))
+    /// True while the mark is at or beyond the entry on the profitable side.
+    public static func isInProfit(direction: Direction, entryPrice: Decimal, markPrice: Decimal) -> Bool {
+        switch direction {
+        case .long: markPrice >= entryPrice
+        case .short: markPrice <= entryPrice
+        }
     }
 
-    /// Gap between the mark price and the liquidation price, as a fraction of the mark price.
+    /// True once the mark reaches or crosses the liquidation price.
+    public static func isLiquidated(direction: Direction, markPrice: Decimal, liquidationPrice: Decimal) -> Bool {
+        switch direction {
+        case .long: markPrice <= liquidationPrice
+        case .short: markPrice >= liquidationPrice
+        }
+    }
+
+    /// Gap between the mark price and the liquidation price, as a fraction of the mark: `|K − Liq| ÷ K`.
     ///
-    /// Measured toward the side where the position is liquidated: below the mark for a long,
-    /// above it for a short. Zero once the mark price reaches or crosses the liquidation price,
-    /// so a liquidated position never reads as far from liquidation.
+    /// Zero once the mark reaches or crosses the liquidation price, so a liquidated
+    /// position never reads as far from liquidation.
     public static func distanceToLiquidation(
         direction: Direction,
         markPrice: Decimal,
         liquidationPrice: Decimal
     ) -> Decimal {
-        guard markPrice > 0 else { return 0 }
-        let gap: Decimal
-        switch direction {
-        case .long: gap = markPrice - liquidationPrice
-        case .short: gap = liquidationPrice - markPrice
-        }
-        return max(0, gap / markPrice)
+        guard markPrice > 0,
+            !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
+        else { return 0 }
+        return abs(markPrice - liquidationPrice) / markPrice
     }
 
-    /// Fee on a trade of the given size.
-    public static func fee(size: Decimal, rate: Decimal) -> Decimal {
-        size * rate
+    /// Share of the loss allowance not yet used: `|K − Liq| ÷ |P − Liq|`.
+    /// 1 while the position is in profit, 0 at or beyond the liquidation price.
+    public static func bufferLeft(
+        direction: Direction,
+        entryPrice: Decimal,
+        markPrice: Decimal,
+        liquidationPrice: Decimal
+    ) -> Decimal {
+        if isInProfit(direction: direction, entryPrice: entryPrice, markPrice: markPrice) { return 1 }
+        let allowance = abs(entryPrice - liquidationPrice)
+        guard allowance > 0,
+            !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
+        else { return 0 }
+        return min(1, abs(markPrice - liquidationPrice) / allowance)
+    }
+
+    /// Fee on a fill: `f × notional`. The notional is the size on open, quantity times exit price on close.
+    public static func fee(notional: Decimal, rate: Decimal) -> Decimal {
+        notional * rate
     }
 
     /// Funding for one hour, seen from the position: negative when the position pays.
@@ -141,17 +183,34 @@ public enum TradingMath {
         }
     }
 
-    /// Result of a closed trade after the opening and closing fees.
-    ///
-    /// Both fees are the taker rate on the position size (margin times leverage), as the
-    /// specification states: "0.05% of size on open and on close".
+    /// Result of a closed trade after both fees: `f × S` on open, `f × Q × exit` on close.
     public static func realisedPnL(_ trade: ClosedTrade, feeRate: Decimal) -> Decimal {
         let openSize = size(margin: trade.margin, leverage: trade.leverage)
         let units = quantity(size: openSize, price: trade.entryPrice)
         let gross = unrealisedPnL(
             direction: trade.direction, quantity: units, entryPrice: trade.entryPrice, markPrice: trade.exitPrice
         )
-        return gross - 2 * fee(size: openSize, rate: feeRate)
+        return gross - fee(notional: openSize, rate: feeRate) - fee(notional: units * trade.exitPrice, rate: feeRate)
+    }
+
+    /// Leverage once margin has been added: `S ÷ M'`.
+    public static func effectiveLeverage(size: Decimal, margin: Decimal) -> Decimal {
+        guard margin > 0 else { return 0 }
+        return size / margin
+    }
+
+    /// Relative move between the price a review opened with and the current one: `|K − R| ÷ R`.
+    public static func priceMove(from reviewedPrice: Decimal, to currentPrice: Decimal) -> Decimal {
+        guard reviewedPrice > 0 else { return 0 }
+        return abs(currentPrice - reviewedPrice) / reviewedPrice
+    }
+
+    /// Worst fill an order accepts, from the accepted price: above it for a long, below it for a short.
+    public static func slippageLimit(direction: Direction, acceptedPrice: Decimal, tolerance: Decimal) -> Decimal {
+        switch direction {
+        case .long: return acceptedPrice * (1 + tolerance)
+        case .short: return acceptedPrice * (1 - tolerance)
+        }
     }
 }
 

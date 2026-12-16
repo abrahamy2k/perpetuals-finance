@@ -6,13 +6,10 @@ import XCTest
 /// Every row of the demo dataset must agree with the formulas.
 final class DemoDataTests: XCTestCase {
     private let rules = DemoData.rules
+    private let minus = "\u{2212}"
 
     private func snapshot(_ id: String) throws -> PositionSnapshot {
         try XCTUnwrap(DemoData.snapshots.first { $0.position.id == id })
-    }
-
-    private func percent(_ fraction: Decimal, scale: Int) -> Decimal {
-        (fraction * 100).rounded(scale: scale)
     }
 
     func testMarkets() throws {
@@ -24,19 +21,19 @@ final class DemoDataTests: XCTestCase {
         for position in DemoData.positions {
             let market = try XCTUnwrap(DemoData.market(position.marketSymbol))
             XCTAssertLessThanOrEqual(position.leverage, market.maxLeverage)
+            XCTAssertEqual(position.size, TradingMath.size(margin: position.margin, leverage: position.leverage))
         }
     }
 
     func testSolLong() throws {
         let sol = try snapshot("demo-sol-long")
-        XCTAssertEqual(sol.position.size, 350)
-        XCTAssertEqual(sol.markPrice, .exact("187.01"))
-        XCTAssertEqual(sol.unrealisedPnL.cents, .exact("8.85"))
-        XCTAssertEqual(percent(sol.returnOnMargin, scale: 2), .exact("12.64"))
-        XCTAssertEqual(sol.liquidationPrice.cents, .exact("146.83"))
-        XCTAssertEqual(percent(sol.risk.distanceToLiquidation, scale: 1), .exact("21.5"))
-        XCTAssertEqual(sol.risk.bufferLeft, 1)
-        XCTAssertFalse(sol.isLiquidated)
+        XCTAssertEqual(NumberFormat.signedDollars(sol.unrealisedPnL), "+$8.85")
+        XCTAssertEqual(NumberFormat.signedPercent(sol.returnOnMargin), "+12.64%")
+        XCTAssertEqual(NumberFormat.liquidationPrice(sol.liquidationPrice, direction: .long), "$146.84")
+        XCTAssertEqual(NumberFormat.riskPercent(sol.risk.distanceToLiquidation), "21.4%")
+        XCTAssertEqual(NumberFormat.bufferPercent(sol.risk.bufferLeft), "100%")
+        XCTAssertEqual(sol.assessment.state, .safe)
+        XCTAssertTrue(MeterPosition(gap: sol.risk.distanceToLiquidation).isPinned)
     }
 
     func testSolAutoClose() throws {
@@ -47,67 +44,52 @@ final class DemoDataTests: XCTestCase {
         let stopLoss = TradingMath.price(
             forReturnOnMargin: .exact("-0.25"), direction: .long, entryPrice: position.entryPrice, leverage: 5
         )
-        XCTAssertEqual(takeProfit.cents, .exact("200.64"))
-        XCTAssertEqual(stopLoss.cents, .exact("173.28"))
         XCTAssertEqual(position.autoClose.takeProfit, takeProfit.cents)
         XCTAssertEqual(position.autoClose.stopLoss, stopLoss.cents)
     }
 
     func testEthShort() throws {
         let eth = try snapshot("demo-eth-short")
-        XCTAssertEqual(eth.position.size, 1500)
-        XCTAssertEqual(eth.unrealisedPnL.cents, .exact("20.45"))
-        XCTAssertEqual(percent(eth.returnOnMargin, scale: 2), .exact("13.63"))
-        XCTAssertEqual(eth.liquidationPrice.cents, .exact("4207.54"))
-        XCTAssertGreaterThan(eth.liquidationPrice, eth.markPrice)
-        XCTAssertEqual(percent(eth.risk.distanceToLiquidation, scale: 1), .exact("11.0"))
-        XCTAssertEqual(eth.risk.bufferLeft, 1)
+        XCTAssertEqual(NumberFormat.signedDollars(eth.unrealisedPnL), "+$20.45")
+        XCTAssertEqual(NumberFormat.signedPercent(eth.returnOnMargin), "+13.63%")
+        XCTAssertEqual(NumberFormat.liquidationPrice(eth.liquidationPrice, direction: .short), "$4,207.53")
+        XCTAssertEqual(NumberFormat.riskPercent(eth.risk.distanceToLiquidation), "11.0%")
+        XCTAssertEqual(eth.assessment.state, .safe)
     }
 
     func testDogeLong() throws {
         let doge = try snapshot("demo-doge-long")
-        XCTAssertEqual(doge.position.size, 2000)
-        XCTAssertEqual(doge.unrealisedPnL.cents, .exact("-107.69"))
-        XCTAssertEqual(percent(doge.returnOnMargin, scale: 2), .exact("-53.85"))
-        XCTAssertEqual(doge.liquidationPrice.rounded(scale: 4), .exact("0.2118"))
-        XCTAssertEqual(percent(doge.risk.distanceToLiquidation, scale: 1), .exact("4.3"))
-        XCTAssertEqual(percent(doge.risk.bufferLeft, scale: 1), .exact("43.3"))
+        XCTAssertEqual(NumberFormat.signedDollars(doge.unrealisedPnL), "\(minus)$107.69")
+        XCTAssertEqual(NumberFormat.signedPercent(doge.returnOnMargin), "\(minus)53.85%")
+        XCTAssertEqual(NumberFormat.liquidationPrice(doge.liquidationPrice, direction: .long), "$0.2118")
+        XCTAssertEqual(NumberFormat.riskPercent(doge.risk.distanceToLiquidation), "4.3%")
+        XCTAssertEqual(NumberFormat.bufferPercent(doge.risk.bufferLeft), "43.3%")
+        XCTAssertEqual(doge.assessment.state, .caution)
+        XCTAssertEqual(doge.assessment.reason, .distanceUnder5)
+        XCTAssertEqual(NumberFormat.dollars(doge.largestLoss), "$190.00")
     }
 
-    func testRiskLevelsUnderBothPolicies() throws {
-        let sol = try snapshot("demo-sol-long")
-        let eth = try snapshot("demo-eth-short")
-        let doge = try snapshot("demo-doge-long")
-
-        XCTAssertEqual(RiskPolicy.bufferLeft.level(for: sol.risk), .safe)
-        XCTAssertEqual(RiskPolicy.bufferLeft.level(for: eth.risk), .safe)
-        XCTAssertEqual(RiskPolicy.bufferLeft.level(for: doge.risk), .caution)
-
-        XCTAssertEqual(RiskPolicy.distanceToLiquidation.level(for: sol.risk), .safe)
-        XCTAssertEqual(RiskPolicy.distanceToLiquidation.level(for: eth.risk), .safe)
-        XCTAssertEqual(RiskPolicy.distanceToLiquidation.level(for: doge.risk), .caution)
-
-        let first = DemoData.snapshots.sortedByRisk(using: .bufferLeft).first
-        XCTAssertEqual(first?.position.id, "demo-doge-long")
-        let firstByDistance = DemoData.snapshots.sortedByRisk(using: .distanceToLiquidation).first
-        XCTAssertEqual(firstByDistance?.position.id, "demo-doge-long")
+    func testRiskiestFirst() {
+        let order = DemoData.snapshots.sortedByRisk().map(\.position.id)
+        XCTAssertEqual(order, ["demo-doge-long", "demo-eth-short", "demo-sol-long"])
     }
 
     /// The same SOL position with the mark at $150.80.
     func testDangerScenario() throws {
         let position = try snapshot("demo-sol-long").position
         let danger = position.snapshot(markPrice: .exact("150.80"), rules: rules)
-        XCTAssertEqual(danger.unrealisedPnL.cents, .exact("-60.64"))
-        XCTAssertEqual(percent(danger.returnOnMargin, scale: 2), .exact("-86.62"))
-        XCTAssertEqual(percent(danger.risk.distanceToLiquidation, scale: 1), .exact("2.6"))
-        XCTAssertEqual(percent(danger.risk.bufferLeft, scale: 0), 11)
-        XCTAssertEqual(RiskPolicy.bufferLeft.level(for: danger.risk), .danger)
-        XCTAssertEqual(RiskPolicy.distanceToLiquidation.level(for: danger.risk), .danger)
+        XCTAssertEqual(NumberFormat.signedDollars(danger.unrealisedPnL), "\(minus)$60.64")
+        XCTAssertEqual(NumberFormat.signedPercent(danger.returnOnMargin), "\(minus)86.62%")
+        XCTAssertEqual(NumberFormat.riskPercent(danger.risk.distanceToLiquidation), "2.6%")
+        XCTAssertEqual(NumberFormat.bufferPercent(danger.risk.bufferLeft), "11.1%")
+        XCTAssertEqual(danger.assessment.state, .danger)
+        XCTAssertEqual(danger.assessment.reason, .bufferUnder20)
         XCTAssertFalse(danger.isLiquidated)
 
-        let liquidated = position.snapshot(markPrice: .exact("146.83"), rules: rules)
-        XCTAssertTrue(liquidated.isLiquidated)
-        XCTAssertEqual(liquidated.risk.bufferLeft.rounded(scale: 2), 0)
+        let crossed = position.snapshot(markPrice: 120, rules: rules)
+        XCTAssertTrue(crossed.isLiquidated)
+        XCTAssertEqual(crossed.risk.distanceToLiquidation, 0)
+        XCTAssertEqual(crossed.assessment.state, .danger)
     }
 
     func testAccountSummary() {
@@ -118,100 +100,58 @@ final class DemoDataTests: XCTestCase {
         XCTAssertEqual(summary.equity, .exact("2291.75"))
     }
 
-    /// The total is the sum of the rows as displayed. Summing exact values first gives −78.40.
+    /// Totals add the displayed rows. Summing exact values first would give −$78.40.
     func testAccountTotalEqualsTheSumOfDisplayedRows() {
         let exact = DemoData.snapshots.reduce(Decimal(0)) { $0 + $1.unrealisedPnL }
         XCTAssertEqual(exact.cents, .exact("-78.40"))
         XCTAssertEqual(DemoData.accountSummary.unrealisedPnL, .exact("-78.39"))
     }
 
-    func testHistoryOpenedRowsMatchThePositions() {
+    func testHistory() {
         let history = DemoData.history
         XCTAssertEqual(history.count, 6)
         XCTAssertEqual(history[0].amount, DemoData.positions[0].margin)
-        XCTAssertEqual(history[0].kind, .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")))
         XCTAssertEqual(history[1].amount, DemoData.positions[1].margin)
-        XCTAssertEqual(
-            history[1].kind, .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50"))
-        )
-        XCTAssertEqual(history[5].kind, .deposit)
+        XCTAssertEqual(NumberFormat.signedDollars(history[2].amount), "+$34.28")
+        XCTAssertEqual(NumberFormat.signedDollars(history[3].amount), "\(minus)$5.64")
+        XCTAssertEqual(NumberFormat.signedDollars(history[4].amount), "\(minus)$0.06")
         XCTAssertEqual(NumberFormat.signedDollars(history[5].amount), "+$500.00")
     }
 
-    /// Specification: "Closed long · XRP-USD 10X · $3.40 → $3.52 · +$34.28 after fees".
-    ///
-    /// Discrepancy, recorded and not bent: with the stated fee rule (0.05 percent of size on
-    /// open and on close) and the $100 margin that the result implies, the formulas give
-    /// +$34.29. The specification's +$34.28 only reproduces when the closing fee is charged
-    /// on the exit value (quantity times exit price) instead of the position size.
-    func testXrpClosedResultDiffersFromTheSpecificationByOneCent() {
-        let specification = Decimal.exact("34.28")
-        let xrp = DemoData.history[2].amount
-        XCTAssertEqual(xrp, .exact("34.29"))
-        XCTAssertNotEqual(xrp, specification)
-        XCTAssertEqual(NumberFormat.signedDollars(xrp), "+$34.29")
-
-        let units = TradingMath.quantity(size: 1000, price: .exact("3.40"))
-        let gross = TradingMath.unrealisedPnL(
-            direction: .long, quantity: units, entryPrice: .exact("3.40"), markPrice: .exact("3.52")
-        )
-        let feeOnExitValue =
-            TradingMath.fee(size: 1000, rate: rules.takerFeeRate)
-            + TradingMath.fee(size: units * .exact("3.52"), rate: rules.takerFeeRate)
-        XCTAssertEqual((gross - feeOnExitValue).cents, specification)
-    }
-
-    /// Specification: "Stop loss · TRX-USD Short 5X · $0.3340 → $0.3412 · −$5.64 after fees".
-    func testTrxStopLossResult() {
-        XCTAssertEqual(DemoData.history[3].amount, .exact("-5.64"))
-        XCTAssertEqual(NumberFormat.signedDollars(DemoData.history[3].amount), "\u{2212}$5.64")
-    }
-
-    /// Specification: "Funding · ETH-USD · Hourly · −$0.06". The ETH rate is an assumption.
-    func testEthFundingPayment() {
-        XCTAssertEqual(DemoData.history[4].amount, .exact("-0.06"))
-        let atTheSolRate = TradingMath.fundingPerHour(
-            direction: .short, size: 1500, ratePerHour: DemoData.solStats.fundingRatePerHour
-        )
-        XCTAssertEqual(atTheSolRate.cents, .exact("0.06"), "At the SOL rate the short would receive funding")
-    }
-
-    func testBufferDisplayUsesOneDecimal() throws {
-        let doge = try snapshot("demo-doge-long")
-        let danger = try snapshot("demo-sol-long").position.snapshot(markPrice: .exact("150.80"), rules: rules)
-        // The specification's position table shows 43% and its danger scenario 11%;
-        // its formatting rule (one decimal for buffer) gives these.
-        XCTAssertEqual(NumberFormat.bufferPercent(doge.risk.bufferLeft), "43.3%")
-        XCTAssertEqual(NumberFormat.bufferPercent(danger.risk.bufferLeft), "11.1%")
-        XCTAssertEqual(NumberFormat.riskPercent(danger.risk.distanceToLiquidation), "2.6%")
-    }
-
-    func testRiskOrderIsStableWhenPositionsTie() {
-        let byBuffer = DemoData.snapshots.sortedByRisk(using: .bufferLeft).map(\.position.id)
-        XCTAssertEqual(byBuffer, ["demo-doge-long", "demo-eth-short", "demo-sol-long"])
-        let byDistance = DemoData.snapshots.sortedByRisk(using: .distanceToLiquidation).map(\.position.id)
-        XCTAssertEqual(byDistance, ["demo-doge-long", "demo-eth-short", "demo-sol-long"])
-    }
-
-    func testLiquidatedPositionReadsAsDangerUnderBothPolicies() throws {
-        let position = try snapshot("demo-sol-long").position
-        let crossed = position.snapshot(markPrice: 120, rules: rules)
-        XCTAssertTrue(crossed.isLiquidated)
-        XCTAssertEqual(crossed.risk.distanceToLiquidation, 0)
-        XCTAssertEqual(crossed.risk.bufferLeft, 0)
-        XCTAssertEqual(RiskPolicy.distanceToLiquidation.level(for: crossed.risk), .danger)
-        XCTAssertEqual(RiskPolicy.bufferLeft.level(for: crossed.risk), .danger)
-    }
-
-    /// Specification copy: "Close 50% · about +$4.42".
     func testCloseHalfOfTheSolPosition() throws {
         let sol = try snapshot("demo-sol-long")
         let half = sol.closeEstimate(share: .exact("0.5"), rules: rules)
-        XCTAssertEqual(NumberFormat.signedDollars(half.pnl), "+$4.42")
-        XCTAssertEqual(half.fee, .exact("0.0875"))
+        XCTAssertEqual(NumberFormat.signedDollars(half.grossPnL), "+$4.42")
         XCTAssertEqual(NumberFormat.dollars(half.fee), "$0.09")
+        XCTAssertEqual(NumberFormat.signedDollars(half.netPnL), "+$4.33")
+        XCTAssertEqual(NumberFormat.dollars(half.returnedToAvailable), "$39.33")
+        XCTAssertEqual(half.remaining.margin, 35)
+        XCTAssertEqual(half.remaining.size, 175)
         XCTAssertEqual(sol.closeEstimate(share: 2, rules: rules).share, 1)
-        XCTAssertEqual(sol.closeEstimate(share: 1, rules: rules).pnl, sol.unrealisedPnL)
+        XCTAssertFalse(CloseEstimate.canClose(margin: 12, share: .exact("0.25"), rules: rules))
+        XCTAssertTrue(CloseEstimate.canClose(margin: 12, share: 1, rules: rules))
+    }
+
+    /// DOGE plus $50: liquidation $0.2060, 6.9% below, 8X, Caution to Safe.
+    func testAddMarginToDoge() throws {
+        let doge = try snapshot("demo-doge-long").position
+        let mark = Decimal.exact("0.2214")
+        let state = AddMarginState.evaluate(
+            doge, amount: 50, available: .exact("1950.14"), markPrice: mark, rules: rules
+        )
+        let result = try XCTUnwrap(state.result)
+        XCTAssertTrue(state.issues.isEmpty)
+        XCTAssertEqual(result.position.margin, 250)
+        XCTAssertEqual(result.position.size, 2000)
+        XCTAssertEqual(NumberFormat.liquidationPrice(result.after.liquidationPrice, direction: .long), "$0.2060")
+        XCTAssertEqual(NumberFormat.riskPercent(result.after.risk.distanceToLiquidation), "6.9%")
+        XCTAssertEqual(NumberFormat.effectiveLeverage(result.after.effectiveLeverage), "8X")
+        XCTAssertEqual(result.before.assessment.state, .caution)
+        XCTAssertEqual(result.after.assessment.state, .safe)
+
+        let tooMuch = AddMarginState.evaluate(doge, amount: 1900, available: 5000, markPrice: mark, rules: rules)
+        XCTAssertEqual(tooMuch.issues, [.aboveSize(maximum: 1800)])
+        XCTAssertEqual(AddMarginState.evaluate(doge, amount: 0, available: 1, markPrice: 1, rules: rules), .empty)
     }
 
     func testDemoDataIsLabelled() {

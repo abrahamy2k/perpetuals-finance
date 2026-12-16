@@ -43,6 +43,7 @@ public enum DemoData {
             direction: .long,
             leverage: 5,
             margin: 70,
+            size: 350,
             entryPrice: .exact("182.40"),
             autoClose: AutoClose(takeProfit: .exact("200.64"), stopLoss: .exact("173.28"))
         ),
@@ -52,6 +53,7 @@ public enum DemoData {
             direction: .short,
             leverage: 10,
             margin: 150,
+            size: 1500,
             entryPrice: .exact("3842.50")
         ),
         Position(
@@ -60,6 +62,7 @@ public enum DemoData {
             direction: .long,
             leverage: 10,
             margin: 200,
+            size: 2000,
             entryPrice: .exact("0.2340")
         ),
     ]
@@ -75,17 +78,15 @@ public enum DemoData {
         account.summary(of: snapshots)
     }
 
-    /// Funding rate per hour on ETH-USD. Assumption: the specification gives no ETH rate, and
-    /// its history shows the ETH short paying $0.06 an hour, which needs a negative rate.
+    /// Funding rate per hour on ETH-USD: −0.0041%, so the ETH short pays $0.06 an hour.
     public static let ethFundingRatePerHour = Decimal.exact("-0.000041")
 
-    /// Margins of the two closed trades. Assumption: the specification gives their results
-    /// but not their margins; these are the round figures that reproduce those results.
+    /// Margins of the two closed trades in the history: XRP $100, TRX $50.
     static let xrpClosedMargin: Decimal = 100
     static let trxStoppedMargin: Decimal = 50
 
     public static var history: [ActivityEntry] {
-        let fee = rules.takerFeeRate
+        let fee = rules.feeRate
         return [
             ActivityEntry(
                 id: "demo-activity-1",

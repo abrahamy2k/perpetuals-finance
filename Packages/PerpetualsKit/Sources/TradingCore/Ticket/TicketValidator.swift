@@ -1,17 +1,25 @@
 import Foundation
 
-/// A reason the ticket cannot be reviewed yet. Each carries the figure its message needs.
+/// A reason a ticket or an auto close edit cannot go ahead. Each carries the figure its message needs.
 public enum TicketIssue: Hashable, Sendable {
     case aboveAvailable(available: Decimal)
-    case belowMinimum(minimumPositionSize: Decimal)
+    case belowMinimum(minimumMargin: Decimal)
     case leverageOutOfRange(maximum: Int)
     case limitPriceMissing
-    /// The take profit is not on the profitable side of the entry price.
-    case takeProfitWrongSide(entryPrice: Decimal)
-    /// The stop loss is not on the losing side of the entry price.
-    case stopLossWrongSide(entryPrice: Decimal)
+    /// The take profit is not beyond the reference price on the profitable side.
+    case takeProfitWrongSide(referencePrice: Decimal)
+    /// The stop loss is not between the reference price and the liquidation price: it would close at once.
+    case stopLossWrongSide(referencePrice: Decimal)
     /// The position would be liquidated before the stop loss is reached.
     case stopLossBeyondLiquidation(liquidationPrice: Decimal)
+}
+
+/// Allowed, with a notice: what an auto close order does to the money, before fees.
+public enum AutoCloseNotice: Hashable, Sendable {
+    /// A stop loss past the entry on the profitable side keeps about this much.
+    case stopLossKeepsProfit(amount: Decimal)
+    /// A take profit short of the entry closes at about this loss (negative).
+    case takeProfitAtLoss(amount: Decimal)
 }
 
 public enum TicketState: Hashable, Sendable {
@@ -35,54 +43,122 @@ public enum TicketState: Hashable, Sendable {
     }
 }
 
+/// Take profit and stop loss to check, with the prices they are checked against.
+public struct AutoCloseCheck: Hashable, Sendable {
+    public let direction: Direction
+    /// Mark for an open position or a market ticket, limit price for a limit ticket. Never the entry.
+    public let referencePrice: Decimal
+    public let liquidationPrice: Decimal
+    public let autoClose: AutoClose
+    /// Entry and size, for the notices on an open position.
+    public let entryPrice: Decimal?
+    public let size: Decimal?
+
+    public init(
+        direction: Direction,
+        referencePrice: Decimal,
+        liquidationPrice: Decimal,
+        autoClose: AutoClose,
+        entryPrice: Decimal? = nil,
+        size: Decimal? = nil
+    ) {
+        self.direction = direction
+        self.referencePrice = referencePrice
+        self.liquidationPrice = liquidationPrice
+        self.autoClose = autoClose
+        self.entryPrice = entryPrice
+        self.size = size
+    }
+}
+
 public enum TicketValidator {
     public static func evaluate(_ ticket: OrderTicket, available: Decimal, rules: TradingRules) -> TicketState {
-        guard let margin = ticket.margin, margin > 0 else { return .empty }
-
-        var issues: [TicketIssue] = []
+        guard let amount = ticket.amount, amount > 0 else { return .empty }
 
         if case .limit(let price) = ticket.kind, price <= 0 {
             return .invalid(preview: nil, issues: [.limitPriceMissing])
         }
-        if !(1...ticket.market.maxLeverage).contains(ticket.leverage) {
+        guard ticket.leverage >= 1, ticket.leverage <= ticket.market.maxLeverage else {
             return .invalid(preview: nil, issues: [.leverageOutOfRange(maximum: ticket.market.maxLeverage)])
         }
 
-        let preview = OrderPreview(ticket: ticket, margin: margin, rules: rules)
-
-        if margin > available {
+        let preview = OrderPreview(ticket: ticket, amount: amount, rules: rules)
+        var issues: [TicketIssue] = []
+        if preview.margin > available {
             issues.append(.aboveAvailable(available: available))
         }
-        if preview.size < rules.minimumPositionSize {
-            issues.append(.belowMinimum(minimumPositionSize: rules.minimumPositionSize))
+        if preview.margin < rules.minimumMargin {
+            issues.append(.belowMinimum(minimumMargin: rules.minimumMargin))
         }
-        issues.append(contentsOf: autoCloseIssues(for: preview))
+        let check = AutoCloseCheck(
+            direction: preview.direction,
+            referencePrice: preview.entryPrice,
+            liquidationPrice: preview.liquidationPrice,
+            autoClose: preview.autoClose
+        )
+        issues.append(contentsOf: autoCloseIssues(check))
 
         return issues.isEmpty ? .valid(preview) : .invalid(preview: preview, issues: issues)
     }
 
-    /// Checks take profit and stop loss against the entry and liquidation prices.
-    /// A stop loss is valid only between the entry price and the liquidation price.
-    public static func autoCloseIssues(for preview: OrderPreview) -> [TicketIssue] {
+    /// Take profit and stop loss rules. Long: Liq < SL < reference, TP > reference.
+    /// Short: reference < SL < Liq, TP < reference.
+    public static func autoCloseIssues(_ check: AutoCloseCheck) -> [TicketIssue] {
+        let isLong = check.direction == .long
+        let reference = check.referencePrice
+        let liquidation = check.liquidationPrice
         var issues: [TicketIssue] = []
-        let entry = preview.entryPrice
-        let liquidation = preview.liquidationPrice
 
-        if let takeProfit = preview.autoClose.takeProfit {
-            let isProfitable = preview.direction == .long ? takeProfit > entry : takeProfit < entry
-            if !isProfitable {
-                issues.append(.takeProfitWrongSide(entryPrice: entry))
+        if let takeProfit = check.autoClose.takeProfit {
+            let isBeyond = isLong ? takeProfit > reference : takeProfit < reference
+            if !isBeyond {
+                issues.append(.takeProfitWrongSide(referencePrice: reference))
             }
         }
-        if let stopLoss = preview.autoClose.stopLoss {
-            let isLosingSide = preview.direction == .long ? stopLoss < entry : stopLoss > entry
-            let isBeforeLiquidation = preview.direction == .long ? stopLoss > liquidation : stopLoss < liquidation
+        if let stopLoss = check.autoClose.stopLoss {
+            let isLosingSide = isLong ? stopLoss < reference : stopLoss > reference
+            let isBeforeLiquidation = isLong ? stopLoss > liquidation : stopLoss < liquidation
             if !isLosingSide {
-                issues.append(.stopLossWrongSide(entryPrice: entry))
+                issues.append(.stopLossWrongSide(referencePrice: reference))
             } else if !isBeforeLiquidation {
                 issues.append(.stopLossBeyondLiquidation(liquidationPrice: liquidation))
             }
         }
         return issues
+    }
+
+    /// Notices for a valid auto close past the entry. Needs the entry and size of the check.
+    public static func autoCloseNotices(_ check: AutoCloseCheck) -> [AutoCloseNotice] {
+        guard let entry = check.entryPrice, let size = check.size else { return [] }
+        let isLong = check.direction == .long
+        func result(at price: Decimal) -> Decimal {
+            TradingMath.unrealisedPnL(direction: check.direction, size: size, entryPrice: entry, markPrice: price)
+        }
+        var notices: [AutoCloseNotice] = []
+        if let stopLoss = check.autoClose.stopLoss, isLong ? stopLoss > entry : stopLoss < entry {
+            notices.append(.stopLossKeepsProfit(amount: result(at: stopLoss)))
+        }
+        if let takeProfit = check.autoClose.takeProfit, isLong ? takeProfit < entry : takeProfit > entry {
+            notices.append(.takeProfitAtLoss(amount: result(at: takeProfit)))
+        }
+        return notices
+    }
+
+    /// Auto close on an open position: validated against the mark and the position's
+    /// liquidation price, with notices when it is valid.
+    public static func checkPositionAutoClose(
+        _ snapshot: PositionSnapshot,
+        autoClose: AutoClose
+    ) -> (issues: [TicketIssue], notices: [AutoCloseNotice]) {
+        let check = AutoCloseCheck(
+            direction: snapshot.position.direction,
+            referencePrice: snapshot.markPrice,
+            liquidationPrice: snapshot.liquidationPrice,
+            autoClose: autoClose,
+            entryPrice: snapshot.position.entryPrice,
+            size: snapshot.position.size
+        )
+        let issues = autoCloseIssues(check)
+        return (issues, issues.isEmpty ? autoCloseNotices(check) : [])
     }
 }

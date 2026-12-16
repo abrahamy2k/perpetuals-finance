@@ -10,8 +10,8 @@ final class OrderFlowTests: XCTestCase {
     private func preview(price: String = "187.01", kind: OrderKind = .market) throws -> OrderPreview {
         var sol = try XCTUnwrap(DemoData.market("SOL-USD"))
         sol.price = .exact(price)
-        let ticket = OrderTicket(market: sol, direction: .long, kind: kind, margin: 70, leverage: 5)
-        return OrderPreview(ticket: ticket, margin: 70, rules: rules)
+        let ticket = OrderTicket(market: sol, direction: .long, kind: kind, amount: 70, leverage: 5)
+        return OrderPreview(ticket: ticket, amount: 70, rules: rules)
     }
 
     private func run(_ events: [OrderFlowEvent], from state: OrderFlowState = .editing) -> OrderFlowState {
@@ -48,7 +48,7 @@ final class OrderFlowTests: XCTestCase {
     func testPriceMovedMustBeAcceptedBeforeConfirming() throws {
         let reviewed = try preview()
         let moved = try preview(price: "187.34")
-        XCTAssertEqual(moved.liquidationPrice.cents, .exact("150.81"))
+        XCTAssertEqual(NumberFormat.liquidationPrice(moved.liquidationPrice, direction: .long), "$150.81")
 
         let state = run([.review(reviewed), .priceUpdated(moved)])
         XCTAssertEqual(state, .priceMoved(reviewed: reviewed, current: moved))

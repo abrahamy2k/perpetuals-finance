@@ -28,6 +28,8 @@ public struct Order: Hashable, Codable, Sendable {
     public let kind: OrderKind
     /// What the user puts in. Isolated margin: this is the most the position can lose.
     public let margin: Decimal
+    /// Entry notional in dollars.
+    public let size: Decimal
     public let leverage: Int
     public let autoClose: AutoClose
 
@@ -36,6 +38,7 @@ public struct Order: Hashable, Codable, Sendable {
         direction: Direction,
         kind: OrderKind,
         margin: Decimal,
+        size: Decimal,
         leverage: Int,
         autoClose: AutoClose = .none
     ) {
@@ -43,6 +46,7 @@ public struct Order: Hashable, Codable, Sendable {
         self.direction = direction
         self.kind = kind
         self.margin = margin
+        self.size = size
         self.leverage = leverage
         self.autoClose = autoClose
     }

@@ -5,8 +5,11 @@ public struct Position: Identifiable, Hashable, Codable, Sendable {
     public let id: String
     public let marketSymbol: String
     public let direction: Direction
+    /// Leverage chosen at open. After margin is added the effective leverage is `size ÷ margin`.
     public let leverage: Int
     public var margin: Decimal
+    /// Entry notional in dollars. Fixed for the life of the position; a partial close scales it.
+    public var size: Decimal
     public let entryPrice: Decimal
     public var autoClose: AutoClose
 
@@ -16,6 +19,7 @@ public struct Position: Identifiable, Hashable, Codable, Sendable {
         direction: Direction,
         leverage: Int,
         margin: Decimal,
+        size: Decimal,
         entryPrice: Decimal,
         autoClose: AutoClose = .none
     ) {
@@ -24,21 +28,29 @@ public struct Position: Identifiable, Hashable, Codable, Sendable {
         self.direction = direction
         self.leverage = leverage
         self.margin = margin
+        self.size = size
         self.entryPrice = entryPrice
         self.autoClose = autoClose
     }
 
-    public var size: Decimal {
-        TradingMath.size(margin: margin, leverage: leverage)
-    }
-
+    /// Quantity of the asset: `S ÷ P`.
     public var quantity: Decimal {
         TradingMath.quantity(size: size, price: entryPrice)
     }
 
+    public func liquidationPrice(rules: TradingRules) -> Decimal {
+        TradingMath.liquidationPrice(
+            direction: direction,
+            entryPrice: entryPrice,
+            margin: margin,
+            size: size,
+            maintenanceMarginRate: rules.maintenanceMarginRate
+        )
+    }
+
     /// Everything the interface shows about this position at a given mark price.
-    public func snapshot(markPrice: Decimal, rules: TradingRules) -> PositionSnapshot {
-        PositionSnapshot(position: self, markPrice: markPrice, rules: rules)
+    public func snapshot(markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) -> PositionSnapshot {
+        PositionSnapshot(position: self, markPrice: markPrice, rules: rules, riskRule: riskRule)
     }
 }
 
@@ -46,48 +58,55 @@ public struct Position: Identifiable, Hashable, Codable, Sendable {
 public struct PositionSnapshot: Hashable, Sendable {
     public let position: Position
     public let markPrice: Decimal
+    public let quantity: Decimal
     public let liquidationPrice: Decimal
     public let unrealisedPnL: Decimal
     /// Unrealised PnL divided by margin, as a fraction.
     public let returnOnMargin: Decimal
     public let risk: RiskReading
+    /// The state read fresh. Price driven updates go through `RiskRule.nextState` for the band.
+    public let assessment: RiskAssessment
     public let isLiquidated: Bool
+    /// `size ÷ margin`: the leverage at open until margin is added.
+    public let effectiveLeverage: Decimal
+    /// `M − mmr × S`: what the position can lose before liquidation, in dollars.
+    public let largestLoss: Decimal
+    /// Gap between entry and liquidation as a fraction of the mark: the entry tick on the full meter.
+    public let entryGap: Decimal
 
-    public init(position: Position, markPrice: Decimal, rules: TradingRules) {
-        let liquidationPrice = TradingMath.liquidationPrice(
-            direction: position.direction,
-            entryPrice: position.entryPrice,
-            leverage: position.leverage,
-            maintenanceMarginRate: rules.maintenanceMarginRate
-        )
+    public init(position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
+        let direction = position.direction
+        let liquidationPrice = position.liquidationPrice(rules: rules)
         let pnl = TradingMath.unrealisedPnL(
-            direction: position.direction,
-            quantity: position.quantity,
-            entryPrice: position.entryPrice,
-            markPrice: markPrice
+            direction: direction, size: position.size, entryPrice: position.entryPrice, markPrice: markPrice
+        )
+        let risk = RiskReading(
+            distanceToLiquidation: TradingMath.distanceToLiquidation(
+                direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice
+            ),
+            bufferLeft: TradingMath.bufferLeft(
+                direction: direction,
+                entryPrice: position.entryPrice,
+                markPrice: markPrice,
+                liquidationPrice: liquidationPrice
+            )
         )
         self.position = position
         self.markPrice = markPrice
+        self.quantity = position.quantity
         self.liquidationPrice = liquidationPrice
         self.unrealisedPnL = pnl
         self.returnOnMargin = TradingMath.returnOnMargin(pnl: pnl, margin: position.margin)
-        self.risk = RiskReading(
-            distanceToLiquidation: TradingMath.distanceToLiquidation(
-                direction: position.direction,
-                markPrice: markPrice,
-                liquidationPrice: liquidationPrice
-            ),
-            bufferLeft: TradingMath.bufferLeft(
-                pnl: pnl,
-                margin: position.margin,
-                leverage: position.leverage,
-                maintenanceMarginRate: rules.maintenanceMarginRate
-            )
+        self.risk = risk
+        self.assessment = riskRule.assess(risk)
+        self.isLiquidated = TradingMath.isLiquidated(
+            direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice
         )
-        switch position.direction {
-        case .long: self.isLiquidated = markPrice <= liquidationPrice
-        case .short: self.isLiquidated = markPrice >= liquidationPrice
-        }
+        self.effectiveLeverage = TradingMath.effectiveLeverage(size: position.size, margin: position.margin)
+        self.largestLoss = TradingMath.largestLoss(
+            margin: position.margin, size: position.size, maintenanceMarginRate: rules.maintenanceMarginRate
+        )
+        self.entryGap = markPrice > 0 ? abs(position.entryPrice - liquidationPrice) / markPrice : 0
     }
 
     /// Estimated result of closing part or all of the position at the current mark price.
@@ -95,30 +114,73 @@ public struct PositionSnapshot: Hashable, Sendable {
     /// - Parameter share: fraction of the position to close, from 0 to 1. Values outside are clamped.
     public func closeEstimate(share: Decimal, rules: TradingRules) -> CloseEstimate {
         let share = min(max(share, 0), 1)
+        let keep = 1 - share
+        let gross = unrealisedPnL * share
+        let fee = TradingMath.fee(notional: quantity * share * markPrice, rate: rules.feeRate)
+        let net = gross - fee
         return CloseEstimate(
             share: share,
-            pnl: unrealisedPnL * share,
-            fee: TradingMath.fee(size: position.size * share, rate: rules.takerFeeRate)
+            grossPnL: gross,
+            fee: fee,
+            netPnL: net,
+            returnedToAvailable: position.margin * share + net,
+            remaining: CloseEstimate.Remaining(
+                margin: position.margin * keep, size: position.size * keep, quantity: quantity * keep
+            ),
+            liquidationPrice: liquidationPrice
         )
     }
 }
 
-/// What closing a share of a position is expected to return, before it is sent.
+/// What closing a share of a position is expected to return, before it is sent. Values are exact.
 public struct CloseEstimate: Hashable, Sendable {
-    public let share: Decimal
-    /// Unrealised PnL on the closed share, before the closing fee.
-    public let pnl: Decimal
-    /// Taker fee on the closed share of the position size.
-    public let fee: Decimal
+    /// Margin, size and quantity left open. Liquidation price, distance and state do not change.
+    public struct Remaining: Hashable, Sendable {
+        public let margin: Decimal
+        public let size: Decimal
+        public let quantity: Decimal
 
-    public init(share: Decimal, pnl: Decimal, fee: Decimal) {
-        self.share = share
-        self.pnl = pnl
-        self.fee = fee
+        public init(margin: Decimal, size: Decimal, quantity: Decimal) {
+            self.margin = margin
+            self.size = size
+            self.quantity = quantity
+        }
     }
 
-    /// Result after the closing fee.
-    public var net: Decimal {
-        pnl - fee
+    public let share: Decimal
+    /// `c × PnL`, before the closing fee.
+    public let grossPnL: Decimal
+    /// `f × c × Q × K`: the fee on the closed quantity at the exit price.
+    public let fee: Decimal
+    public let netPnL: Decimal
+    /// The closed share of the margin plus the net result.
+    public let returnedToAvailable: Decimal
+    public let remaining: Remaining
+    public let liquidationPrice: Decimal
+
+    public init(
+        share: Decimal,
+        grossPnL: Decimal,
+        fee: Decimal,
+        netPnL: Decimal,
+        returnedToAvailable: Decimal,
+        remaining: Remaining,
+        liquidationPrice: Decimal
+    ) {
+        self.share = share
+        self.grossPnL = grossPnL
+        self.fee = fee
+        self.netPnL = netPnL
+        self.returnedToAvailable = returnedToAvailable
+        self.remaining = remaining
+        self.liquidationPrice = liquidationPrice
+    }
+
+    /// Shares the close sheet offers.
+    public static let shares: [Decimal] = [.exact("0.25"), .exact("0.5"), .exact("0.75"), 1]
+
+    /// A partial close must leave at least the minimum margin; closing everything is always allowed.
+    public static func canClose(margin: Decimal, share: Decimal, rules: TradingRules) -> Bool {
+        share >= 1 || margin * (1 - share) >= rules.minimumMargin
     }
 }
