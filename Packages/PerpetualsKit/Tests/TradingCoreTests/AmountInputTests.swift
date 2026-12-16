@@ -86,19 +86,25 @@ final class AmountInputTests: XCTestCase {
         XCTAssertEqual(input.text, "70.5")
     }
 
-    func testPasteWithACommaAsDecimalMark() {
+    /// Pasted text is read with the region's marks, never guessed.
+    func testPasteReadsTheRegionsSeparators() {
+        let commaDecimal = Separators(decimal: ",", grouping: ".")
         var input = AmountInput()
-        XCTAssertTrue(input.paste("70,5"))
+        XCTAssertFalse(input.paste("70,5"), "In the United States a comma only groups thousands")
+        XCTAssertTrue(input.paste("70,5", separators: commaDecimal))
         XCTAssertEqual(input.value, .exact("70.5"))
-        XCTAssertTrue(input.paste("1950,14"))
+        XCTAssertTrue(input.paste("1.950,14", separators: commaDecimal))
         XCTAssertEqual(input.value, .exact("1950.14"))
-        XCTAssertTrue(input.paste("0,25"))
-        XCTAssertEqual(input.value, .exact("0.25"))
+        XCTAssertEqual(input.display(separators: commaDecimal), "$1.950,14")
+        XCTAssertFalse(input.paste("1,950.14", separators: commaDecimal))
     }
 
     func testPasteRefusesWhatItCannotRead() {
         var input = typed("70")
-        for pasted in ["", "abc", "70 USD", "-70", "1.2.3", "1.950,14", "70.125", "0,125", "12345678", ".", "$"] {
+        let unreadable = [
+            "", "abc", "70 USD", "-70", "1.2.3", "1.950,14", "70.125", "0,950", "1,95", "12345678", ".", "$",
+        ]
+        for pasted in unreadable {
             XCTAssertFalse(input.paste(pasted), "\(pasted) should be refused")
             XCTAssertEqual(input.text, "70", "A refused paste leaves the amount untouched")
         }

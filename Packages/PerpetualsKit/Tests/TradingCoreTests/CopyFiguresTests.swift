@@ -37,7 +37,7 @@ final class CopyFiguresTests: XCTestCase {
     func testTicketLiquidationLine() throws {
         let preview = try solPreview()
         XCTAssertEqual(NumberFormat.price(preview.liquidationPrice), "$150.54")
-        XCTAssertEqual(NumberFormat.distancePercent(preview.distanceToLiquidation), "19.5%")
+        XCTAssertEqual(NumberFormat.riskPercent(preview.distanceToLiquidation), "19.5%")
         XCTAssertEqual(NumberFormat.dollars(preview.margin), "$70.00")
     }
 
@@ -45,7 +45,7 @@ final class CopyFiguresTests: XCTestCase {
     func testHighLeverageNotice() throws {
         let preview = try solPreview(leverage: 25)
         XCTAssertEqual(NumberFormat.leverage(preview.leverage), "25X")
-        XCTAssertEqual(NumberFormat.distancePercent(preview.distanceToLiquidation), "3.5%")
+        XCTAssertEqual(NumberFormat.riskPercent(preview.distanceToLiquidation), "3.5%")
         XCTAssertEqual(NumberFormat.dollars(preview.size), "$1,750.00")
         XCTAssertEqual(NumberFormat.price(preview.liquidationPrice), "$180.46")
     }
@@ -84,7 +84,7 @@ final class CopyFiguresTests: XCTestCase {
         guard case .stopLossBeyondLiquidation(let liquidation)? = state.issues.first else {
             return XCTFail("Expected the stop loss to be blocked, got \(state.issues)")
         }
-        XCTAssertEqual(NumberFormat.price(liquidation), "$150.54")
+        XCTAssertEqual(NumberFormat.liquidationPrice(liquidation, direction: .long), "$150.55")
     }
 
     /// "Review order · Open long · $70": the button repeats the amount as typed.
@@ -121,11 +121,11 @@ final class CopyFiguresTests: XCTestCase {
     /// "DOGE long is 4.3% from liquidation." and "SOL long is 2.6% from liquidation at $146.83."
     func testAlerts() throws {
         let doge = try XCTUnwrap(DemoData.snapshots.first { $0.position.id == "demo-doge-long" })
-        XCTAssertEqual(NumberFormat.distancePercent(doge.risk.distanceToLiquidation), "4.3%")
+        XCTAssertEqual(NumberFormat.riskPercent(doge.risk.distanceToLiquidation), "4.3%")
 
         let sol = try XCTUnwrap(DemoData.positions.first { $0.id == "demo-sol-long" })
         let danger = sol.snapshot(markPrice: .exact("150.80"), rules: rules)
-        XCTAssertEqual(NumberFormat.distancePercent(danger.risk.distanceToLiquidation), "2.6%")
+        XCTAssertEqual(NumberFormat.riskPercent(danger.risk.distanceToLiquidation), "2.6%")
         XCTAssertEqual(NumberFormat.price(danger.liquidationPrice), "$146.83")
         XCTAssertEqual(NumberFormat.signedDollars(danger.unrealisedPnL), "\u{2212}$60.64")
         XCTAssertEqual(NumberFormat.signedPercent(danger.returnOnMargin), "\u{2212}86.62%")
@@ -182,7 +182,7 @@ final class CopyFiguresTests: XCTestCase {
     func testPositionRows() throws {
         let rows: [String: PositionRow] = [
             "demo-sol-long": PositionRow(
-                pnl: "+$8.85", returnOnMargin: "+12.64%", liquidation: "$146.83", distance: "21.5%"
+                pnl: "+$8.85", returnOnMargin: "+12.64%", liquidation: "$146.83", distance: "21.4%"
             ),
             "demo-eth-short": PositionRow(
                 pnl: "+$20.45", returnOnMargin: "+13.63%", liquidation: "$4,207.54", distance: "11.0%"
@@ -196,7 +196,7 @@ final class CopyFiguresTests: XCTestCase {
             XCTAssertEqual(NumberFormat.signedDollars(snapshot.unrealisedPnL), row.pnl)
             XCTAssertEqual(NumberFormat.signedPercent(snapshot.returnOnMargin), row.returnOnMargin)
             XCTAssertEqual(NumberFormat.price(snapshot.liquidationPrice), row.liquidation)
-            XCTAssertEqual(NumberFormat.distancePercent(snapshot.risk.distanceToLiquidation), row.distance)
+            XCTAssertEqual(NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation), row.distance)
         }
     }
 }

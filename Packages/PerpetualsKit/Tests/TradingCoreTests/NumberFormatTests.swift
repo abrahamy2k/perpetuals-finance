@@ -69,12 +69,41 @@ final class NumberFormatTests: XCTestCase {
         XCTAssertEqual(NumberFormat.signedPercent(0), "0.00%")
     }
 
-    func testDistanceAndFundingPercent() {
-        XCTAssertEqual(NumberFormat.distancePercent(.exact("0.195")), "19.5%")
-        XCTAssertEqual(NumberFormat.distancePercent(.exact("0.0434")), "4.3%")
-        XCTAssertEqual(NumberFormat.distancePercent(1), "100.0%")
+    /// Distance and buffer round down, so a rounded figure never reads safer than the exact one.
+    func testRiskPercentRoundsDown() {
+        XCTAssertEqual(NumberFormat.riskPercent(.exact("0.195")), "19.5%")
+        XCTAssertEqual(NumberFormat.riskPercent(.exact("0.21482")), "21.4%")
+        XCTAssertEqual(NumberFormat.riskPercent(.exact("0.0434")), "4.3%")
+        XCTAssertEqual(NumberFormat.riskPercent(.exact("0.0075")), "0.75%")
+        XCTAssertEqual(NumberFormat.riskPercent(0), "0.00%")
+        XCTAssertEqual(NumberFormat.bufferPercent(1), "100%")
+        XCTAssertEqual(NumberFormat.bufferPercent(.exact("0.11156")), "11.1%")
+        XCTAssertEqual(NumberFormat.percent(.exact("0.0017645")), "0.18%")
+        XCTAssertEqual(NumberFormat.meterMarker(.exact("0.975")), "97.5%")
+    }
+
+    /// The liquidation price rounds toward the mark: up for a long, down for a short.
+    func testLiquidationPriceRoundsTowardTheMark() {
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("150.54305"), direction: .long), "$150.55")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("223.47695"), direction: .short), "$223.47")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("146.832"), direction: .long), "$146.84")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("4207.5375"), direction: .short), "$4,207.53")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.20592"), direction: .long), "$0.2060")
+    }
+
+    func testFundingAndEffectiveLeverage() {
         XCTAssertEqual(NumberFormat.fundingPercent(.exact("0.000041")), "0.0041%")
         XCTAssertEqual(NumberFormat.fundingPercent(.exact("-0.000041")), "\(minus)0.0041%")
+        XCTAssertEqual(NumberFormat.effectiveLeverage(8), "8X")
+        XCTAssertEqual(NumberFormat.effectiveLeverage(.exact("7.5")), "7.5X")
+    }
+
+    func testRegionSeparators() {
+        let commaDecimal = Separators(decimal: ",", grouping: ".")
+        XCTAssertEqual(NumberFormat.dollars(.exact("1950.14"), separators: commaDecimal), "$1.950,14")
+        XCTAssertEqual(NumberFormat.riskPercent(.exact("0.195"), separators: commaDecimal), "19,5%")
+        XCTAssertEqual(NumberFormat.quantity(.exact("1.87156"), asset: "SOL", separators: commaDecimal), "1,8716 SOL")
+        XCTAssertEqual(Separators(locale: Locale(identifier: "en_US_POSIX")), .us)
     }
 
     func testLeverageAndQuantity() {
@@ -104,9 +133,9 @@ final class NumberFormatTests: XCTestCase {
         let doge = try XCTUnwrap(DemoData.snapshots.first { $0.position.id == "demo-doge-long" })
         XCTAssertEqual(NumberFormat.signedDollars(doge.unrealisedPnL), "\(minus)$107.69")
         XCTAssertEqual(NumberFormat.signedPercent(doge.returnOnMargin), "\(minus)53.85%")
-        XCTAssertEqual(NumberFormat.price(doge.liquidationPrice), "$0.2118")
-        XCTAssertEqual(NumberFormat.distancePercent(doge.risk.distanceToLiquidation), "4.3%")
-        XCTAssertEqual(NumberFormat.distancePercent(doge.risk.bufferLeft), "43.3%")
+        XCTAssertEqual(NumberFormat.liquidationPrice(doge.liquidationPrice, direction: .long), "$0.2118")
+        XCTAssertEqual(NumberFormat.riskPercent(doge.risk.distanceToLiquidation), "4.3%")
+        XCTAssertEqual(NumberFormat.bufferPercent(doge.risk.bufferLeft), "43.3%")
         XCTAssertEqual(NumberFormat.dollars(DemoData.accountSummary.equity), "$2,291.75")
         XCTAssertEqual(NumberFormat.compactDollars(DemoData.solStats.volume24h), "$5.93B")
         XCTAssertEqual(NumberFormat.fundingPercent(DemoData.solStats.fundingRatePerHour), "0.0041%")

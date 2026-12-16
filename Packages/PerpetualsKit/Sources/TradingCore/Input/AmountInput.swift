@@ -32,12 +32,19 @@ public struct AmountInput: Hashable, Sendable {
         return Decimal.exact(text.hasSuffix(".") ? text + "0" : text)
     }
 
-    /// The amount as typed, with a dollar sign and thousands separators: `$0`, `$70.5`, `$1,950.14`.
-    public var display: String {
+    /// The amount as typed, with a dollar sign and the region's separators: `$0`, `$70.5`,
+    /// `$1,950.14` in the United States, `$1.950,14` where the comma is the decimal mark.
+    public func display(separators: Separators = .us) -> String {
         guard !text.isEmpty else { return "$0" }
         let parts = text.split(separator: ".", omittingEmptySubsequences: false)
         let whole = NumberFormat.grouped(String(parts[0]))
-        return parts.count > 1 ? "$" + whole + "." + parts[1] : "$" + whole
+        let us = parts.count > 1 ? "$" + whole + "." + parts[1] : "$" + whole
+        return NumberFormat.localise(us, separators)
+    }
+
+    /// The amount as typed, in the United States format.
+    public var display: String {
+        display()
     }
 
     /// Applies a key. Returns `false` when the key is refused, so the interface can respond.
@@ -54,14 +61,20 @@ public struct AmountInput: Hashable, Sendable {
         text = ""
     }
 
-    /// Replaces the amount with pasted text such as `$1,950.14`, `70,5` or `1 950`.
-    /// Returns `false` and leaves the amount untouched when the text is not a valid amount.
+    /// Replaces the amount with pasted text, read with the region's separators:
+    /// `$1,950.14` in the United States, `1.950,14` where the comma is the decimal mark.
+    /// Spaces and the dollar sign are ignored. Returns `false` and leaves the amount untouched
+    /// when the text is not an amount in that region.
     @discardableResult
-    public mutating func paste(_ pasted: String) -> Bool {
-        guard let canonical = Self.canonicalText(from: pasted) else { return false }
-        let parts = canonical.split(separator: ".", omittingEmptySubsequences: false)
-        guard parts[0].count <= maxIntegerDigits else { return false }
-        if parts.count > 1, parts[1].count > maxFractionDigits { return false }
+    public mutating func paste(_ pasted: String, separators: Separators = .us) -> Bool {
+        guard
+            let canonical = Self.canonicalText(
+                from: pasted,
+                separators: separators,
+                maxIntegerDigits: maxIntegerDigits,
+                maxFractionDigits: maxFractionDigits
+            )
+        else { return false }
         text = canonical
         return true
     }
@@ -100,47 +113,41 @@ public struct AmountInput: Hashable, Sendable {
 
     // MARK: Paste
 
-    /// Reduces pasted text to digits and one period, or returns `nil` when it cannot be read as an amount.
+    /// Canonical text (digits and at most one period) for a pasted amount, or `nil`.
     ///
-    /// A period is always the decimal mark, as in the app's own format. A comma is the decimal
-    /// mark too (`70,5`), except where it can only be a thousands separator: when a period also
-    /// appears after it (`1,950.14`), when it repeats (`1,950,000`), or when it is followed by
-    /// exactly three digits and preceded by one to three (`1,950`).
-    static func canonicalText(from pasted: String) -> String? {
-        let allowed = Set("0123456789.,")
+    /// At most one decimal mark; grouping marks only before it, in groups of three after a
+    /// first group of one to three digits that does not start with zero.
+    static func canonicalText(
+        from pasted: String,
+        separators: Separators,
+        maxIntegerDigits: Int,
+        maxFractionDigits: Int
+    ) -> String? {
+        let decimal: Character = separators.decimal.first ?? "."
+        let grouping: Character? = separators.grouping.first
         let stripped = pasted.filter { !$0.isWhitespace && $0 != "$" }
-        guard !stripped.isEmpty, stripped.allSatisfy(allowed.contains), stripped.contains(where: \.isNumber) else {
-            return nil
+        let isDigit: (Character) -> Bool = { ("0"..."9").contains($0) }
+        guard !stripped.isEmpty,
+            stripped.allSatisfy({ isDigit($0) || $0 == decimal || $0 == grouping }),
+            stripped.contains(where: isDigit),
+            stripped.filter({ $0 == decimal }).count <= 1
+        else { return nil }
+
+        let pieces = stripped.split(separator: decimal, omittingEmptySubsequences: false)
+        var whole = String(pieces[0])
+        let fraction = pieces.count > 1 ? String(pieces[1]) : nil
+        if let grouping, let fraction, fraction.contains(grouping) { return nil }
+        if let grouping, whole.contains(grouping) {
+            let groups = whole.split(separator: grouping, omittingEmptySubsequences: false)
+            let first = groups[0]
+            guard (1...3).contains(first.count), first.first != "0",
+                groups.dropFirst().allSatisfy({ $0.count == 3 })
+            else { return nil }
+            whole = groups.joined()
         }
-
-        let periods = stripped.filter { $0 == "." }.count
-        let commas = stripped.filter { $0 == "," }.count
-        guard periods <= 1 else { return nil }
-
-        var decimalMark: Character?
-        if periods == 1 {
-            guard let period = stripped.firstIndex(of: "."), !stripped[period...].contains(",") else { return nil }
-            decimalMark = "."
-        } else if commas == 1, let comma = stripped.firstIndex(of: ",") {
-            let before = stripped[..<comma]
-            let digitsAfter = stripped.distance(from: comma, to: stripped.endIndex) - 1
-            let isThousands = digitsAfter == 3 && (1...3).contains(before.count) && before.first != "0"
-            decimalMark = isThousands ? nil : ","
-        }
-
-        var whole = ""
-        var fraction = ""
-        var inFraction = false
-        for character in stripped {
-            if character == decimalMark {
-                inFraction = true
-            } else if character.isNumber {
-                if inFraction { fraction.append(character) } else { whole.append(character) }
-            }
-        }
-
-        let trimmed = String(whole.drop(while: { $0 == "0" }))
+        let trimmed = String(whole.drop { $0 == "0" })
         whole = trimmed.isEmpty ? "0" : trimmed
-        return decimalMark == nil ? whole : whole + "." + fraction
+        guard whole.count <= maxIntegerDigits, (fraction?.count ?? 0) <= maxFractionDigits else { return nil }
+        return fraction.map { whole + "." + $0 } ?? whole
     }
 }

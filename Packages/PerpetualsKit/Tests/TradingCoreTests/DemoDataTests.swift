@@ -181,9 +181,9 @@ final class DemoDataTests: XCTestCase {
         let danger = try snapshot("demo-sol-long").position.snapshot(markPrice: .exact("150.80"), rules: rules)
         // The specification's position table shows 43% and its danger scenario 11%;
         // its formatting rule (one decimal for buffer) gives these.
-        XCTAssertEqual(NumberFormat.distancePercent(doge.risk.bufferLeft), "43.3%")
-        XCTAssertEqual(NumberFormat.distancePercent(danger.risk.bufferLeft), "11.2%")
-        XCTAssertEqual(NumberFormat.distancePercent(danger.risk.distanceToLiquidation), "2.6%")
+        XCTAssertEqual(NumberFormat.bufferPercent(doge.risk.bufferLeft), "43.3%")
+        XCTAssertEqual(NumberFormat.bufferPercent(danger.risk.bufferLeft), "11.1%")
+        XCTAssertEqual(NumberFormat.riskPercent(danger.risk.distanceToLiquidation), "2.6%")
     }
 
     func testRiskOrderIsStableWhenPositionsTie() {

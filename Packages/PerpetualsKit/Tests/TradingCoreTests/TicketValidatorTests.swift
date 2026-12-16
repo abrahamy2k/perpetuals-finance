@@ -36,7 +36,7 @@ final class TicketValidatorTests: XCTestCase {
         XCTAssertEqual(preview.quantity.rounded(scale: 4), .exact("1.8716"))
         XCTAssertEqual(preview.entryPrice, .exact("187.01"))
         XCTAssertEqual(preview.liquidationPrice.cents, .exact("150.54"))
-        XCTAssertEqual(NumberFormat.distancePercent(preview.distanceToLiquidation), "19.5%")
+        XCTAssertEqual(NumberFormat.riskPercent(preview.distanceToLiquidation), "19.5%")
         XCTAssertEqual(preview.fee.cents, .exact("0.18"))
         XCTAssertEqual(preview.order.margin, 70)
     }

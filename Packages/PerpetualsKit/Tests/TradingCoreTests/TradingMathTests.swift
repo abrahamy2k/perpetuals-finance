@@ -70,7 +70,7 @@ final class TradingMathTests: XCTestCase {
         let distance = TradingMath.distanceToLiquidation(
             direction: .long, markPrice: price, liquidationPrice: liquidation
         )
-        XCTAssertEqual(NumberFormat.distancePercent(distance), "3.5%")
+        XCTAssertEqual(NumberFormat.riskPercent(distance), "3.5%")
     }
 
     func testUnrealisedPnLAndReturnOnMargin() {

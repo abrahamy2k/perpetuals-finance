@@ -1,34 +1,90 @@
 import Foundation
 
+/// The decimal mark and the thousands separator of a region.
+public struct Separators: Hashable, Codable, Sendable {
+    public let decimal: String
+    public let grouping: String
+
+    public init(decimal: String, grouping: String) {
+        self.decimal = decimal
+        self.grouping = grouping
+    }
+
+    /// United States: `1,950.14`.
+    public static let us = Separators(decimal: ".", grouping: ",")
+
+    /// The separators of a locale, for example the device region.
+    public init(locale: Locale) {
+        self.init(decimal: locale.decimalSeparator ?? ".", grouping: locale.groupingSeparator ?? ",")
+    }
+}
+
 /// One place that turns numbers into the text the interface shows.
 ///
-/// Rules: a period as the decimal mark, a comma between thousands, the sign before
-/// the currency symbol, a true minus sign, and no sign on zero. Output does not
-/// depend on the device locale.
+/// Money and prices round half up. Two figures round toward danger instead: the
+/// liquidation price rounds toward the mark, and distance and buffer round down, so a
+/// rounded figure never reads safer than the exact one. The sign comes before the
+/// currency symbol, the minus is a true minus sign and zero has no sign. Separators
+/// follow the region passed in (United States by default); the currency is always
+/// dollars with the $ symbol.
 public enum NumberFormat {
     public static let minusSign = "\u{2212}"
 
     // MARK: Dollars
 
     /// A dollar amount with two decimals: `$1,950.14`, `−$107.69`.
-    public static func dollars(_ amount: Decimal) -> String {
+    public static func dollars(_ amount: Decimal, separators: Separators = .us) -> String {
         let rounded = amount.rounded(scale: 2)
-        let sign = rounded < 0 ? minusSign : ""
-        return sign + "$" + fixed(rounded, scale: 2)
+        return localise(minus(rounded) + "$" + fixed(rounded, scale: 2), separators)
     }
 
     /// A gain or loss with its sign: `+$8.85`, `−$107.69`, `$0.00`.
-    public static func signedDollars(_ amount: Decimal) -> String {
+    public static func signedDollars(_ amount: Decimal, separators: Separators = .us) -> String {
         let rounded = amount.rounded(scale: 2)
-        return sign(of: rounded) + "$" + fixed(rounded, scale: 2)
+        return localise(sign(of: rounded) + "$" + fixed(rounded, scale: 2), separators)
     }
+
+    /// A market statistic shortened with K, M or B and two decimals: `$5.93B`.
+    /// Balances and results are never shortened; use `dollars` for those.
+    public static func compactDollars(_ amount: Decimal, separators: Separators = .us) -> String {
+        let magnitude = abs(amount)
+        let units: [(divisor: Decimal, suffix: String)] = [
+            (1_000, "K"),
+            (1_000_000, "M"),
+            (1_000_000_000, "B"),
+        ]
+        guard var index = units.lastIndex(where: { magnitude >= $0.divisor }) else {
+            return dollars(amount, separators: separators)
+        }
+        var scaled = (magnitude / units[index].divisor).rounded(scale: 2)
+        // 999,999 rounds to 1000.00K; show it as 1.00M instead.
+        if scaled >= 1_000, index + 1 < units.count {
+            index += 1
+            scaled = (magnitude / units[index].divisor).rounded(scale: 2)
+        }
+        let sign = amount < 0 ? minusSign : ""
+        return localise(sign + "$" + fixed(scaled, scale: 2, grouping: false) + units[index].suffix, separators)
+    }
+
+    // MARK: Prices
 
     /// A market price. Decimals follow the magnitude so small prices keep their detail:
     /// 1 and above, two decimals; 0.1 to under 1, four; under 0.1, six.
-    public static func price(_ price: Decimal) -> String {
+    public static func price(_ price: Decimal, separators: Separators = .us) -> String {
+        let rounded = price.rounded(scale: priceScale(for: price))
+        return localise(priceText(rounded, scale: priceScale(for: price)), separators)
+    }
+
+    /// A liquidation price, rounded toward the mark at display precision: up for a long,
+    /// down for a short. `146.832` reads `$146.84` on a long; `4,207.5375` reads `$4,207.53` on a short.
+    public static func liquidationPrice(
+        _ price: Decimal,
+        direction: Direction,
+        separators: Separators = .us
+    ) -> String {
         let scale = priceScale(for: price)
-        let sign = price.rounded(scale: scale) < 0 ? minusSign : ""
-        return sign + "$" + fixed(price, scale: scale)
+        let rounded = price.rounded(scale: scale, toward: direction == .long ? .up : .down)
+        return localise(priceText(rounded, scale: scale), separators)
     }
 
     /// Decimals for a price of this magnitude. A price whose rounded value reaches the band
@@ -42,66 +98,83 @@ public enum NumberFormat {
         return scale
     }
 
-    /// A market statistic shortened with K, M or B and two decimals: `$5.93B`.
-    /// Balances and results are never shortened; use `dollars` for those.
-    public static func compactDollars(_ amount: Decimal) -> String {
-        let magnitude = abs(amount)
-        let units: [(divisor: Decimal, suffix: String)] = [
-            (1_000, "K"),
-            (1_000_000, "M"),
-            (1_000_000_000, "B"),
-        ]
-        guard var index = units.lastIndex(where: { magnitude >= $0.divisor }) else {
-            return dollars(amount)
-        }
-        var scaled = (magnitude / units[index].divisor).rounded(scale: 2)
-        // 999,999 rounds to 1000.00K; show it as 1.00M instead.
-        if scaled >= 1_000, index + 1 < units.count {
-            index += 1
-            scaled = (magnitude / units[index].divisor).rounded(scale: 2)
-        }
-        let sign = amount < 0 ? minusSign : ""
-        return sign + "$" + fixed(scaled, scale: 2, grouping: false) + units[index].suffix
-    }
-
     // MARK: Percentages
 
     /// A change or a return, signed, two decimals: `+12.64%`, `−0.75%`, `0.00%`.
-    public static func signedPercent(_ fraction: Decimal) -> String {
+    public static func signedPercent(_ fraction: Decimal, separators: Separators = .us) -> String {
         let rounded = (fraction * 100).rounded(scale: 2)
-        return sign(of: rounded) + fixed(rounded, scale: 2) + "%"
+        return localise(sign(of: rounded) + fixed(rounded, scale: 2, grouping: false) + "%", separators)
     }
 
-    /// A distance or a buffer, unsigned, one decimal: `19.5%`.
-    public static func distancePercent(_ fraction: Decimal) -> String {
-        fixed((fraction * 100).rounded(scale: 1), scale: 1) + "%"
+    /// An unsigned percentage with two decimals, as in a price move: `0.18%`.
+    public static func percent(_ fraction: Decimal, separators: Separators = .us) -> String {
+        localise(fixed((fraction * 100).rounded(scale: 2), scale: 2, grouping: false) + "%", separators)
+    }
+
+    /// Distance to liquidation or buffer, rounded down: one decimal from 1%, two under 1%.
+    /// `0.21482` reads `21.4%`; at 80X `0.0075` reads `0.75%`, never `0.8%`.
+    public static func riskPercent(_ fraction: Decimal, separators: Separators = .us) -> String {
+        let value = fraction * 100
+        let scale = value >= 1 ? 1 : 2
+        let rounded = value.rounded(scale: scale, toward: .down)
+        return localise(minus(rounded) + fixed(rounded, scale: scale, grouping: false) + "%", separators)
+    }
+
+    /// Buffer left: a full buffer reads `100%`; anything else follows `riskPercent`.
+    public static func bufferPercent(_ fraction: Decimal, separators: Separators = .us) -> String {
+        fraction == 1 ? "100%" : riskPercent(fraction, separators: separators)
     }
 
     /// A funding rate, four decimals: `0.0041%`, `−0.0041%`.
-    public static func fundingPercent(_ fraction: Decimal) -> String {
+    public static func fundingPercent(_ fraction: Decimal, separators: Separators = .us) -> String {
         let rounded = (fraction * 100).rounded(scale: 4)
-        let sign = rounded < 0 ? minusSign : ""
-        return sign + fixed(rounded, scale: 4) + "%"
+        return localise(minus(rounded) + fixed(rounded, scale: 4, grouping: false) + "%", separators)
+    }
+
+    /// Position of the meter marker as a percentage of the track, one decimal: `97.5%`.
+    public static func meterMarker(_ fraction: Decimal, separators: Separators = .us) -> String {
+        localise(fixed((fraction * 100).rounded(scale: 1), scale: 1, grouping: false) + "%", separators)
     }
 
     // MARK: Other
 
-    /// Leverage as a whole number and a capital X: `5X`.
+    /// Leverage chosen at open, a whole number and a capital X: `5X`.
     public static func leverage(_ leverage: Int) -> String {
         "\(leverage)X"
     }
 
+    /// Effective leverage after margin is added, up to one decimal: `8X`, `7.5X`.
+    public static func effectiveLeverage(_ leverage: Decimal, separators: Separators = .us) -> String {
+        var text = fixed(leverage.rounded(scale: 1), scale: 1, grouping: false)
+        if text.hasSuffix(".0") { text.removeLast(2) }
+        return localise(minus(leverage.rounded(scale: 1)) + text + "X", separators)
+    }
+
     /// A quantity of the asset with up to four decimals and its ticker: `1.8716 SOL`.
-    public static func quantity(_ quantity: Decimal, asset: String) -> String {
+    public static func quantity(_ quantity: Decimal, asset: String, separators: Separators = .us) -> String {
         var text = fixed(quantity, scale: 4)
         if text.contains(".") {
             while text.hasSuffix("0") { text.removeLast() }
             if text.hasSuffix(".") { text.removeLast() }
         }
-        return text + " " + asset
+        return localise(text, separators) + " " + asset
     }
 
     // MARK: Building blocks
+
+    /// Replaces the United States marks in formatted text with the region's: `$1,950.14` becomes `$1.950,14`.
+    public static func localise(_ text: String, _ separators: Separators) -> String {
+        guard separators != .us else { return text }
+        var result = ""
+        for character in text {
+            switch character {
+            case ",": result += separators.grouping
+            case ".": result += separators.decimal
+            default: result.append(character)
+            }
+        }
+        return result
+    }
 
     /// Digits of the absolute value at a fixed number of decimals, with optional thousands separators.
     static func fixed(_ value: Decimal, scale: Int, grouping: Bool = true) -> String {
@@ -123,6 +196,14 @@ public enum NumberFormat {
             result.append(character)
         }
         return String(result.reversed())
+    }
+
+    private static func priceText(_ rounded: Decimal, scale: Int) -> String {
+        minus(rounded) + "$" + fixed(rounded, scale: scale)
+    }
+
+    private static func minus(_ rounded: Decimal) -> String {
+        rounded < 0 ? minusSign : ""
     }
 
     private static func sign(of rounded: Decimal) -> String {
