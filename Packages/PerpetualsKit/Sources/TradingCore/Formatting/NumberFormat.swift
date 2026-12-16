@@ -44,20 +44,24 @@ public enum NumberFormat {
         return localise(sign(of: rounded) + "$" + fixed(rounded, scale: 2), separators)
     }
 
-    /// A market statistic shortened with K, M or B and two decimals: `$5.93B`.
+    /// A market statistic shortened with K, M, B or T and two decimals: `$5.93B`, `−$42.50M`.
     /// Balances and results are never shortened; use `dollars` for those.
+    ///
+    /// The unit is chosen from the value after rounding: 999.995 reads `$1.00K` and 999,999 reads `$1.00M`.
     public static func compactDollars(_ amount: Decimal, separators: Separators = .us) -> String {
         let magnitude = abs(amount)
         let units: [(divisor: Decimal, suffix: String)] = [
             (1_000, "K"),
             (1_000_000, "M"),
             (1_000_000_000, "B"),
+            (1_000_000_000_000, "T"),
         ]
-        guard var index = units.lastIndex(where: { magnitude >= $0.divisor }) else {
+        var index = units.lastIndex { magnitude >= $0.divisor }
+        if index == nil, magnitude.rounded(scale: 2) >= units[0].divisor { index = 0 }
+        guard var index else {
             return dollars(amount, separators: separators)
         }
         var scaled = (magnitude / units[index].divisor).rounded(scale: 2)
-        // 999,999 rounds to 1000.00K; show it as 1.00M instead.
         if scaled >= 1_000, index + 1 < units.count {
             index += 1
             scaled = (magnitude / units[index].divisor).rounded(scale: 2)
@@ -77,24 +81,33 @@ public enum NumberFormat {
 
     /// A liquidation price, rounded toward the mark at display precision: up for a long,
     /// down for a short. `146.832` reads `$146.84` on a long; `4,207.5375` reads `$4,207.53` on a short.
+    /// The band comes from the value rounded that way: `0.99994` reads `$1.00` on a long and
+    /// `0.99996` reads `$0.9999` on a short.
     public static func liquidationPrice(
         _ price: Decimal,
         direction: Direction,
         separators: Separators = .us
     ) -> String {
-        let scale = priceScale(for: price)
-        let rounded = price.rounded(scale: scale, toward: direction == .long ? .up : .down)
+        let toward: Decimal.RoundingDirection = direction == .long ? .up : .down
+        let scale = priceScale(for: price) { $0.rounded(scale: $1, toward: toward) }
+        let rounded = price.rounded(scale: scale, toward: toward)
         return localise(priceText(rounded, scale: scale), separators)
     }
 
-    /// Decimals for a price of this magnitude. A price whose rounded value reaches the band
-    /// above takes that band's decimals, so 0.99999 shows as `$1.00` and not `$1.0000`.
+    /// Decimals for a price of this magnitude: 1 and above, two; 0.1 to under 1, four; under 0.1, six.
+    /// The band is chosen from the value after rounding, never from the raw value, so 0.99999
+    /// shows as `$1.00` and not `$1.0000`.
     public static func priceScale(for price: Decimal) -> Int {
+        priceScale(for: price) { $0.rounded(scale: $1) }
+    }
+
+    /// The band of a price after it is rounded with `round` at that band's decimals.
+    static func priceScale(for price: Decimal, rounding round: (Decimal, Int) -> Decimal) -> Int {
         let magnitude = abs(price)
         let tenth = Decimal.exact("0.1")
         var scale = magnitude >= 1 ? 2 : (magnitude >= tenth ? 4 : 6)
-        if scale == 6, magnitude.rounded(scale: 6) >= tenth { scale = 4 }
-        if scale == 4, magnitude.rounded(scale: 4) >= 1 { scale = 2 }
+        if scale == 6, abs(round(price, 6)) >= tenth { scale = 4 }
+        if scale == 4, abs(round(price, 4)) >= 1 { scale = 2 }
         return scale
     }
 
