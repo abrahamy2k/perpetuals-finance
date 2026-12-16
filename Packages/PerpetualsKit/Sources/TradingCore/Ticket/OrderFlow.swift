@@ -3,17 +3,35 @@ import Foundation
 public enum OrderOutcome: Hashable, Sendable {
     case positionOpened(OrderPreview)
     case limitOrderPlaced(OrderPreview)
+    /// Found by the client order ID after no answer: shown with the real figures.
+    case openedAfterDelay(OrderPreview)
 }
 
+/// The path of an order: editing → reviewing → submitting → filled, rejected, not sent or unknown.
 public enum OrderFlowState: Hashable, Sendable {
     case editing
     case reviewing(OrderPreview)
-    /// The price moved while the user was reviewing. The new figures must be accepted first.
+    /// The mark moved 0.10% or more, or the move changed the state. The new figures must be accepted first.
     case priceMoved(reviewed: OrderPreview, current: OrderPreview)
-    case submitting(OrderPreview)
+    /// Sent with a limit at the slippage tolerance from the accepted price.
+    case submitting(OrderPreview, limitPrice: Decimal)
     case completed(OrderOutcome)
-    /// Nothing was charged. The order can be sent again or edited.
-    case failed(OrderPreview)
+    /// The venue confirmed it refused. "Not placed. Nothing was charged." Try again is offered.
+    case rejected(OrderPreview)
+    /// The request never left the device. "Order not sent. Nothing was charged."
+    case notSent(OrderPreview)
+    /// No answer within 10 seconds. It may have opened: no Try again while positions are queried.
+    case unknown(OrderPreview)
+    /// Still unresolved after 60 seconds of queries. "Do not place it again until this clears."
+    case stillChecking(OrderPreview)
+
+    /// "Nothing was charged" is said only after a confirmed rejection or a request that never left.
+    public var nothingCharged: Bool {
+        switch self {
+        case .rejected, .notSent: true
+        default: false
+        }
+    }
 }
 
 public enum OrderFlowEvent: Hashable, Sendable {
@@ -22,8 +40,17 @@ public enum OrderFlowEvent: Hashable, Sendable {
     case priceUpdated(OrderPreview)
     case acceptNewPrice
     case confirm
-    case submissionSucceeded
-    case submissionFailed
+    case filled
+    case rejected
+    case notSent
+    /// No answer within 10 seconds.
+    case timedOut
+    /// The query by client order ID found the order.
+    case found
+    /// The query confirmed the order is absent.
+    case absent
+    /// 60 seconds of queries passed without an answer.
+    case lookupExpired
     case retry
     case edit
 }
@@ -31,58 +58,108 @@ public enum OrderFlowEvent: Hashable, Sendable {
 /// The path of an order from the ticket to its result. Events that do not apply
 /// to the current state leave it unchanged.
 public struct OrderFlow: Hashable, Sendable {
-    /// Relative move of the entry price, as a fraction, that the review sheet tolerates
-    /// before it asks the user to accept new figures.
-    public let priceTolerance: Decimal
+    /// Relative move of the mark from the reviewed price that asks for new figures: 0.10%, inclusive.
+    public let priceMovedThreshold: Decimal
+    /// Limit the order carries from the accepted price: 0.5%.
+    public let slippageTolerance: Decimal
 
-    public init(priceTolerance: Decimal = .exact("0.001")) {
-        self.priceTolerance = priceTolerance
+    public init(priceMovedThreshold: Decimal = .exact("0.001"), slippageTolerance: Decimal = .exact("0.005")) {
+        self.priceMovedThreshold = priceMovedThreshold
+        self.slippageTolerance = slippageTolerance
     }
 
     public func reduce(_ state: OrderFlowState, _ event: OrderFlowEvent) -> OrderFlowState {
-        switch (state, event) {
-        case (.editing, .review(let preview)):
-            return .reviewing(preview)
-
-        case (.reviewing(let reviewed), .priceUpdated(let current)):
-            return hasMoved(from: reviewed, to: current) ? .priceMoved(reviewed: reviewed, current: current) : state
-
-        case (.priceMoved(let reviewed, _), .priceUpdated(let current)):
-            return hasMoved(from: reviewed, to: current)
-                ? .priceMoved(reviewed: reviewed, current: current)
-                : .reviewing(reviewed)
-
-        case (.priceMoved(_, let current), .acceptNewPrice):
-            return .reviewing(current)
-
-        case (.reviewing(let preview), .confirm), (.failed(let preview), .retry):
-            return .submitting(preview)
-
-        case (.submitting(let preview), .submissionSucceeded):
-            return .completed(outcome(for: preview))
-
-        case (.submitting(let preview), .submissionFailed):
-            return .failed(preview)
-
-        case (.reviewing, .edit), (.priceMoved, .edit), (.failed, .edit):
-            return .editing
-
-        default:
+        switch state {
+        case .editing:
+            if case .review(let preview) = event { return .reviewing(preview) }
+            return state
+        case .reviewing(let preview):
+            return reduceReviewing(preview, event) ?? state
+        case .priceMoved(let reviewed, let current):
+            return reducePriceMoved(reviewed: reviewed, current: current, event) ?? state
+        case .submitting(let preview, _):
+            return reduceSubmitting(preview, event) ?? state
+        case .unknown(let preview), .stillChecking(let preview):
+            return reduceLookup(preview, event) ?? state
+        case .rejected(let preview), .notSent(let preview):
+            return reduceNotPlaced(preview, event) ?? state
+        case .completed:
             return state
         }
     }
 
-    private func outcome(for preview: OrderPreview) -> OrderOutcome {
-        switch preview.kind {
-        case .market: return .positionOpened(preview)
-        case .limit: return .limitOrderPlaced(preview)
+    /// Limit orders open at their own price, so only market orders can move.
+    public func hasPriceMoved(from reviewed: OrderPreview, to current: OrderPreview) -> Bool {
+        guard case .market = reviewed.kind else { return false }
+        let move = TradingMath.priceMove(from: reviewed.entryPrice, to: current.entryPrice)
+        return move >= priceMovedThreshold || reviewed.assessment.state != current.assessment.state
+    }
+
+    private func reduceReviewing(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
+        switch event {
+        case .priceUpdated(let current):
+            return hasPriceMoved(from: preview, to: current) ? .priceMoved(reviewed: preview, current: current) : nil
+        case .confirm: return submit(preview)
+        case .edit: return .editing
+        default: return nil
         }
     }
 
-    /// Limit orders open at their own price, so only market orders can move.
-    private func hasMoved(from reviewed: OrderPreview, to current: OrderPreview) -> Bool {
-        guard case .market = reviewed.kind, reviewed.entryPrice > 0 else { return false }
-        let move = abs(current.entryPrice - reviewed.entryPrice) / reviewed.entryPrice
-        return move > priceTolerance
+    private func reducePriceMoved(
+        reviewed: OrderPreview,
+        current: OrderPreview,
+        _ event: OrderFlowEvent
+    ) -> OrderFlowState? {
+        switch event {
+        case .priceUpdated(let latest):
+            return hasPriceMoved(from: reviewed, to: latest)
+                ? .priceMoved(reviewed: reviewed, current: latest)
+                : .reviewing(reviewed)
+        case .acceptNewPrice: return .reviewing(current)
+        case .edit: return .editing
+        default: return nil
+        }
+    }
+
+    private func reduceSubmitting(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
+        switch event {
+        case .filled: return .completed(outcome(for: preview, afterDelay: false))
+        case .rejected: return .rejected(preview)
+        case .notSent: return .notSent(preview)
+        case .timedOut: return .unknown(preview)
+        default: return nil
+        }
+    }
+
+    private func reduceLookup(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
+        switch event {
+        case .found: return .completed(outcome(for: preview, afterDelay: true))
+        case .absent: return .rejected(preview)
+        case .lookupExpired: return .stillChecking(preview)
+        default: return nil
+        }
+    }
+
+    /// Retry and edit are offered only once nothing was charged.
+    private func reduceNotPlaced(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
+        switch event {
+        case .retry: return submit(preview)
+        case .edit: return .editing
+        default: return nil
+        }
+    }
+
+    private func submit(_ preview: OrderPreview) -> OrderFlowState {
+        let limit = TradingMath.slippageLimit(
+            direction: preview.direction, acceptedPrice: preview.entryPrice, tolerance: slippageTolerance
+        )
+        return .submitting(preview, limitPrice: limit)
+    }
+
+    private func outcome(for preview: OrderPreview, afterDelay: Bool) -> OrderOutcome {
+        switch preview.kind {
+        case .market: return afterDelay ? .openedAfterDelay(preview) : .positionOpened(preview)
+        case .limit: return .limitOrderPlaced(preview)
+        }
     }
 }

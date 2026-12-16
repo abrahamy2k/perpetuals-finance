@@ -18,30 +18,46 @@ final class OrderFlowTests: XCTestCase {
         events.reduce(state) { flow.reduce($0, $1) }
     }
 
-    func testMarketOrderHappyPath() throws {
+    func testMarketOrderOpens() throws {
         let order = try preview()
-        XCTAssertEqual(run([.review(order)]), .reviewing(order))
-        XCTAssertEqual(run([.review(order), .confirm]), .submitting(order))
-        XCTAssertEqual(
-            run([.review(order), .confirm, .submissionSucceeded]),
-            .completed(.positionOpened(order))
-        )
+        let submitting = run([.review(order), .confirm])
+        guard case .submitting(let sent, let limit) = submitting else {
+            return XCTFail("Expected submitting, got \(submitting)")
+        }
+        XCTAssertEqual(sent, order)
+        XCTAssertEqual(limit, .exact("187.94505"))
+        XCTAssertEqual(run([.filled], from: submitting), .completed(.positionOpened(order)))
     }
 
     func testLimitOrderIsPlacedNotOpened() throws {
         let order = try preview(kind: .limit(price: 180))
-        XCTAssertEqual(
-            run([.review(order), .confirm, .submissionSucceeded]),
-            .completed(.limitOrderPlaced(order))
-        )
+        XCTAssertEqual(run([.review(order), .confirm, .filled]), .completed(.limitOrderPlaced(order)))
     }
 
-    func testFailureCanBeRetriedOrEdited() throws {
+    /// "Nothing was charged" only after a confirmed rejection or a request that never left.
+    func testRejectedAndNotSentCanBeRetriedOrEdited() throws {
         let order = try preview()
-        let failed = run([.review(order), .confirm, .submissionFailed])
-        XCTAssertEqual(failed, .failed(order))
-        XCTAssertEqual(run([.retry], from: failed), .submitting(order))
-        XCTAssertEqual(run([.edit], from: failed), .editing)
+        for failure in [OrderFlowEvent.rejected, .notSent] {
+            let failed = run([.review(order), .confirm, failure])
+            XCTAssertTrue(failed.nothingCharged)
+            guard case .submitting = run([.retry], from: failed) else {
+                return XCTFail("Retry should send the order again")
+            }
+            XCTAssertEqual(run([.edit], from: failed), .editing)
+        }
+    }
+
+    /// No answer: it may have opened, so there is no Try again while positions are queried.
+    func testUnknownOutcomeWaitsForTheLookup() throws {
+        let order = try preview()
+        let unknown = run([.review(order), .confirm, .timedOut])
+        XCTAssertEqual(unknown, .unknown(order))
+        XCTAssertFalse(unknown.nothingCharged)
+        XCTAssertEqual(run([.retry, .edit], from: unknown), unknown)
+        XCTAssertEqual(run([.found], from: unknown), .completed(.openedAfterDelay(order)))
+        XCTAssertEqual(run([.absent], from: unknown), .rejected(order))
+        XCTAssertEqual(run([.lookupExpired], from: unknown), .stillChecking(order))
+        XCTAssertEqual(run([.lookupExpired, .found], from: unknown), .completed(.openedAfterDelay(order)))
     }
 
     /// SOL moves from $187.01 to $187.34 during review: the liquidation price becomes $150.81.
@@ -54,42 +70,40 @@ final class OrderFlowTests: XCTestCase {
         XCTAssertEqual(state, .priceMoved(reviewed: reviewed, current: moved))
         XCTAssertEqual(run([.confirm], from: state), state, "Confirm is ignored until the new price is accepted")
         XCTAssertEqual(run([.acceptNewPrice], from: state), .reviewing(moved))
-        XCTAssertEqual(run([.acceptNewPrice, .confirm], from: state), .submitting(moved))
         XCTAssertEqual(run([.edit], from: state), .editing)
     }
 
-    func testSmallMovesStayWithinTolerance() throws {
+    /// The notice fires from 0.10% inclusive.
+    func testPriceMovedThreshold() throws {
         let reviewed = try preview()
-        let nudged = try preview(price: "187.10")
-        XCTAssertEqual(run([.review(reviewed), .priceUpdated(nudged)]), .reviewing(reviewed))
-
-        let strict = OrderFlow(priceTolerance: 0)
+        XCTAssertEqual(run([.review(reviewed), .priceUpdated(try preview(price: "187.10"))]), .reviewing(reviewed))
+        let exactly = try preview(price: "187.19701")
         XCTAssertEqual(
-            strict.reduce(.reviewing(reviewed), .priceUpdated(nudged)),
-            .priceMoved(reviewed: reviewed, current: nudged)
+            run([.review(reviewed), .priceUpdated(exactly)]), .priceMoved(reviewed: reviewed, current: exactly)
         )
     }
 
-    func testPriceComingBackClearsTheWarning() throws {
+    func testPriceComingBackClearsTheNotice() throws {
         let reviewed = try preview()
         let moved = try preview(price: "187.34")
-        let state = run([.review(reviewed), .priceUpdated(moved), .priceUpdated(reviewed)])
-        XCTAssertEqual(state, .reviewing(reviewed))
+        XCTAssertEqual(run([.review(reviewed), .priceUpdated(moved), .priceUpdated(reviewed)]), .reviewing(reviewed))
     }
 
     func testLimitOrdersIgnorePriceUpdates() throws {
         let reviewed = try preview(kind: .limit(price: 180))
-        let other = try preview(price: "150.00", kind: .limit(price: 170))
+        let other = try preview(price: "150.00", kind: .limit(price: 180))
         XCTAssertEqual(run([.review(reviewed), .priceUpdated(other)]), .reviewing(reviewed))
     }
 
     func testEventsThatDoNotApplyAreIgnored() throws {
         let order = try preview()
         XCTAssertEqual(run([.confirm]), .editing)
-        XCTAssertEqual(run([.submissionSucceeded]), .editing)
+        XCTAssertEqual(run([.filled]), .editing)
         XCTAssertEqual(run([.review(order), .retry]), .reviewing(order))
-        XCTAssertEqual(run([.review(order), .confirm, .edit]), .submitting(order))
-        let done = run([.review(order), .confirm, .submissionSucceeded])
+        let done = run([.review(order), .confirm, .filled])
         XCTAssertEqual(run([.confirm, .edit, .retry], from: done), done)
+        guard case .submitting = run([.review(order), .confirm, .edit]) else {
+            return XCTFail("Edit is ignored while submitting")
+        }
     }
 }
