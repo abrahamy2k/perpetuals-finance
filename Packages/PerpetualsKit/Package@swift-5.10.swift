@@ -27,7 +27,7 @@ let package = Package(
         .testTarget(
             name: "TradingCoreTests",
             dependencies: ["TradingCore"],
-            resources: [.copy("Vectors/test-vectors.json")],
+            resources: [.copy("Vectors/test-vectors.json"), .copy("Fixtures")],
             swiftSettings: strictConcurrency
         ),
         .testTarget(
