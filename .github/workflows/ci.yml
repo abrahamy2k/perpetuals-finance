@@ -32,7 +32,9 @@ jobs:
   core-linux:
     name: Core on Linux
     runs-on: ubuntu-latest
-    container: swift:6.2-noble
+    # The official Swift image from the Amazon ECR Public mirror of Docker Official Images:
+    # same image as Docker Hub's swift:6.2-noble, without Docker Hub's pull limits.
+    container: public.ecr.aws/docker/library/swift:6.2-noble
     steps:
       - uses: actions/checkout@v5
       - name: Check formatting
