@@ -46,6 +46,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 │       ├── TradingCoreTests/
 │       │   └── Vectors/          Copy of the shared test vectors and the runner that reads them
 │       └── DesignSystemTests/    Apple platforms only
+├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there); not wired into the app yet
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors copy
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
@@ -125,5 +126,7 @@ Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is *
 ## Typography and licences
 
 The interface typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), a variable font with weight (100 to 900) and width (62 to 125) axes, by the Archivo Project Authors. It ships in `Packages/PerpetualsKit/Sources/DesignSystem/Resources/Fonts/` with its licence, the SIL Open Font License 1.1 (`OFL.txt`), and is bundled with the app under that licence.
+
+The market coin marks in `Resources/CoinIcons/` are unmodified copies from [web3icons](https://github.com/0xa3k5/web3icons) (`@web3icons/core` 4.0.62), MIT, "Copyright (c) 2024 0xa3k5". The licence travels with them in `LICENSE`, and `SOURCES.md` records the origin and SHA-256 of each file. PENGU has no openly licensed mark, so it gets a neutral lettered monogram instead.
 
 Design tokens are mirrored from the Figma file, which is their source of truth. Their values change in Figma first.
