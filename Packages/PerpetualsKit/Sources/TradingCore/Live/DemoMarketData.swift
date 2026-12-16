@@ -1,6 +1,6 @@
 import Foundation
 
-/// Demo mode: the deterministic walk over the demo markets, for the case's scripted scenarios.
+/// Demo mode: the deterministic walk over the 22 markets of the demo dataset, for the case's scripted scenarios.
 /// Demo data, not real prices. Never mixed with live prices: a session is demo or live from the start.
 /// Prices never go Stale here, so writes and fills are always allowed on a shown market.
 public actor DemoMarketData: MarketData {
@@ -17,7 +17,7 @@ public actor DemoMarketData: MarketData {
 
     public init(
         seed: UInt64,
-        markets: [Market] = DemoData.markets,
+        markets: [Market] = DemoData.specMarkets,
         stepSeconds: Int = 1,
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) },
         sleep: @escaping @Sendable (Int) async throws -> Void = {
