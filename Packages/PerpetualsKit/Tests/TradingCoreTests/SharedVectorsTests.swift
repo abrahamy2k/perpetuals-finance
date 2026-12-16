@@ -103,7 +103,7 @@ final class SharedVectorsTests: XCTestCase {
         XCTAssertEqual(limit.rounded(scale: 8), runner.decimal(long?["expected"] ?? .null).rounded(scale: 8))
     }
 
-    /// Every case in the file has a check, and the number of cases matches the file's count.
+    /// Every case in the file is run and compares at least one value, and the number of cases matches the file's count.
     func testEveryVectorIsCovered() throws {
         let runner = try VectorRunner(asserting: false)
         runner.runAll()
@@ -111,6 +111,8 @@ final class SharedVectorsTests: XCTestCase {
         XCTAssertEqual(ids.count, runner.vectors["count"].int)
         XCTAssertEqual(Set(ids).count, ids.count, "Vector ids must be unique")
         XCTAssertEqual(ids.filter { !runner.visited.contains($0) }, [])
+        XCTAssertEqual(
+            ids.filter { !runner.compared.contains($0) }, [], "Every case must compare a value, not only be visited")
         XCTAssertEqual(runner.visited.subtracting(ids).sorted(), [])
     }
 }
