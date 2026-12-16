@@ -1,6 +1,6 @@
 # Perpetuals Finance for iOS
 
-A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. Today this repository holds the trading core and its tests; the SwiftUI interface comes next.
+A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. Today this repository holds the trading core with its tests and the first screen, Home; the other screens follow in the build order.
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
@@ -15,13 +15,20 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Stack: Swift package, app target, tooling, CI | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: screens and components | **Not started.** It is built only after the design passes review |
+| Interface: Home (Default and Danger), the dock and the + button | **In progress** on `feat/home-ui`, with UI tests and simulator screenshots in CI |
+| Interface: Markets, Positions, Wallet, the trade ticket, Add funds, Send, Add margin | Not built yet. Their controls on Home open a placeholder that says the screen is next |
 
-The app target exists so the project, its dependencies and CI can be proven. It launches to an empty window.
+The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+
+| Argument | Effect |
+|---|---|
+| `-home-state standard` or `-home-state danger` | Home in that state, prices held still |
+| `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
+| `-reduce-transparency` | The Reduce Transparency treatment (opaque dock), on top of the system setting |
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 183 tests, 0 failures, including all 472 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 191 tests, 0 failures, including all 472 shared test vectors.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure
@@ -30,7 +37,12 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 .
 ├── project.yml                   App target, defined for XcodeGen
 ├── App/
-│   └── PerpetualsApp.swift       Entry point only
+│   ├── PerpetualsApp.swift       Entry point
+│   ├── Shell/                    Root view, tabs, launch arguments, display preferences
+│   ├── Home/                     Home screen, its sections, model, background and previews
+│   ├── Components/               Dock, Liquid Glass modifier, coin mark
+│   └── Assets.xcassets           Coin marks (copies of Resources/CoinIcons), Home images
+├── UITests/                      Home in each state, with screenshots kept in the test results
 ├── Packages/PerpetualsKit/
 │   ├── Package.swift             Swift 6 manifest
 │   ├── Package@swift-5.10.swift  Same targets, for Swift 5.10 toolchains
@@ -51,8 +63,9 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 │       │   ├── Fixtures/         Venue responses written from its public docs (doc derived)
 │       │   └── Live/             Client and session tests on scripted fake sockets
 │       └── DesignSystemTests/    Apple platforms only
-├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there); not wired into the app yet
+├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there), copied into the asset catalog
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
+├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
 ├── .swift-format
@@ -91,7 +104,7 @@ Lint and format:
 
 ```sh
 swiftlint lint --strict
-swift format lint --strict --recursive App Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
+swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
 CI runs on every push to any branch and on every pull request, in three jobs:
@@ -99,9 +112,10 @@ CI runs on every push to any branch and on every pull request, in three jobs:
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
   * the SHA-256 of the vectors and fixtures copies, against `Tests/TradingCoreTests/SHA256SUMS`;
+  * the asset catalog's coin marks, against their licensed sources;
   * a build of the package and its tests with warnings as errors;
   * the tests.
-* **macOS** (Xcode 26.6): the package tests, the app build and every test on an iOS Simulator.
+* **macOS** (Xcode 26.6): the package tests, the app build and every test on an iOS Simulator (iPhone 17 Pro, 402 × 874 pt, the size of the Figma frames). The UI tests keep a screenshot of each Home state; CI exports them from the result bundle and uploads them as the `simulator-screenshots` artifact.
 
 ## Shared test vectors
 

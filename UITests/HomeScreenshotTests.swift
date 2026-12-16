@@ -1,0 +1,97 @@
+import XCTest
+
+/// Opens Home in each designed state, checks what must be on screen and keeps a screenshot of each.
+final class HomeScreenshotTests: XCTestCase {
+    @MainActor
+    func testDefault() {
+        let app = launch(state: "standard")
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        assertActions(in: app)
+        XCTAssertFalse(app.descendants(matching: .any)["home.safetyLine"].exists)
+        XCTAssertFalse(app.buttons["Add margin"].exists)
+        XCTAssertTrue(app.buttons["New trade"].exists)
+        keepScreenshot(named: "home-default")
+    }
+
+    @MainActor
+    func testDanger() {
+        let app = launch(state: "danger")
+        XCTAssertTrue(app.staticTexts["$2,222.26"].waitForExistence(timeout: 10))
+        assertActions(in: app)
+        XCTAssertTrue(app.buttons["Add margin"].exists)
+        XCTAssertEqual(app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. SOL 2.6% to liquidation")
+        keepScreenshot(named: "home-danger")
+    }
+
+    @MainActor
+    func testDangerAtAccessibility5() {
+        let app = launch(
+            state: "danger",
+            extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        )
+        XCTAssertTrue(app.staticTexts["$2,222.26"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Add margin"].exists)
+        keepScreenshot(named: "home-danger-ax5")
+        app.swipeUp()
+        keepScreenshot(named: "home-danger-ax5-scrolled")
+    }
+
+    @MainActor
+    func testDefaultWithIncreaseContrast() {
+        let app = launch(state: "standard", extra: ["-increase-contrast"])
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        keepScreenshot(named: "home-default-increase-contrast")
+    }
+
+    @MainActor
+    func testDefaultWithReduceTransparency() {
+        let app = launch(state: "standard", extra: ["-reduce-transparency"])
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        keepScreenshot(named: "home-default-reduce-transparency")
+    }
+
+    @MainActor
+    func testDefaultScrolledToMarkets() {
+        let app = launch(state: "standard")
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.descendants(matching: .any)["home.market.LTC"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "home-default-markets")
+    }
+
+    @MainActor
+    func testHideBalance() {
+        let app = launch(state: "standard")
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        app.buttons["Hide balance"].tap()
+        XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.staticTexts["$2,291.75"].exists)
+    }
+
+    // MARK: Helpers
+
+    @MainActor
+    private func launch(state: String, extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", state] + extra
+        app.launch()
+        return app
+    }
+
+    @MainActor
+    private func assertActions(in app: XCUIApplication) {
+        for identifier in ["home.action.addFunds", "home.action.send", "home.action.trade"] {
+            XCTAssertTrue(app.buttons[identifier].exists, identifier)
+        }
+    }
+
+    @MainActor
+    private func keepScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

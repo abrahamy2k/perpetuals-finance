@@ -43,6 +43,10 @@ jobs:
           App "$PACKAGE_PATH/Package.swift" "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
       - name: Verify the vectors and fixtures against their recorded SHA-256
         run: scripts/sync-vectors.sh --check
+      - name: Verify the coin marks in the asset catalog against their licensed sources
+        run: scripts/check-coin-assets.sh
+      - name: Check formatting of the UI tests
+        run: swift format lint --strict --recursive UITests
       - name: Build, tests included
         run: swift build --package-path "$PACKAGE_PATH" --build-tests -Xswiftc -warnings-as-errors
       - name: Test
@@ -69,12 +73,15 @@ jobs:
       - name: Test package on macOS
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator
+        # iPhone 17 Pro is 402 x 874 pt, the size of the Figma frames; any iPhone when it is missing.
         run: |
           udid=$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for runtime, items in devices.items() if "iOS" in runtime
-                     for d in items if d["name"].startswith("iPhone")))')
+          phones = [d for runtime, items in devices.items() if "iOS" in runtime
+                    for d in items if d["name"].startswith("iPhone")]
+          exact = [d for d in phones if d["name"] == "iPhone 17 Pro"]
+          print((exact or phones)[0]["udid"])')
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: Build app
         run: >
@@ -87,4 +94,21 @@ jobs:
           xcodebuild test
           -project Perpetuals.xcodeproj -scheme Perpetuals
           -destination "id=$SIMULATOR_UDID"
+          -resultBundlePath "$RUNNER_TEMP/Tests.xcresult"
           CODE_SIGNING_ALLOWED=NO
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          if [ -d "$RUNNER_TEMP/Tests.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/Tests.xcresult" --output-path "$RUNNER_TEMP/screenshots"
+          fi
+          xcrun simctl list devices | grep "$SIMULATOR_UDID" > "$RUNNER_TEMP/screenshots/device.txt" || true
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: ${{ runner.temp }}/screenshots
+          if-no-files-found: warn
