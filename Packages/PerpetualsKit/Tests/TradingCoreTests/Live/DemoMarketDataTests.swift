@@ -31,6 +31,12 @@ final class DemoMarketDataTests: XCTestCase {
         XCTAssertEqual(fun.map { NumberFormat.price($0.markPrice) }, "$0.004120")
     }
 
+    func testEveryDemoMarketCanBeLookedUp() {
+        XCTAssertEqual(DemoData.specMarkets.compactMap { DemoData.market($0.symbol) }.count, 22)
+        XCTAssertEqual(DemoData.market("POLS-USD")?.price, .exact("0.4127"))
+        XCTAssertNil(DemoData.market("HYPE-USD"))
+    }
+
     func testTheWalkIsTheSeededDemoWalk() async throws {
         let data = DemoMarketData(seed: 7, now: { 42 }, sleep: { _ in try await WaitLog.forever() })
         var reference = DemoPriceWalk(markets: DemoData.specMarkets, seed: 7)

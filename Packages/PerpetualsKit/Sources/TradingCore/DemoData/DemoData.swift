@@ -43,8 +43,9 @@ public enum DemoData {
             market("FUN", "FUNToken", price: "0.004120", change: "-0.1317", maxLeverage: 5),
         ]
 
+    /// A market of the demo dataset by symbol, among all 22.
     public static func market(_ symbol: String) -> Market? {
-        markets.first { $0.symbol == symbol }
+        specMarkets.first { $0.symbol == symbol }
     }
 
     public static let solStats = MarketStats(

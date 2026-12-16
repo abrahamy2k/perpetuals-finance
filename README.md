@@ -21,7 +21,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 182 tests, 0 failures, including all 472 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 183 tests, 0 failures, including all 472 shared test vectors.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure
