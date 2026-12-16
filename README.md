@@ -21,7 +21,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 181 tests, 0 failures, including all 472 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 182 tests, 0 failures, including all 472 shared test vectors.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure
@@ -157,7 +157,7 @@ Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is *
 
 ## Licence
 
-* **This repository's own code and documentation:** all rights reserved, copyright 2026 Abraham Gómez (`LICENSE`). You may read it; reuse needs written permission.
+* **This repository's own code and documentation:** all rights reserved, copyright 2026 Abraham Toro Gómez (`LICENSE`). You may read it; reuse needs written permission.
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
 
