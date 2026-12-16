@@ -27,6 +27,7 @@ let package = Package(
         .testTarget(
             name: "TradingCoreTests",
             dependencies: ["TradingCore"],
+            exclude: ["SHA256SUMS"],
             resources: [.copy("Vectors/test-vectors.json"), .copy("Fixtures")],
             swiftSettings: strictConcurrency
         ),

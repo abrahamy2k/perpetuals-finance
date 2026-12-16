@@ -24,6 +24,8 @@ let package = Package(
             name: "TradingCoreTests",
             dependencies: ["TradingCore"],
             // Copies of shared/test-vectors.json and shared/fixtures, refreshed by scripts/sync-vectors.sh.
+            // SHA256SUMS records their hashes; CI verifies them with scripts/sync-vectors.sh --check.
+            exclude: ["SHA256SUMS"],
             resources: [.copy("Vectors/test-vectors.json"), .copy("Fixtures")]
         ),
         .testTarget(
