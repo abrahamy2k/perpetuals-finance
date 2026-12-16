@@ -25,8 +25,27 @@ public enum DemoData {
         market("PENGU", "Pudgy Penguins", price: "0.036704", change: "0.0218", maxLeverage: 5),
     ]
 
+    /// Every market of the product specification's demo dataset, in its order: the ten above plus the Home rewards,
+    /// banner and Top gainers and losers markets. The demo session walks all of them.
+    public static let specMarkets: [Market] =
+        markets + [
+            market("JUP", "Jupiter", price: "0.5120", change: "0.0012", maxLeverage: 10),
+            market("DOT", "Polkadot", price: "3.72", change: "-0.0115", maxLeverage: 25),
+            market("BNB", "BNB", price: "812.52", change: "-0.0103", maxLeverage: 40),
+            market("OM", "MANTRA", price: "0.2700", change: "0.0180", maxLeverage: 10),
+            market("ARB", "Arbitrum", price: "0.4800", change: "0.0218", maxLeverage: 80),
+            market("SUSHI", "Sushi", price: "0.8500", change: "0.0144", maxLeverage: 25),
+            market("POLS", "Polkastarter", price: "0.4127", change: "0.1745", maxLeverage: 10),
+            market("RAY", "Raydium", price: "2.84", change: "0.1231", maxLeverage: 20),
+            market("MINA", "Mina", price: "0.5536", change: "0.1199", maxLeverage: 10),
+            market("RARI", "Rarible", price: "1.62", change: "-0.1567", maxLeverage: 5),
+            market("HIVE", "Hive", price: "0.2410", change: "-0.1491", maxLeverage: 5),
+            market("FUN", "FUNToken", price: "0.004120", change: "-0.1317", maxLeverage: 5),
+        ]
+
+    /// A market of the demo dataset by symbol, among all 22.
     public static func market(_ symbol: String) -> Market? {
-        markets.first { $0.symbol == symbol }
+        specMarkets.first { $0.symbol == symbol }
     }
 
     public static let solStats = MarketStats(

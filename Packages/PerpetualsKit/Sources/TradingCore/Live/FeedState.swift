@@ -37,7 +37,7 @@ public struct MarketFeed: Hashable, Sendable {
     }
 }
 
-/// Feed states of live mode, per market (live-data.md §7). Time is passed in, so it replays in tests.
+/// Feed states of live mode, per market. Time is passed in, so it replays in tests.
 ///
 /// Loading until the first snapshot; Live while marks arrive; Stale after 10 seconds without a valid
 /// mark or when the socket closes; Live again on the first fresh mark, reported as Restored with the gap.
@@ -59,6 +59,14 @@ public struct FeedStateMachine: Hashable, Sendable {
         for symbol in symbols where markets[symbol] == nil {
             markets[symbol] = MarketFeed(status: .loading, lastMark: nil, lastMarkAt: nil)
         }
+    }
+
+    /// Puts a market back to Stale since `time`, as if the marks after it never arrived.
+    mutating func markStale(_ symbol: String, since time: Int64) {
+        guard var market = markets[symbol] else { return }
+        market.status = .stale
+        market.lastMarkAt = time
+        markets[symbol] = market
     }
 
     public subscript(symbol: String) -> MarketFeed? {

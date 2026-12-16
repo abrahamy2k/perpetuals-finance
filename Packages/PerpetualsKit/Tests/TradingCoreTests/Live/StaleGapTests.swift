@@ -3,7 +3,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// Liquidation across a Stale gap, mirroring the web core's cases (live-data.md §7).
+/// Liquidation across a Stale gap, mirroring the web core's cases.
 final class StaleGapTests: XCTestCase {
     private func candle(_ open: Int64, low: String, high: String, length: Int64 = 60_000) -> VenueCandle {
         VenueCandle(

@@ -61,23 +61,50 @@ final class WaitLog: @unchecked Sendable {
 }
 
 /// The info endpoint: the snapshot fixture (or a failure from a given call on) and the candle fixture.
+/// It counts requests, can move the clock while a snapshot is in flight, and can hold candle answers
+/// until released.
 actor FakeEndpoint: VenueHTTP {
     private let snapshot: Data
     private let candles: Data
     private let failSnapshotFromCall: Int?
+    private let clock: FakeClock?
+    private let snapshotTakes: Int64
     private(set) var snapshotCalls = 0
+    private(set) var candleCalls = 0
+    private var holdCandles: Bool
+    private var heldCandles: [CheckedContinuation<Void, Never>] = []
 
-    init(failSnapshotFromCall: Int? = nil) throws {
+    init(
+        failSnapshotFromCall: Int? = nil,
+        clock: FakeClock? = nil,
+        snapshotTakes: Int64 = 0,
+        holdCandles: Bool = false
+    ) throws {
         snapshot = try Fixtures.response("meta-and-asset-ctxs")
         candles = try Fixtures.response("candle-snapshot")
         self.failSnapshotFromCall = failSnapshotFromCall
+        self.clock = clock
+        self.snapshotTakes = snapshotTakes
+        self.holdCandles = holdCandles
     }
 
     func post(_ body: Data) async throws -> Data {
-        if String(bytes: body, encoding: .utf8)?.contains("candleSnapshot") == true { return candles }
+        if String(bytes: body, encoding: .utf8)?.contains("candleSnapshot") == true {
+            candleCalls += 1
+            if holdCandles { await withCheckedContinuation { heldCandles.append($0) } }
+            return candles
+        }
         snapshotCalls += 1
+        clock?.advance(snapshotTakes)
         if let fail = failSnapshotFromCall, snapshotCalls >= fail { throw URLError(.cannotConnectToHost) }
         return snapshot
+    }
+
+    /// Lets every held and future candle request answer.
+    func releaseCandles() {
+        holdCandles = false
+        for waiting in heldCandles { waiting.resume() }
+        heldCandles = []
     }
 }
 

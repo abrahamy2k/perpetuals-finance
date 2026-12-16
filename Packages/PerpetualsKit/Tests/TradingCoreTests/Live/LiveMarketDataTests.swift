@@ -5,44 +5,7 @@ import XCTest
 
 /// The live session: listing enforced from the venue, the 10 second Stale clock, writes and fills
 /// off while Stale, and the gap check on Restored.
-final class LiveMarketDataTests: XCTestCase {
-    private let start: Int64 = 1_797_516_000_000
-    private let restoredAt: Int64 = 1_797_516_300_000
-
-    private func session(
-        messages: [String] = [],
-        positions: [Position] = [],
-        sockets: ScriptedSockets? = nil
-    ) throws -> LiveMarketData {
-        let clock = FakeClock()
-        let scripted = sockets ?? ScriptedSockets([messages.map(SocketStep.message) + [.drop]], clock: clock)
-        let client = HyperliquidClient(
-            http: try FakeEndpoint(),
-            sockets: scripted,
-            now: { 0 },
-            wait: { wait in
-                guard case .backoff = wait else { return try await WaitLog.forever() }
-                throw Stop()
-            }
-        )
-        return LiveMarketData(
-            client: client,
-            now: { 0 },
-            sleep: { _ in try await WaitLog.forever() },
-            openPositions: { symbol in positions.filter { $0.marketSymbol == symbol } }
-        )
-    }
-
-    private func snapshot() throws -> VenueSnapshot {
-        try JSONDecoder().decode(VenueSnapshot.self, from: Fixtures.response("meta-and-asset-ctxs"))
-    }
-
-    private func context(_ mark: String) throws -> VenueAssetContext {
-        let json =
-            #"{"markPx":"\#(mark)","prevDayPx":"188.42","funding":"0.000041","openInterest":"1","dayNtlVlm":"1"}"#
-        return try JSONDecoder().decode(VenueAssetContext.self, from: Data(json.utf8))
-    }
-
+final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
     func testOnlyMarketsTheVenueListsAreShownAndWritable() async throws {
         let data = try session()
         let before = await data.state("SOL-USD")
@@ -112,45 +75,46 @@ final class LiveMarketDataTests: XCTestCase {
         XCTAssertEqual(refresh, [.refreshFailed])
     }
 
-    /// Restored reads the gap's candles and runs the liquidation check on each open position.
-    func testRestoredRunsTheGapCheckOnOpenPositions() async throws {
-        let long = Position(
-            id: "sol-long", marketSymbol: "SOL-USD", direction: .long, leverage: 33, margin: 100, size: 3_300,
-            entryPrice: .exact("187.01")
-        )
-        let short = Position(
-            id: "sol-short", marketSymbol: "SOL-USD", direction: .short, leverage: 5, margin: 70, size: 350,
-            entryPrice: .exact("187.01")
-        )
-        let data = try session(positions: [long, short])
+    /// A snapshot counts as of its request time; a newer socket mark stays, the venue's rules apply.
+    func testAnOlderSnapshotKeepsTheNewerSocketPrice() async throws {
+        let data = try session()
+        _ = await data.apply(.snapshot(try snapshot(), at: start))
+        _ = await data.apply(.assetContext(coin: "SOL", context: try context("187.34"), at: start + 5_000))
+        let events = await data.apply(.snapshot(try snapshot(), at: start + 3_000))
+        XCTAssertFalse(events.contains { $0.isPrice(of: "SOL-USD") })
+        XCTAssertTrue(events.contains { $0.isPrice(of: "BTC-USD") })
+        let sol = await data.market("SOL-USD")
+        XCTAssertEqual(sol?.markPrice, .exact("187.34"))
+        XCTAssertEqual(sol?.maxLeverage, 20)
+    }
+
+    /// A listener that joins a running session first gets its current state.
+    func testALateListenerGetsTheCurrentState() async throws {
+        let data = try session()
         _ = await data.apply(.snapshot(try snapshot(), at: start))
         _ = await data.apply(.disconnected(at: start + 1_000, retryInSeconds: 1))
-        let events = await data.apply(.assetContext(coin: "SOL", context: try context("187.00"), at: restoredAt))
+        let stream = data.events(autostart: false)
+        var iterator = stream.makeAsyncIterator()
+        guard case .markets(let markets) = await iterator.next() else { return XCTFail("Expected the markets first") }
+        XCTAssertEqual(markets.count, 5)
+        guard case .stale(let symbol, let since) = await iterator.next() else { return XCTFail("Expected Stale") }
+        XCTAssertEqual(symbol, "BTC-USD")
+        XCTAssertEqual(since, start)
+    }
 
-        guard
-            case .restored(let symbol, let gap) = events.first(where: { if case .restored = $0 { true } else { false } }
-            )
-        else { return XCTFail("Expected Restored") }
-        XCTAssertEqual(symbol, "SOL-USD")
-        XCTAssertEqual(gap.staleSince, start)
-        XCTAssertEqual(gap.restoredAt, restoredAt)
-        XCTAssertEqual(gap.candles.count, 5)
-
-        let solValue = await data.market("SOL-USD")
-
-        let sol = try XCTUnwrap(solValue)
-        let line = long.liquidationPrice(rules: sol.rules)
-        XCTAssertEqual(NumberFormat.liquidationPrice(line, direction: .long), "$186.00")
-        XCTAssertTrue(
-            events.contains(
-                .gapChecked(
-                    positionID: "sol-long", symbol: "SOL-USD",
-                    outcome: .liquidated(price: line, at: 1_797_516_180_000, basis: .candle)
-                )
-            ))
-        XCTAssertTrue(events.contains(.gapChecked(positionID: "sol-short", symbol: "SOL-USD", outcome: .notLiquidated)))
-        let writable = await data.canWrite("SOL-USD")
-        XCTAssertTrue(writable)
+    /// When the last listener leaves, the session stops and closes its socket.
+    func testTheLastListenerLeavingClosesTheSocket() async throws {
+        let clock = FakeClock()
+        let sockets = ScriptedSockets([[.hang]], clock: clock)
+        let data = try session(sockets: sockets)
+        let listener = collectMarketEvents(data.events()) { _ in false }
+        let connected = await eventually { await sockets.opened.count == 1 }
+        XCTAssertTrue(connected)
+        listener.cancel()
+        let socketValue = await sockets.opened.first
+        let socket = try XCTUnwrap(socketValue)
+        let closed = await eventually { await socket.isClosed }
+        XCTAssertTrue(closed)
     }
 
     /// The whole session over fakes: the snapshot lists the markets, socket marks arrive, the socket
@@ -179,7 +143,7 @@ final class LiveMarketDataTests: XCTestCase {
         XCTAssertEqual(events, [.venueError("Invalid subscription")])
     }
 
-    /// M2: every price feed caller shares the session's one socket, and a closed socket reads Stale.
+    /// Every price feed caller shares the session's one socket, and a closed socket reads Stale.
     func testPriceFeedCallersShareOneSocketAndSeeStaleOnClose() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(
@@ -187,6 +151,11 @@ final class LiveMarketDataTests: XCTestCase {
         )
         let data = try session(sockets: sockets)
         let feed = VenueFeed(session: data)
+        // Listens for Stale for the whole test, so the session keeps running between the tick readers.
+        let stale = Task {
+            for await symbol in feed.stale(for: ["SOL-USD"]) { return symbol }
+            return ""
+        }
         let first = Task {
             var ticks: [PriceTick] = []
             for await tick in feed.ticks(for: ["SOL-USD"]) {
@@ -210,11 +179,6 @@ final class LiveMarketDataTests: XCTestCase {
         let opened = await sockets.opened.count
         XCTAssertEqual(opened, 1)
 
-        let stale = Task {
-            for await symbol in feed.stale(for: ["SOL-USD"]) { return symbol }
-            return ""
-        }
-        _ = await eventually { true }
         let socketValue = await sockets.opened.first
 
         let socket = try XCTUnwrap(socketValue)
@@ -222,5 +186,39 @@ final class LiveMarketDataTests: XCTestCase {
         let staleSymbol = await stale.value
         XCTAssertEqual(staleSymbol, "SOL-USD")
         await data.stop()
+    }
+}
+
+extension MarketDataEvent {
+    /// A price event, for one symbol or for any when `symbol` is nil.
+    func isPrice(of symbol: String?) -> Bool {
+        guard case .price(let market, _) = self else { return false }
+        return symbol == nil || market.id == symbol
+    }
+}
+
+extension Array where Element == MarketDataEvent {
+    /// The events from the first Restored on, leaving out the state a new listener is given first.
+    var fromRestored: [MarketDataEvent] {
+        Array(
+            drop { event in
+                if case .restored = event { return false }
+                return true
+            })
+    }
+}
+
+/// Collects a session's events in their own task until `done` holds or the stream ends.
+func collectMarketEvents(
+    _ stream: AsyncStream<MarketDataEvent>,
+    until done: @escaping @Sendable ([MarketDataEvent]) -> Bool
+) -> Task<[MarketDataEvent], Never> {
+    Task {
+        var events: [MarketDataEvent] = []
+        for await event in stream {
+            events.append(event)
+            if done(events) { break }
+        }
+        return events
     }
 }

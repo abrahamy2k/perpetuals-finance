@@ -15,13 +15,14 @@ public struct MarketListing: Hashable, Sendable {
     }
 }
 
-/// One of our markets as the venue lists it, with its live figures and the venue's maintenance rule.
+/// One of our markets with its current figures and the rules it trades under. In live mode the
+/// figures and the maintenance rule are the venue's; in demo mode they come from the demo walk.
 public struct LiveMarket: Identifiable, Hashable, Sendable {
     public let listing: MarketListing
     public let markPrice: Decimal
     /// `markPx ÷ prevDayPx − 1`; `nil` when the previous day price is missing or zero (show no change).
     public let change24h: Decimal?
-    /// The venue's maximum leverage, replacing the demo figure.
+    /// The venue's maximum leverage in live mode.
     public let maxLeverage: Int
     public let margin: VenueMarginRule
     /// Funding rate per hour as a fraction (unit to confirm with the probe).
@@ -29,8 +30,33 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
     /// Open interest in dollars: base units times the mark (unit to confirm with the probe).
     public let openInterest: Decimal?
     public let volume24h: Decimal?
+    /// Live: the venue's maintenance rule and base taker fee. Demo: the demo rules.
+    public let rules: TradingRules
 
     public var id: String { listing.symbol }
+
+    /// - Parameter rules: defaults to the live rules for `margin`.
+    public init(
+        listing: MarketListing,
+        markPrice: Decimal,
+        change24h: Decimal?,
+        maxLeverage: Int,
+        margin: VenueMarginRule,
+        fundingRatePerHour: Decimal? = nil,
+        openInterest: Decimal? = nil,
+        volume24h: Decimal? = nil,
+        rules: TradingRules? = nil
+    ) {
+        self.listing = listing
+        self.markPrice = markPrice
+        self.change24h = change24h
+        self.maxLeverage = maxLeverage
+        self.margin = margin
+        self.fundingRatePerHour = fundingRatePerHour
+        self.openInterest = openInterest
+        self.volume24h = volume24h
+        self.rules = rules ?? .live(margin: margin)
+    }
 
     /// The market with a fresh asset context applied. `nil` when the context has no usable mark,
     /// so the last reading stays as it was.
@@ -44,13 +70,40 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
             margin: margin,
             fundingRatePerHour: context.funding,
             openInterest: context.openInterest.map { $0 * mark },
-            volume24h: context.dayNotionalVolume
+            volume24h: context.dayNotionalVolume,
+            rules: rules
         )
     }
 
-    /// The rules for this market in live mode: the venue's maintenance rule and base taker fee.
-    public var rules: TradingRules {
-        .live(margin: margin)
+    /// This market's price and figures with the maximum leverage and rules of `venue`: for a snapshot
+    /// older than the price shown, whose rules still apply.
+    func keepingFigures(withRulesOf venue: LiveMarket) -> LiveMarket {
+        LiveMarket(
+            listing: listing,
+            markPrice: markPrice,
+            change24h: change24h,
+            maxLeverage: venue.maxLeverage,
+            margin: venue.margin,
+            fundingRatePerHour: fundingRatePerHour,
+            openInterest: openInterest,
+            volume24h: volume24h,
+            rules: venue.rules
+        )
+    }
+
+    /// The same market at another mark price, for the demo walk.
+    func moved(to price: Decimal) -> LiveMarket {
+        LiveMarket(
+            listing: listing,
+            markPrice: price,
+            change24h: change24h,
+            maxLeverage: maxLeverage,
+            margin: margin,
+            fundingRatePerHour: fundingRatePerHour,
+            openInterest: openInterest,
+            volume24h: volume24h,
+            rules: rules
+        )
     }
 
     /// The market for the ticket, at the venue's mark and maximum leverage. Its change is only
@@ -68,7 +121,7 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
 }
 
 public enum LiveMarkets {
-    /// The spec's 22 markets, in its order (flows.md §7). Live mode shows those the venue lists.
+    /// The product's 22 markets, in its order. Live mode shows those the venue lists.
     public static let catalogue: [MarketListing] = [
         ("BTC", "Bitcoin"), ("ETH", "Ethereum"), ("XRP", "XRP"), ("SOL", "Solana"), ("LTC", "Litecoin"),
         ("UNI", "Uniswap"), ("ADA", "Cardano"), ("TRX", "Tron"), ("DOGE", "Dogecoin"), ("PENGU", "Pudgy Penguins"),

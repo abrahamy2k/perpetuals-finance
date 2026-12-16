@@ -20,6 +20,8 @@ final class VectorRunner {
     let rules: TradingRules
     let riskRule = RiskRule.standard
     private(set) var visited: Set<String> = []
+    /// Case ids that reached at least one comparison: the first word of each label.
+    private(set) var compared: Set<String> = []
 
     init(asserting: Bool) throws {
         guard let url = Bundle.module.url(forResource: "test-vectors", withExtension: "json") else {
@@ -52,8 +54,13 @@ final class VectorRunner {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        record(label)
         guard asserting else { return }
         XCTAssertEqual(actual, expected, label, file: file, line: line)
+    }
+
+    private func record(_ label: String) {
+        compared.insert(String(label.prefix { $0 != " " }))
     }
 
     /// Compares an exact result with the vector's value after rounding both to `scale`.
@@ -65,6 +72,7 @@ final class VectorRunner {
         file: StaticString = #filePath,
         line: UInt = #line
     ) {
+        record(label)
         guard asserting else { return }
         guard let actual else {
             return XCTFail("\(label): no value", file: file, line: line)

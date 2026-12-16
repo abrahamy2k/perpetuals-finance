@@ -1,8 +1,9 @@
 name: CI
 
 on:
+  # Every branch, so a feature branch gets CI without a pull request.
   push:
-    branches: [main]
+    branches: ["**"]
   pull_request:
 
 permissions:
@@ -19,26 +20,31 @@ jobs:
   lint:
     name: Lint
     runs-on: ubuntu-latest
-    container: ghcr.io/realm/swiftlint:latest
+    # Pinned by digest, so a green run stays reproducible. Move it on purpose, not by accident.
+    container: ghcr.io/realm/swiftlint@sha256:59f5bb64b703bf8d1de5a0c92e3877de9f3c90a552983c1c72a26c335ad105f7
     steps:
       - uses: actions/checkout@v5
+      - name: SwiftLint version
+        run: swiftlint version
       - name: SwiftLint
         run: swiftlint lint --strict --reporter github-actions-logging
 
   core-linux:
     name: Core on Linux
     runs-on: ubuntu-latest
-    container: swift:6.2-noble
+    # The official swift:6.2-noble image from the Amazon ECR Public mirror of Docker Official Images,
+    # pinned by digest (same image as Docker Hub's, without its pull limits).
+    container: public.ecr.aws/docker/library/swift@sha256:0c3cb5ee1d26d362bed002529027e9eda5389bd67319a2bb0734ede78be6e122
     steps:
       - uses: actions/checkout@v5
       - name: Check formatting
         run: >
           swift format lint --strict --recursive
           App "$PACKAGE_PATH/Package.swift" "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
-      - name: Check the shared vectors copy
+      - name: Verify the vectors and fixtures against their recorded SHA-256
         run: scripts/sync-vectors.sh --check
-      - name: Build
-        run: swift build --package-path "$PACKAGE_PATH" -Xswiftc -warnings-as-errors
+      - name: Build, tests included
+        run: swift build --package-path "$PACKAGE_PATH" --build-tests -Xswiftc -warnings-as-errors
       - name: Test
         run: swift test --package-path "$PACKAGE_PATH" --parallel
 
@@ -50,11 +56,16 @@ jobs:
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
         with:
-          xcode-version: latest-stable
-      - name: Install XcodeGen
-        run: brew install xcodegen
+          xcode-version: "26.6"
+      - name: Install XcodeGen 2.49.1
+        run: |
+          curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip
+          unzip -q xcodegen.zip -d "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/xcodegen/bin" >> "$GITHUB_PATH"
       - name: Generate project
-        run: xcodegen generate
+        run: |
+          xcodegen --version | grep -q "2.49.1"
+          xcodegen generate
       - name: Test package on macOS
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator

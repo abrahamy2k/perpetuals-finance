@@ -58,7 +58,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(events.last, .disconnected(at: 0, retryInSeconds: 1))
     }
 
-    /// B1: a socket that opens and closes without a valid mark never resets the backoff.
+    /// A socket that opens and closes without a valid mark never resets the backoff.
     func testAFlappingSocketBacksOffAllTheWay() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(Array(repeating: [SocketStep.drop], count: 8), clock: clock)
@@ -69,30 +69,36 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(opened, 7)
     }
 
-    /// B1: the backoff resets once a connection delivers a valid asset context, and only then.
-    func testTheBackoffResetsAfterAValidMark() async throws {
+    /// The backoff resets only once a connection holds: a valid mark and 30 seconds open.
+    func testTheBackoffResetsOnlyAfterTheConnectionHolds() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets(
-            [[.drop], [.drop], [.message(#"{"channel":"pong"}"#), .drop], [.message(solMark), .drop], [.drop]],
+            [
+                [.drop], [.drop], [.message(#"{"channel":"pong"}"#), .drop],
+                [.message(solMark), .drop],
+                [.message(solMark), .advance(30_000), .drop],
+                [.drop],
+            ],
             clock: clock
         )
         let log = WaitLog()
-        _ = await Self.run(try client(sockets, clock: clock, wait: stopAfterBackoffs(5, log: log)))
-        XCTAssertEqual(log.backoffs, [1, 2, 4, 1, 2])
+        _ = await Self.run(try client(sockets, clock: clock, wait: stopAfterBackoffs(6, log: log)))
+        XCTAssertEqual(log.backoffs, [1, 2, 4, 8, 1, 2])
     }
 
-    /// B2: a socket with no frame of any kind for 100 seconds is closed and replaced.
-    func testASilentSocketIsClosedAndReplaced() async throws {
+    /// A socket with no frame of any kind is replaced exactly 100 seconds after its last frame.
+    func testASilentSocketIsReplacedAtExactlyOneHundredSeconds() async throws {
         let clock = FakeClock()
-        let sockets = ScriptedSockets([[.hang]], clock: clock)
+        let sockets = ScriptedSockets([[.advance(7_000), .message(#"{"channel":"pong"}"#), .hang]], clock: clock)
         let log = WaitLog()
         let events = await Self.run(
             try client(sockets, clock: clock) { wait in
                 _ = log.record(wait)
                 switch wait {
-                case .livenessCheck:
-                    clock.advance(10_000)
-                    await Task.yield()
+                case .liveness(let milliseconds):
+                    // Let the scripted frames arrive first, then move to the deadline asked for.
+                    try await Task.sleep(nanoseconds: 50_000_000)
+                    clock.advance(milliseconds)
                 case .backoff:
                     throw Stop()
                 case .ping, .refresh:
@@ -100,41 +106,29 @@ final class HyperliquidClientTests: XCTestCase {
                 }
             }
         )
-        XCTAssertEqual(log.waits.filter { $0 == .livenessCheck }.count, 10)
         let socketValue = await sockets.opened.first
-
         let socket = try XCTUnwrap(socketValue)
         let closed = await socket.isClosed
         XCTAssertTrue(closed)
-        XCTAssertEqual(events.last, .disconnected(at: 100_000, retryInSeconds: 1))
+        // The pong at 7 s moved the deadline to 107 s; nothing arrived after it.
+        XCTAssertEqual(events.last, .disconnected(at: 107_000, retryInSeconds: 1))
     }
 
-    /// B2: pongs count as frames, so a quiet market on a live socket is not replaced.
-    func testPongsKeepTheSocket() async throws {
-        let clock = FakeClock()
-        let pong = SocketStep.message(#"{"channel":"pong"}"#)
-        let sockets = ScriptedSockets(
-            [[.advance(50_000), pong, .advance(50_000), pong, .advance(50_000), pong]], clock: clock)
+    /// A snapshot is reported with the time it was requested, not the time it answered.
+    func testSnapshotsAreStampedAtRequestTime() async throws {
+        let clock = FakeClock(1_000)
+        let sockets = ScriptedSockets([[.drop]], clock: clock)
+        let endpoint = try FakeEndpoint(clock: clock, snapshotTakes: 2_500)
         let log = WaitLog()
-        let client = try client(sockets, clock: clock) { wait in
-            _ = log.record(wait)
-            if wait == .livenessCheck, log.waits.filter({ $0 == .livenessCheck }).count == 1 {
-                try await Task.sleep(nanoseconds: 200_000_000)
-                return
-            }
-            try await WaitLog.forever()
-        }
-        let task = collectEvents(client)
-        let checked = await eventually { log.waits.filter { $0 == .livenessCheck }.count >= 2 }
-        XCTAssertTrue(checked)
-        let opened = await sockets.opened.count
-        XCTAssertEqual(opened, 1)
-        task.cancel()
-        let events = await task.value
-        XCTAssertFalse(events.contains { if case .disconnected = $0 { true } else { false } })
+        let events = await Self.run(
+            try client(sockets, clock: clock, endpoint: endpoint, wait: stopAfterBackoffs(1, log: log))
+        )
+        guard case .snapshot(_, let stamped) = events.first else { return XCTFail("Expected a snapshot first") }
+        XCTAssertEqual(stamped, 1_000)
+        XCTAssertEqual(clock.now, 3_500)
     }
 
-    /// B3: stopping closes the socket even when `receive()` ignores task cancellation.
+    /// Stopping closes the socket even when `receive()` ignores task cancellation.
     func testStoppingClosesTheSocketMidReceive() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
@@ -151,7 +145,7 @@ final class HyperliquidClientTests: XCTestCase {
         _ = await task.value
     }
 
-    /// M1: a failed periodic snapshot is reported and the socket kept.
+    /// A failed periodic snapshot is reported and the socket kept.
     func testAFailedRefreshKeepsTheSocket() async throws {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
@@ -172,7 +166,7 @@ final class HyperliquidClientTests: XCTestCase {
         XCTAssertEqual(opened, 1)
     }
 
-    /// M4: an error the venue sends is reported.
+    /// An error the venue sends is reported.
     func testVenueErrorsAreReported() async throws {
         let clock = FakeClock()
         let error = SocketStep.message(#"{"channel":"error","data":"Invalid subscription"}"#)

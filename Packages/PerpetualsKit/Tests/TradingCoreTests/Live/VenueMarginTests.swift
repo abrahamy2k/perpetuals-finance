@@ -3,7 +3,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// The venue's isolated liquidation with its maintenance rule and margin tiers (flows.md §7 Live mode).
+/// The venue's isolated liquidation with its maintenance rule and margin tiers.
 final class VenueMarginTests: XCTestCase {
     private let sol = VenueMarginRule(maxLeverage: 25)
 
@@ -13,7 +13,7 @@ final class VenueMarginTests: XCTestCase {
         XCTAssertEqual(sol.tiers, [MarginTier(lowerBound: 0, maxLeverage: 25)])
     }
 
-    /// live-data.md §6: a SOL long of $70 at 5X from $187.01 with maxLeverage 25 reads $152.67.
+    /// A SOL long of $70 at 5X from $187.01 with maxLeverage 25 reads $152.67.
     func testLiquidationChargesMaintenanceAtTheLiquidationPrice() {
         let rules = TradingRules.live(margin: sol)
         let long = rules.liquidationPrice(direction: .long, entryPrice: .exact("187.01"), margin: 70, size: 350)

@@ -18,14 +18,15 @@ public enum ClientWait: Hashable, Sendable {
     case backoff(seconds: Int)
     case ping
     case refresh
-    case livenessCheck
+    /// Until the liveness deadline: 100 seconds after the last frame.
+    case liveness(milliseconds: Int64)
 
-    public var seconds: Int {
+    public var milliseconds: Int64 {
         switch self {
-        case .backoff(let seconds): seconds
-        case .ping: HyperliquidClient.pingSeconds
-        case .refresh: HyperliquidClient.snapshotRefreshSeconds
-        case .livenessCheck: HyperliquidClient.livenessCheckSeconds
+        case .backoff(let seconds): Int64(seconds) * 1_000
+        case .ping: Int64(HyperliquidClient.pingSeconds) * 1_000
+        case .refresh: Int64(HyperliquidClient.snapshotRefreshSeconds) * 1_000
+        case .liveness(let milliseconds): milliseconds
         }
     }
 }
@@ -33,21 +34,25 @@ public enum ClientWait: Hashable, Sendable {
 /// Read only client for Hyperliquid's public data: one REST snapshot, one socket with one
 /// `activeAssetCtx` subscription per market, reconnect with backoff.
 ///
-/// The rules match live-data.md §7 and the web client:
-/// - Backoff: 1, 2, 4, 8, 16, then every 30 seconds. It resets only after the connection delivers a
-///   valid asset context, never on open or on a subscription answer, so a socket that opens and
-///   closes at once still backs off (at most about 6 connections a minute, under the venue's 30).
-/// - Liveness: a ping every 50 seconds; a socket with no frame of any kind, pong included, for 100
-///   seconds is closed and replaced.
+/// The rules match the product specification and the web client:
+/// - Backoff: 1, 2, 4, 8, 16, then every 30 seconds. It resets only after the connection holds: it
+///   delivered a valid asset context and stayed open for 30 seconds. A socket that opens and closes
+///   at once, or drops after one mark, still backs off (at most about 6 connections a minute, under
+///   the venue's 30).
+/// - Liveness: a ping every 50 seconds; a socket with no frame of any kind, pong included, is closed
+///   and replaced exactly 100 seconds after its last frame.
+/// - A snapshot is stamped with the time it was requested, so a socket mark that arrived while it was
+///   in flight stays the newer reading.
 /// - A failed periodic snapshot is reported and retried at the next minute; it never closes the socket.
 /// - Stopping (cancelling the consumer) closes the socket at once, whether or not `receive()` honours
 ///   task cancellation, and cancels any request in flight.
 public struct HyperliquidClient: Sendable {
     public static let pingSeconds = 50
     public static let snapshotRefreshSeconds = 60
-    public static let livenessCheckSeconds = 10
     /// Twice the ping interval.
     public static let silenceLimitSeconds = 100
+    /// How long a connection must stay open, after a valid mark, before the backoff resets.
+    public static let holdSeconds = 30
 
     private let http: any VenueHTTP
     private let sockets: any VenueSocketFactory
@@ -59,7 +64,7 @@ public struct HyperliquidClient: Sendable {
         sockets: any VenueSocketFactory,
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) },
         wait: @escaping @Sendable (ClientWait) async throws -> Void = {
-            try await Task.sleep(nanoseconds: UInt64($0.seconds) * 1_000_000_000)
+            try await Task.sleep(nanoseconds: UInt64(max($0.milliseconds, 0)) * 1_000_000)
         }
     ) {
         self.http = http
@@ -106,16 +111,20 @@ public struct HyperliquidClient: Sendable {
         }
     }
 
-    /// One connection, until it fails. Returns true when it delivered a valid mark, which resets the backoff.
+    /// One connection, until it fails. Returns true when it held, which resets the backoff.
     private func runConnection(
         select: @escaping @Sendable (VenueSnapshot) -> [String],
         continuation: AsyncStream<VenueClientEvent>.Continuation
     ) async -> Bool {
-        let first: VenueSnapshot
+        var first: VenueSnapshot
         let socket: any VenueSocket
         do {
-            first = try await snapshot()
-            continuation.yield(.snapshot(first, at: now()))
+            first = try await stampedSnapshot(continuation)
+            // With nothing to subscribe, no socket: refresh the snapshot until a market is listed.
+            while select(first).isEmpty {
+                try await wait(.refresh)
+                first = try await stampedSnapshot(continuation)
+            }
             socket = try await sockets.connect()
         } catch {
             return false
@@ -151,7 +160,17 @@ public struct HyperliquidClient: Sendable {
         } catch {
             // Closed, failed or silent: the caller reconnects with backoff.
         }
-        return await health.deliveredMark
+        return await health.held(at: now())
+    }
+
+    /// A snapshot, reported with the time it was requested.
+    private func stampedSnapshot(
+        _ continuation: AsyncStream<VenueClientEvent>.Continuation
+    ) async throws -> VenueSnapshot {
+        let requestedAt = now()
+        let result = try await snapshot()
+        continuation.yield(.snapshot(result, at: requestedAt))
+        return result
     }
 
     private func receiveLoop(
@@ -174,11 +193,12 @@ public struct HyperliquidClient: Sendable {
         }
     }
 
-    /// Ends the connection when nothing, pong included, has arrived for the liveness window.
+    /// Ends the connection exactly 100 seconds after its last frame, pong included.
     private func watchdog(_ health: ConnectionHealth) async throws {
         while !Task.isCancelled {
-            try await wait(.livenessCheck)
-            if await health.isSilent(at: now()) { throw VenueClientError.silentSocket }
+            let remaining = await health.silenceRemaining(at: now())
+            if remaining <= 0 { throw VenueClientError.silentSocket }
+            try await wait(.liveness(milliseconds: remaining))
         }
     }
 
@@ -191,13 +211,12 @@ public struct HyperliquidClient: Sendable {
     ) async throws {
         let latest: VenueSnapshot
         do {
-            latest = try await snapshot()
+            latest = try await stampedSnapshot(continuation)
         } catch {
             if Task.isCancelled { throw CancellationError() }
             continuation.yield(.refreshFailed(at: now()))
             return
         }
-        continuation.yield(.snapshot(latest, at: now()))
         try await coins.subscribe(select(latest), on: socket)
     }
 
@@ -209,12 +228,14 @@ public struct HyperliquidClient: Sendable {
     }
 }
 
-/// When one connection last heard from the venue, and whether it delivered a valid mark.
+/// When one connection opened and last heard from the venue, and whether it delivered a valid mark.
 private actor ConnectionHealth {
+    private let openedAt: Int64
     private var lastInbound: Int64
-    private(set) var deliveredMark = false
+    private var deliveredMark = false
 
     init(openedAt: Int64) {
+        self.openedAt = openedAt
         self.lastInbound = openedAt
     }
 
@@ -226,8 +247,14 @@ private actor ConnectionHealth {
         deliveredMark = true
     }
 
-    func isSilent(at time: Int64) -> Bool {
-        time - lastInbound >= Int64(HyperliquidClient.silenceLimitSeconds) * 1_000
+    /// Milliseconds left before the liveness deadline, 100 seconds after the last frame.
+    func silenceRemaining(at time: Int64) -> Int64 {
+        lastInbound + Int64(HyperliquidClient.silenceLimitSeconds) * 1_000 - time
+    }
+
+    /// The connection delivered a valid mark and stayed open for the hold period.
+    func held(at time: Int64) -> Bool {
+        deliveredMark && time - openedAt >= Int64(HyperliquidClient.holdSeconds) * 1_000
     }
 }
 
