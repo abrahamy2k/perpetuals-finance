@@ -1,38 +1,25 @@
 import Foundation
 
-/// Shown while writes are disabled in live mode (PM ruling, 16 Dec 2026).
-public let pricesDelayedMessage = "Prices delayed. Trading resumes when prices update."
-
-/// What a live session reports to the screens and to the position checks.
-public enum MarketDataEvent: Hashable, Sendable {
-    /// The markets shown, in the spec's order: only those the venue lists. Sent with every snapshot.
-    case markets([LiveMarket])
-    /// A fresh valid mark for a listed market.
-    case price(LiveMarket, at: Int64)
-    /// No valid mark for 10 seconds, or the connection closed: the last reading stays, writes and fills stop.
-    case stale(symbol: String, since: Int64)
-    /// Prices are back for a market, with the gap and the venue's candles that cover it.
-    case restored(symbol: String, gap: StaleGap)
-    /// The gap check for one open position in a restored market.
-    case gapChecked(positionID: String, symbol: String, outcome: GapOutcome)
-    /// The connection is down; the next attempt starts after `retryInSeconds`.
-    case disconnected(retryInSeconds: Int)
-    /// The 60 second refresh failed; the socket and its live marks are kept.
-    case refreshFailed
-    /// The venue reported an error, for example a rejected subscription.
-    case venueError(String)
-}
-
 /// One live mode session: the venue client, the market list and the feed states in one object.
 ///
-/// It enforces the live rules itself instead of trusting its caller: markets come only from the
-/// venue's snapshot (the spec's markets the venue lists, never a demo price), a market with no valid
-/// mark for 10 seconds or a closed connection goes Stale with writes and fills off, and a fresh mark
-/// after Stale reads the gap's candles and runs the liquidation check on every open position in that
-/// market. There is no demo walk here; demo mode uses `DemoPriceFeed` and the two never mix.
-public actor LiveMarketData {
+/// It enforces the live rules itself instead of trusting its caller:
+/// - markets come only from the venue's snapshot: the spec's markets the venue lists, never a demo price;
+/// - a snapshot counts as of the time it was requested, so a newer socket mark stays, while the
+///   venue's leverage and tiers from the snapshot still apply;
+/// - a market with no valid mark for 10 seconds, or a closed connection, goes Stale with writes and fills off;
+/// - when prices return, the session reports `restored`, then the gap check of each open position, then
+///   the price. A market with open positions stays Stale while the gap's candles load, for at most
+///   5 seconds; past that, or if they fail, the first restored mark decides. That work runs beside the
+///   event path, so other markets' prices keep flowing; a market with no open position needs no
+///   candles and is never held.
+/// There is no demo walk here; `DemoMarketData` is the other source and the two never mix.
+public actor LiveMarketData: MarketData {
     /// Freshness is checked once a second.
     public static let checkSeconds = 1
+    /// The longest a restored market with open positions waits for the gap's candles.
+    public static let candleWaitSeconds = 5
+
+    nonisolated public let source = MarketDataSource.live
 
     private let client: HyperliquidClient
     private let catalogue: [MarketListing]
@@ -43,11 +30,13 @@ public actor LiveMarketData {
     private var listed: [String: LiveMarket] = [:]
     private var feed = FeedStateMachine(symbols: [])
     private var loaded = false
-    private var listeners: [Int: AsyncStream<MarketDataEvent>.Continuation] = [:]
-    private var nextListener = 0
+    private var listeners = Listeners()
     private var run: Task<Void, Never>?
     /// Bumped on every start, so a stopped run cannot end a newer one.
     private var generation = 0
+    /// Markets whose gap check is running: their latest price waits for it.
+    private var restoring: [String: (market: LiveMarket, at: Int64)] = [:]
+    private var restoreTasks: [String: [Task<Void, Never>]] = [:]
 
     /// - Parameters:
     ///   - openPositions: the simulated open positions of a market, for the gap check on Restored.
@@ -69,7 +58,6 @@ public actor LiveMarketData {
 
     // MARK: Reading
 
-    /// Markets shown, in the spec's order: only those the venue lists.
     public func markets() -> [LiveMarket] {
         catalogue.compactMap { listed[$0.symbol] }
     }
@@ -78,39 +66,38 @@ public actor LiveMarketData {
         listed[symbol]
     }
 
-    /// Loading before the first snapshot. A market the venue does not list (or stopped listing) reads Stale.
+    /// Loading before the first snapshot. A market the venue does not list (or stopped listing), or one
+    /// waiting for its gap check, reads Stale.
     public func state(_ symbol: String) -> FeedStatus {
         guard loaded else { return .loading }
-        guard listed[symbol] != nil, let status = feed[symbol]?.status else { return .stale }
+        guard listed[symbol] != nil, restoring[symbol] == nil, let status = feed[symbol]?.status else { return .stale }
         return status
     }
 
-    /// False unless the market's price is live: no ticket, close, add margin or auto close edit.
     public func canWrite(_ symbol: String) -> Bool {
         state(symbol) == .live
     }
 
-    /// Resting limit orders and auto close trigger only on a live price.
     public func canFill(_ symbol: String) -> Bool {
-        state(symbol) == .live
+        canWrite(symbol)
     }
 
     // MARK: Running
 
-    /// Listens to the session. The first listener starts it: one client and one socket, however many
-    /// listen. The stream ends when the session stops.
     nonisolated public func events() -> AsyncStream<MarketDataEvent> {
+        events(autostart: true)
+    }
+
+    /// With `autostart` off the listener only listens, for tests that drive `apply` themselves.
+    nonisolated func events(autostart: Bool) -> AsyncStream<MarketDataEvent> {
         let (stream, continuation) = AsyncStream.makeStream(of: MarketDataEvent.self)
-        let id = Task { await self.add(continuation) }
+        let id = Task { await self.add(continuation, autostart: autostart) }
         continuation.onTermination = { _ in
-            Task {
-                await self.remove(await id.value)
-            }
+            Task { await self.remove(await id.value) }
         }
         return stream
     }
 
-    /// Starts the session if it is not running: the client's events, and the Stale clock once a second.
     public func start() {
         guard run == nil else { return }
         generation += 1
@@ -121,6 +108,58 @@ public actor LiveMarketData {
         }
     }
 
+    /// Stops the session: the socket closes, pending gap checks are cancelled and every stream ends.
+    public func stop() {
+        stopRunning()
+        listeners.finishAll()
+    }
+
+    private func stopRunning() {
+        run?.cancel()
+        run = nil
+        for task in restoreTasks.values.joined() { task.cancel() }
+        restoreTasks = [:]
+        restoring = [:]
+    }
+
+    /// A listener joins: it first gets the current state, then live events.
+    private func add(_ continuation: AsyncStream<MarketDataEvent>.Continuation, autostart: Bool) -> Int {
+        let id = listeners.add(continuation)
+        for event in replay() { continuation.yield(event) }
+        if autostart { start() }
+        return id
+    }
+
+    /// The last listener leaving stops the session and closes the socket.
+    private func remove(_ id: Int) {
+        listeners.remove(id)
+        if listeners.isEmpty { stopRunning() }
+    }
+
+    private func replay() -> [MarketDataEvent] {
+        guard loaded else { return [] }
+        var events: [MarketDataEvent] = [.markets(markets())]
+        for market in markets() {
+            guard let reading = feed[market.id], let at = reading.lastMarkAt else { continue }
+            if state(market.id) == .stale {
+                events.append(.stale(symbol: market.id, since: at))
+            } else {
+                events.append(.price(market, at: at))
+            }
+        }
+        return events
+    }
+
+    private func finished(_ ended: Int) {
+        guard ended == generation, run != nil else { return }
+        run = nil
+        listeners.finishAll()
+    }
+
+    private func emit(_ events: [MarketDataEvent]) {
+        listeners.yield(events)
+    }
+
     nonisolated private func runSession() async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.consumeClient() }
@@ -128,43 +167,6 @@ public actor LiveMarketData {
             // The client stream ends only when it stops for good; the clock stops with it.
             await group.next()
             group.cancelAll()
-        }
-    }
-
-    /// Stops the session: the socket closes and every listener's stream ends.
-    public func stop() {
-        run?.cancel()
-        run = nil
-        finishListeners()
-    }
-
-    private func add(_ continuation: AsyncStream<MarketDataEvent>.Continuation) -> Int {
-        let id = nextListener
-        nextListener += 1
-        listeners[id] = continuation
-        start()
-        return id
-    }
-
-    private func remove(_ id: Int) {
-        listeners[id] = nil
-    }
-
-    private func finished(_ ended: Int) {
-        guard ended == generation, run != nil else { return }
-        run = nil
-        finishListeners()
-    }
-
-    private func finishListeners() {
-        let ending = listeners.values
-        listeners = [:]
-        for continuation in ending { continuation.finish() }
-    }
-
-    private func emit(_ events: [MarketDataEvent]) {
-        for event in events {
-            for continuation in listeners.values { continuation.yield(event) }
         }
     }
 
@@ -185,21 +187,31 @@ public actor LiveMarketData {
         }
     }
 
+    /// True while anyone listens, for tests.
+    var hasListeners: Bool { !listeners.isEmpty }
+
+    /// Waits for the gap checks that are running, for tests.
+    func settleRestores() async {
+        for _ in 0..<500 where !restoring.isEmpty {
+            try? await Task.sleep(nanoseconds: 2_000_000)
+        }
+    }
+
     // MARK: Rules
 
-    /// Applies one client event and returns what the session reports.
+    /// Applies one client event and returns what the session reports at once. Gap checks that need
+    /// candles report later, to the listeners.
     public func apply(_ event: VenueClientEvent) async -> [MarketDataEvent] {
         switch event {
-        case .snapshot(let snapshot, let time):
-            return await applySnapshot(snapshot, at: time)
+        case .snapshot(let snapshot, let requestedAt):
+            return await applySnapshot(snapshot, requestedAt: requestedAt)
         case .assetContext(let coin, let context, let time):
             let symbol = "\(coin)-USD"
             // Only a market the venue lists counts; an unusable or late mark keeps the last reading.
             guard let market = listed[symbol], let updated = market.updated(with: context) else { return [] }
             if let last = feed[symbol]?.lastMarkAt, time < last { return [] }
             listed[symbol] = updated
-            return await outputs(
-                feed.receiveMark(updated.markPrice, symbol: symbol, at: time), price: updated, at: time)
+            return await arrived(updated, at: time)
         case .disconnected(_, let retry):
             return feed.socketClosed().compactMap(stale) + [.disconnected(retryInSeconds: retry)]
         case .refreshFailed:
@@ -214,99 +226,94 @@ public actor LiveMarketData {
         feed.advance(to: time).compactMap(stale)
     }
 
-    private func applySnapshot(_ snapshot: VenueSnapshot, at time: Int64) async -> [MarketDataEvent] {
-        let markets = LiveMarkets.listed(in: snapshot, catalogue: catalogue)
-        listed = Dictionary(uniqueKeysWithValues: markets.map { ($0.id, $0) })
+    private func applySnapshot(_ snapshot: VenueSnapshot, requestedAt time: Int64) async -> [MarketDataEvent] {
+        let venue = LiveMarkets.listed(in: snapshot, catalogue: catalogue)
+        var next: [String: LiveMarket] = [:]
+        var fresh: [LiveMarket] = []
+        for market in venue {
+            // A snapshot older than the price shown keeps that price and takes the venue's rules.
+            if let known = listed[market.id], let last = feed[market.id]?.lastMarkAt, last > time {
+                next[market.id] = known.keepingFigures(withRulesOf: market)
+            } else {
+                next[market.id] = market
+                fresh.append(market)
+            }
+        }
+        listed = next
         loaded = true
-        feed.track(markets.map(\.id))
-        var results: [MarketDataEvent] = [.markets(markets)]
-        for market in markets {
-            let changes = feed.receiveMark(market.markPrice, symbol: market.id, at: time)
-            results += await outputs(changes, price: market, at: time)
+        feed.track(venue.map(\.id))
+        var results: [MarketDataEvent] = [.markets(markets())]
+        for market in fresh {
+            results += await arrived(market, at: time)
         }
         return results
     }
 
-    private func outputs(_ changes: [FeedEvent], price market: LiveMarket, at time: Int64) async -> [MarketDataEvent] {
-        var results: [MarketDataEvent] = [.price(market, at: time)]
-        for change in changes {
-            guard case .restored(let symbol, let gap) = change else { continue }
-            results += await restored(symbol: symbol, market: market, gap: gap)
+    /// A valid mark: Live, or Restored first when it ends a Stale gap. The price waits for the gap check.
+    private func arrived(_ market: LiveMarket, at time: Int64) async -> [MarketDataEvent] {
+        let symbol = market.id
+        let changes = feed.receiveMark(market.markPrice, symbol: symbol, at: time)
+        if restoring[symbol] != nil {
+            restoring[symbol] = (market, time)
+            return []
         }
-        return results
+        guard let gap = changes.lazy.compactMap(Self.restoredGap).first else {
+            return [.price(market, at: time)]
+        }
+        let positions = await openPositions(symbol)
+        guard !positions.isEmpty else {
+            return [.restored(symbol: symbol, gap: gap), .price(market, at: time)]
+        }
+        restoring[symbol] = (market, time)
+        // The candles and a 5 second limit race; the first to finish runs the gap check.
+        let client = client
+        let sleep = sleep
+        let body = gap.candleRequestBody(coin: market.listing.baseAsset)
+        let fetch = Task {
+            let candles = (try? await client.candles(body)) ?? []
+            self.finishRestore(symbol, gap: gap, candles: candles, positions: positions)
+        }
+        let limit = Task {
+            do { try await sleep(Self.candleWaitSeconds) } catch { return }
+            self.finishRestore(symbol, gap: gap, candles: [], positions: positions)
+        }
+        restoreTasks[symbol] = [fetch, limit]
+        return []
     }
 
-    /// Prices are back: read the gap's candles, then run the liquidation check on every open position.
-    private func restored(symbol: String, market: LiveMarket, gap: StaleGap) async -> [MarketDataEvent] {
-        let coin = market.listing.baseAsset
-        let candles = (try? await client.candles(gap.candleRequestBody(coin: coin))) ?? []
+    /// The gap check is done: report Restored and each position's outcome, then the latest price.
+    private func finishRestore(_ symbol: String, gap: StaleGap, candles: [VenueCandle], positions: [Position]) {
+        guard let held = restoring.removeValue(forKey: symbol) else { return }
+        for task in restoreTasks.removeValue(forKey: symbol) ?? [] { task.cancel() }
         let covered = StaleGap(
             staleSince: gap.staleSince,
             restoredAt: gap.restoredAt,
             firstRestoredMark: gap.firstRestoredMark,
             candles: candles
         )
-        var results: [MarketDataEvent] = [.restored(symbol: symbol, gap: covered)]
-        for position in await openPositions(symbol) {
+        var events: [MarketDataEvent] = [.restored(symbol: symbol, gap: covered)]
+        let rules = listed[symbol]?.rules ?? held.market.rules
+        for position in positions {
             let outcome = try? StaleGapCheck.liquidationDuringGap(
                 direction: position.direction,
-                liquidationPrice: position.liquidationPrice(rules: market.rules),
+                liquidationPrice: position.liquidationPrice(rules: rules),
                 gap: covered
             )
-            results.append(.gapChecked(positionID: position.id, symbol: symbol, outcome: outcome ?? .notLiquidated))
+            events.append(.gapChecked(positionID: position.id, symbol: symbol, outcome: outcome ?? .notLiquidated))
         }
-        return results
+        if feed[symbol]?.status == .live {
+            events.append(.price(held.market, at: held.at))
+        }
+        emit(events)
+    }
+
+    private static func restoredGap(_ change: FeedEvent) -> StaleGap? {
+        guard case .restored(_, let gap) = change else { return nil }
+        return gap
     }
 
     private func stale(_ change: FeedEvent) -> MarketDataEvent? {
         guard case .stale(let symbol, let since) = change else { return nil }
         return .stale(symbol: symbol, since: since)
-    }
-}
-
-// MARK: Price feed
-
-/// Live prices behind the same `PriceFeed` protocol as the demo walk, so screens do not change.
-///
-/// Every caller shares the session's one client and one socket. Ticks carry only valid venue marks
-/// of listed markets; freshness, including Stale at once when the socket closes, comes from the
-/// session (`state`, `canWrite`) and from `stale(for:)`. The demo walk is never mixed in.
-public struct VenueFeed: PriceFeed {
-    public let session: LiveMarketData
-
-    public init(session: LiveMarketData) {
-        self.session = session
-    }
-
-    public func ticks(for symbols: [String]) -> AsyncStream<PriceTick> {
-        let wanted = Set(symbols)
-        let events = session.events()
-        return AsyncStream { continuation in
-            let task = Task {
-                var sequence = 0
-                for await event in events {
-                    guard case .price(let market, _) = event, wanted.contains(market.id) else { continue }
-                    sequence += 1
-                    continuation.yield(PriceTick(symbol: market.id, price: market.markPrice, sequence: sequence))
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
-    }
-
-    /// Symbols among `symbols` that go Stale: no valid mark for 10 seconds, or the socket closed.
-    public func stale(for symbols: [String]) -> AsyncStream<String> {
-        let wanted = Set(symbols)
-        let events = session.events()
-        return AsyncStream { continuation in
-            let task = Task {
-                for await event in events {
-                    if case .stale(let symbol, _) = event, wanted.contains(symbol) { continuation.yield(symbol) }
-                }
-                continuation.finish()
-            }
-            continuation.onTermination = { _ in task.cancel() }
-        }
     }
 }
