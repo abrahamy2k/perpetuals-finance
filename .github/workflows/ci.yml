@@ -35,6 +35,8 @@ jobs:
         run: >
           swift format lint --strict --recursive
           App "$PACKAGE_PATH/Package.swift" "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
+      - name: Check the shared vectors copy
+        run: scripts/sync-vectors.sh --check
       - name: Build
         run: swift build --package-path "$PACKAGE_PATH" -Xswiftc -warnings-as-errors
       - name: Test
