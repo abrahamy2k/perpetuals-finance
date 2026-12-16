@@ -19,7 +19,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 156 tests, 0 failures, including all 466 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 170 tests, 0 failures, including all 466 shared test vectors.
 * The project targets Swift 6 and Xcode 27. The Swift 6 language mode, the `DesignSystem` target, its tests and the app target have not been compiled yet. The macOS job in CI is the first place they build.
 
 ## Structure
@@ -119,7 +119,19 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 * **Position actions**: close estimates for a share of a position, the minimum left after a partial close, and adding margin with the readings before and after.
 * **Order flow** from review to result: reviewing, price moved (from 0.10%, or a change of state; must be accepted), submitting with a slippage limit, then filled, rejected, not sent or unknown, with lookup until the order is found, confirmed absent or still checking. Only a rejection or a request that never left says nothing was charged.
 * **Price feed** behind a protocol returning an `AsyncStream`. The demo feed is a seeded random walk, so tests, previews and recordings replay the same session.
-* **Live mode** (logic only, no screens yet): prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated. `HyperliquidClient` takes one REST snapshot (`metaAndAssetCtxs`), then one WebSocket with an `activeAssetCtx` subscription per market. It reconnects after 1, 2, 4, 8 and 16 seconds, then every 30, with a snapshot first each time. Every venue number is parsed as an exact decimal from its string. Only the spec's markets that the venue lists are shown, never with a demo price. The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%. A market with no valid mark for 10 seconds goes Stale: it keeps its last reading and disables writes and fills. When prices return, `StaleGapCheck` reads the gap's candles to decide whether a position was liquidated while prices were delayed. The demo walk is never mixed with live prices. The parsing tests run on fixtures written from the venue's public docs and labelled as such, because the venue has not been reached from the build environment yet.
+* **Live mode** (logic only, no screens yet): prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
+  * `LiveMarketData` is one session per app process. It runs one `HyperliquidClient`, so there is one socket however many screens listen.
+  * It shows only the spec's markets that the venue lists, from each snapshot, and never shows a demo price.
+  * A market with no valid mark for 10 seconds, or with a closed connection, goes Stale. It keeps its last reading, and writes and fills are off.
+  * When prices return, the session reads the gap's candles and runs `StaleGapCheck` on every open position in that market.
+  * The client takes a `metaAndAssetCtxs` snapshot, then subscribes to `activeAssetCtx` for each market.
+  * It reconnects after 1, 2, 4, 8 and 16 seconds, then every 30. The backoff resets only after the connection delivers a valid mark.
+  * It pings every 50 seconds and replaces a socket that sends no frame for 100 seconds. A failed refresh keeps the socket.
+  * Stopping closes the socket and cancels any request in flight.
+  * Every venue number is read as an exact decimal from its string.
+  * The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%.
+  * The demo walk is never mixed with live prices.
+  * The parsing tests run on fixtures written from the venue's public docs and labelled as such: the venue has not been reached from the build environment yet.
 
 ## Demo data
 
