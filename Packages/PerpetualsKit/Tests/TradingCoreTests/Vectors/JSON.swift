@@ -61,6 +61,12 @@ enum JSON: Decodable, Equatable {
         return nil
     }
 
+    /// A number as a double, for epoch milliseconds that are whole but beyond `Int` on every platform.
+    var number: Double? {
+        if case .number(let value) = self { return value }
+        return nil
+    }
+
     var bool: Bool? {
         if case .bool(let value) = self { return value }
         return nil

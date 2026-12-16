@@ -88,6 +88,10 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runFeed() }
     }
 
+    func testLive() throws {
+        try run { $0.runLive() }
+    }
+
     func testOrderIsSentWithTheSlippageLimit() throws {
         let runner = try VectorRunner(asserting: true)
         let flow = OrderFlow()
