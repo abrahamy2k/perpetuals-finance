@@ -19,7 +19,7 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 180 tests, 0 failures, including all 472 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 181 tests, 0 failures, including all 472 shared test vectors.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure
@@ -40,12 +40,14 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 │   │   │   ├── Input/            AmountInput (keypad state machine)
 │   │   │   ├── Ticket/           OrderTicket, TicketValidator, OrderFlow
 │   │   │   ├── Feed/             PriceFeed protocol, seeded DemoPriceFeed
-│   │   │   ├── Live/             Venue models, live market list, feed states, Stale gap check, read only client
+│   │   │   ├── Live/             Read only venue client, MarketData sessions (live and demo), feed states, gap check
 │   │   │   └── DemoData/         Demo dataset
 │   │   └── DesignSystem/         Colour, spacing and radius tokens; Archivo typography
 │   └── Tests/
 │       ├── TradingCoreTests/
-│       │   └── Vectors/          Copy of the shared test vectors and the runner that reads them
+│       │   ├── Vectors/          Copy of the shared test vectors and the runner that reads them
+│       │   ├── Fixtures/         Venue responses written from its public docs (doc derived)
+│       │   └── Live/             Client and session tests on scripted fake sockets
 │       └── DesignSystemTests/    Apple platforms only
 ├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there); not wired into the app yet
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
@@ -106,7 +108,7 @@ This repository stands alone, so it carries a copy of the file and of the venue 
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.
 * `scripts/sync-vectors.sh --check` never skips. It verifies every copied file against the recorded hashes, and when `../shared` sits next to the repository it also checks that the copies match it.
 * CI runs the check without `../shared`, so the recorded hashes are what CI enforces.
-* The recorded hash of the vectors is the one the Design Engineer publishes with each file.
+* The recorded hash of the vectors is the one published with each regenerated file.
 
 ## Why XcodeGen
 
@@ -148,7 +150,7 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 
 ## Demo data
 
-Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and nothing here connects to a venue or to the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
+Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and demo mode never touches the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
 
 ## Typography and licences
 
