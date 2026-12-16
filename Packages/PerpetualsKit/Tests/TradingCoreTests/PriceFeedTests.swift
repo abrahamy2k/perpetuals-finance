@@ -45,6 +45,8 @@ final class PriceFeedTests: XCTestCase {
                 XCTAssertGreaterThan(tick.price, 0)
                 let scale = NumberFormat.priceScale(for: tick.price)
                 XCTAssertEqual(tick.price, tick.price.rounded(scale: scale), "\(tick.symbol) keeps \(scale) decimals")
+                let shown = Decimal.exact(String(NumberFormat.price(tick.price).filter { $0 != "$" && $0 != "," }))
+                XCTAssertEqual(shown, tick.price, "\(tick.symbol) stores the price it shows")
                 let smallest = Decimal(sign: .plus, exponent: -scale, significand: 1)
                 let move = abs(tick.price - before)
                 XCTAssertLessThanOrEqual(move, before * .exact("0.0015") + smallest)

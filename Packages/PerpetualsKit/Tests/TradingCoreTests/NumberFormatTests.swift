@@ -59,6 +59,15 @@ final class NumberFormatTests: XCTestCase {
         XCTAssertEqual(NumberFormat.compactDollars(999_999), "$1.00M")
         XCTAssertEqual(NumberFormat.compactDollars(999_994), "$999.99K")
         XCTAssertEqual(NumberFormat.compactDollars(-42_500_000), "\(minus)$42.50M")
+        XCTAssertEqual(NumberFormat.compactDollars(-999_999), "\(minus)$1.00M")
+    }
+
+    /// The unit comes from the value after rounding, from $1,000 up to T.
+    func testCompactDollarsChooseTheUnitAfterRounding() {
+        XCTAssertEqual(NumberFormat.compactDollars(.exact("999.995")), "$1.00K")
+        XCTAssertEqual(NumberFormat.compactDollars(.exact("999.994")), "$999.99")
+        XCTAssertEqual(NumberFormat.compactDollars(999_999_999_999), "$1.00T")
+        XCTAssertEqual(NumberFormat.compactDollars(5_930_000_000_000), "$5.93T")
     }
 
     func testSignedPercent() {
@@ -89,6 +98,15 @@ final class NumberFormatTests: XCTestCase {
         XCTAssertEqual(NumberFormat.liquidationPrice(.exact("146.832"), direction: .long), "$146.84")
         XCTAssertEqual(NumberFormat.liquidationPrice(.exact("4207.5375"), direction: .short), "$4,207.53")
         XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.20592"), direction: .long), "$0.2060")
+    }
+
+    /// The band of a liquidation price comes from the value rounded toward the mark, never from the raw value.
+    func testLiquidationPriceBandFollowsTheRoundedValue() {
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.99994"), direction: .long), "$1.00")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.99994"), direction: .short), "$0.9999")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.99996"), direction: .short), "$0.9999")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.0999991"), direction: .long), "$0.1000")
+        XCTAssertEqual(NumberFormat.liquidationPrice(.exact("0.0999999"), direction: .short), "$0.099999")
     }
 
     func testFundingAndEffectiveLeverage() {
