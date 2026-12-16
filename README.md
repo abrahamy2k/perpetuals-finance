@@ -1,10 +1,12 @@
 # Perpetuals Finance for iOS
 
-A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order. It is built in Swift and SwiftUI for iOS 26 and later.
+A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. Today this repository holds the trading core and its tests; the SwiftUI interface comes next.
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
 Designed and built by Abraham Toro Gómez.
+
+The design story, decisions and trade-offs are on the case page at [abrahamux.com](https://abrahamux.com). The companion web repository (the TypeScript core, the product specification and the generator of the shared test vectors) will be linked here: WEB_REPOSITORY_LINK.
 
 ## Status
 
@@ -53,7 +55,8 @@ The app target exists so the project, its dependencies and CI can be proven. It 
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
-└── .swift-format
+├── .swift-format
+└── LICENSE                       All rights reserved, except the third-party assets noted in it
 ```
 
 ## Requirements
@@ -102,7 +105,7 @@ CI runs on every push to any branch and on every pull request, in three jobs:
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 472 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 472 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.
@@ -152,7 +155,13 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 
 Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and demo mode never touches the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
 
-## Typography and licences
+## Licence
+
+* **This repository's own code and documentation:** all rights reserved, copyright 2026 Abraham Gómez (`LICENSE`). You may read it; reuse needs written permission.
+* **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
+* **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
+
+## Typography and third-party assets
 
 The interface typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), a variable font with weight (100 to 900) and width (62 to 125) axes, by the Archivo Project Authors. It ships in `Packages/PerpetualsKit/Sources/DesignSystem/Resources/Fonts/` with its licence, the SIL Open Font License 1.1 (`OFL.txt`), and is bundled with the app under that licence.
 
