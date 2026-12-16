@@ -36,6 +36,11 @@ public actor LiveMarketData: MarketData {
     private var generation = 0
     /// Markets whose gap check is running: their latest price waits for it.
     private var restoring: [String: (market: LiveMarket, at: Int64)] = [:]
+    /// Identifies each pending restore, so only its own answer can finish it.
+    private var restoreTokens: [String: Int] = [:]
+    private var restoreCount = 0
+    /// Where each pending gap started, so a lost connection can put the market back as it was.
+    private var restoringSince: [String: Int64] = [:]
     private var restoreTasks: [String: [Task<Void, Never>]] = [:]
 
     /// - Parameters:
@@ -120,6 +125,7 @@ public actor LiveMarketData: MarketData {
         for task in restoreTasks.values.joined() { task.cancel() }
         restoreTasks = [:]
         restoring = [:]
+        restoringSince = [:]
     }
 
     /// A listener joins: it first gets the current state, then live events.
@@ -213,6 +219,7 @@ public actor LiveMarketData: MarketData {
             listed[symbol] = updated
             return await arrived(updated, at: time)
         case .disconnected(_, let retry):
+            dropPendingRestores()
             return feed.socketClosed().compactMap(stale) + [.disconnected(retryInSeconds: retry)]
         case .refreshFailed:
             return [.refreshFailed]
@@ -265,25 +272,34 @@ public actor LiveMarketData: MarketData {
             return [.restored(symbol: symbol, gap: gap), .price(market, at: time)]
         }
         restoring[symbol] = (market, time)
+        restoringSince[symbol] = gap.staleSince
+        restoreCount += 1
+        let token = restoreCount
+        restoreTokens[symbol] = token
         // The candles and a 5 second limit race; the first to finish runs the gap check.
         let client = client
         let sleep = sleep
         let body = gap.candleRequestBody(coin: market.listing.baseAsset)
         let fetch = Task {
             let candles = (try? await client.candles(body)) ?? []
-            self.finishRestore(symbol, gap: gap, candles: candles, positions: positions)
+            self.finishRestore(symbol, token: token, gap: gap, candles: candles, positions: positions)
         }
         let limit = Task {
             do { try await sleep(Self.candleWaitSeconds) } catch { return }
-            self.finishRestore(symbol, gap: gap, candles: [], positions: positions)
+            self.finishRestore(symbol, token: token, gap: gap, candles: [], positions: positions)
         }
         restoreTasks[symbol] = [fetch, limit]
         return []
     }
 
     /// The gap check is done: report Restored and each position's outcome, then the latest price.
-    private func finishRestore(_ symbol: String, gap: StaleGap, candles: [VenueCandle], positions: [Position]) {
-        guard let held = restoring.removeValue(forKey: symbol) else { return }
+    private func finishRestore(
+        _ symbol: String, token: Int, gap: StaleGap, candles: [VenueCandle], positions: [Position]
+    ) {
+        // A late answer from a dropped or earlier restore of the same market changes nothing.
+        guard restoreTokens[symbol] == token, let held = restoring.removeValue(forKey: symbol) else { return }
+        restoreTokens[symbol] = nil
+        restoringSince[symbol] = nil
         for task in restoreTasks.removeValue(forKey: symbol) ?? [] { task.cancel() }
         let covered = StaleGap(
             staleSince: gap.staleSince,
@@ -305,6 +321,17 @@ public actor LiveMarketData: MarketData {
             events.append(.price(held.market, at: held.at))
         }
         emit(events)
+    }
+
+    /// The connection was lost while gap checks waited for candles: drop them, and keep each market
+    /// Stale from the start of its original gap, so the next restore checks the whole gap at once.
+    private func dropPendingRestores() {
+        for (symbol, since) in restoringSince {
+            for task in restoreTasks.removeValue(forKey: symbol) ?? [] { task.cancel() }
+            feed.markStale(symbol, since: since)
+        }
+        restoring = [:]
+        restoringSince = [:]
     }
 
     private static func restoredGap(_ change: FeedEvent) -> StaleGap? {

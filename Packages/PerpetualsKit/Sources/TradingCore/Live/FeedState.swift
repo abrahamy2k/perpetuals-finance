@@ -61,6 +61,14 @@ public struct FeedStateMachine: Hashable, Sendable {
         }
     }
 
+    /// Puts a market back to Stale since `time`, as if the marks after it never arrived.
+    mutating func markStale(_ symbol: String, since time: Int64) {
+        guard var market = markets[symbol] else { return }
+        market.status = .stale
+        market.lastMarkAt = time
+        markets[symbol] = market
+    }
+
     public subscript(symbol: String) -> MarketFeed? {
         markets[symbol]
     }

@@ -120,4 +120,27 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         XCTAssertEqual(at, restoredAt)
         await endpoint.releaseCandles()
     }
+
+    /// Parity with web: a lost connection drops the pending gap check, and the next restore covers the whole gap.
+    func testALostConnectionDropsThePendingGapCheck() async throws {
+        let endpoint = try FakeEndpoint(holdCandles: true)
+        let data = try session(positions: [solLong], endpoint: endpoint)
+        _ = await data.apply(.snapshot(try snapshot(), at: start))
+        _ = await data.apply(.disconnected(at: start + 1_000, retryInSeconds: 1))
+        _ = await data.apply(.assetContext(coin: "SOL", context: try context("187.00"), at: restoredAt))
+        let lost = await data.apply(.disconnected(at: restoredAt + 1_000, retryInSeconds: 1))
+        XCTAssertEqual(lost, [.disconnected(retryInSeconds: 1)])
+        let state = await data.state("SOL-USD")
+        XCTAssertEqual(state, .stale)
+        let stream = await listen(data)
+        await endpoint.releaseCandles()
+        let collected = collectMarketEvents(stream) { events in events.contains { $0.isPrice(of: "SOL-USD") } }
+        _ = await data.apply(.assetContext(coin: "SOL", context: try context("187.10"), at: restoredAt + 9_000))
+        await data.settleRestores()
+        guard case .restored(_, let gap) = await collected.value.fromRestored.first else {
+            return XCTFail("Expected one Restored for the whole gap")
+        }
+        XCTAssertEqual(gap.staleSince, start)
+        XCTAssertEqual(gap.restoredAt, restoredAt + 9_000)
+    }
 }
