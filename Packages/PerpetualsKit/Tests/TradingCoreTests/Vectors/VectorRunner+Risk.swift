@@ -79,9 +79,11 @@ extension VectorRunner {
         var previous: RiskState?
         for step in sequence["steps"].array {
             let label = "\(id) at \(step["mark"].text)"
-            guard let position = definedPosition(
-                sequence["positionId"].text, margin: optionalDecimal(step["position"]["margin"])
-            ) else {
+            guard
+                let position = definedPosition(
+                    sequence["positionId"].text, margin: optionalDecimal(step["position"]["margin"])
+                )
+            else {
                 expect(sequence["positionId"].text, "a defined position", label)
                 return
             }
