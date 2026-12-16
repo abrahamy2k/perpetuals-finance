@@ -126,6 +126,61 @@ extension TextStyleToken {
     )
 }
 
+// MARK: - Wide and Brand (Home v7)
+
+/// Text styles of the Home v7 library. Wide styles (`wdth` 125) are what you read; Brand styles
+/// (`wdth` 100) are what you press. Tracking is the Figma pixel value as a percentage of the size.
+extension TextStyleToken {
+    public static let wideBalance = TextStyleToken(
+        size: 44, lineHeight: 52, width: 125, weight: 480,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let wideLabel = TextStyleToken(
+        size: 14, lineHeight: 18, width: 125, weight: 450, trackingPercent: 0.15 / 14 * 100,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideSection = TextStyleToken(
+        size: 16, lineHeight: 20, width: 125, weight: 550, trackingPercent: 0.8 / 16 * 100,
+        relativeTo: .headline, maximumSize: 36
+    )
+    public static let wideCardTitle = TextStyleToken(
+        size: 14, lineHeight: 18, width: 125, weight: 550, trackingPercent: 0.1 / 14 * 100,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideCaption = TextStyleToken(
+        size: 13, lineHeight: 16, width: 125, weight: 450, trackingPercent: 0.15 / 13 * 100,
+        relativeTo: .footnote, maximumSize: 30
+    )
+    public static let wideTicker = TextStyleToken(
+        size: 16, lineHeight: 20, width: 125, weight: 550, trackingPercent: 0.2 / 16 * 100,
+        relativeTo: .callout, maximumSize: 36
+    )
+    public static let wideChange = TextStyleToken(
+        size: 12, lineHeight: 16, width: 125, weight: 480, trackingPercent: 0.1 / 12 * 100,
+        usesTabularFigures: true, relativeTo: .caption, maximumSize: 28
+    )
+    public static let widePrice = TextStyleToken(
+        size: 15, lineHeight: 20, width: 125, weight: 480,
+        usesTabularFigures: true, relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideBanner = TextStyleToken(
+        size: 17, lineHeight: 22, width: 125, weight: 550, trackingPercent: 0.1 / 17 * 100,
+        relativeTo: .headline, maximumSize: 38
+    )
+    public static let labelTag = TextStyleToken(
+        size: 11, lineHeight: 14, width: 125, weight: 600, trackingPercent: 0.2 / 11 * 100,
+        relativeTo: .caption2, maximumSize: 24
+    )
+    public static let brandTabLabel = TextStyleToken(
+        size: 11, lineHeight: 12, width: 100, weight: 600,
+        relativeTo: .caption2, maximumSize: 16
+    )
+    public static let brandLink = TextStyleToken(
+        size: 15, lineHeight: 20, width: 100, weight: 600,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+}
+
 // MARK: - Font
 
 /// The bundled Archivo variable font (SIL Open Font License 1.1).
