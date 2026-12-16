@@ -18,7 +18,7 @@ final class HyperliquidClientTests: XCTestCase {
     }
 
     /// Collects events until the stream ends.
-    private func run(_ client: HyperliquidClient, coins: [String] = ["SOL", "BTC"]) async -> [VenueClientEvent] {
+    private static func run(_ client: HyperliquidClient, coins: [String] = ["SOL", "BTC"]) async -> [VenueClientEvent] {
         var events: [VenueClientEvent] = []
         for await event in client.events(coins: coins) {
             events.append(event)
@@ -41,7 +41,7 @@ final class HyperliquidClientTests: XCTestCase {
             [try Fixtures.messages("active-asset-ctx").map(SocketStep.message) + [.drop]], clock: clock
         )
         let log = WaitLog()
-        let events = await run(try client(scripted, clock: clock, wait: stopAfterBackoffs(1, log: log)))
+        let events = await Self.run(try client(scripted, clock: clock, wait: stopAfterBackoffs(1, log: log)))
         let socketValue = await scripted.opened.first
 
         let socket = try XCTUnwrap(socketValue)
@@ -63,7 +63,7 @@ final class HyperliquidClientTests: XCTestCase {
         let clock = FakeClock()
         let sockets = ScriptedSockets(Array(repeating: [SocketStep.drop], count: 8), clock: clock)
         let log = WaitLog()
-        _ = await run(try client(sockets, clock: clock, wait: stopAfterBackoffs(7, log: log)))
+        _ = await Self.run(try client(sockets, clock: clock, wait: stopAfterBackoffs(7, log: log)))
         XCTAssertEqual(log.backoffs, [1, 2, 4, 8, 16, 30, 30])
         let opened = await sockets.opened.count
         XCTAssertEqual(opened, 7)
@@ -77,7 +77,7 @@ final class HyperliquidClientTests: XCTestCase {
             clock: clock
         )
         let log = WaitLog()
-        _ = await run(try client(sockets, clock: clock, wait: stopAfterBackoffs(5, log: log)))
+        _ = await Self.run(try client(sockets, clock: clock, wait: stopAfterBackoffs(5, log: log)))
         XCTAssertEqual(log.backoffs, [1, 2, 4, 1, 2])
     }
 
@@ -86,7 +86,7 @@ final class HyperliquidClientTests: XCTestCase {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
         let log = WaitLog()
-        let events = await run(
+        let events = await Self.run(
             try client(sockets, clock: clock) { wait in
                 _ = log.record(wait)
                 switch wait {
@@ -124,7 +124,7 @@ final class HyperliquidClientTests: XCTestCase {
             }
             try await WaitLog.forever()
         }
-        let task = Task { await run(client) }
+        let task = Task { await Self.run(client) }
         let checked = await eventually { log.waits.filter { $0 == .livenessCheck }.count >= 2 }
         XCTAssertTrue(checked)
         let opened = await sockets.opened.count
@@ -139,7 +139,7 @@ final class HyperliquidClientTests: XCTestCase {
         let clock = FakeClock()
         let sockets = ScriptedSockets([[.hang]], clock: clock)
         let client = try client(sockets, clock: clock) { _ in try await WaitLog.forever() }
-        let task = Task { await run(client) }
+        let task = Task { await Self.run(client) }
         let connected = await eventually { await sockets.opened.count == 1 }
         XCTAssertTrue(connected)
         task.cancel()
@@ -178,7 +178,7 @@ final class HyperliquidClientTests: XCTestCase {
         let error = SocketStep.message(#"{"channel":"error","data":"Invalid subscription"}"#)
         let sockets = ScriptedSockets([[error, .drop]], clock: clock)
         let log = WaitLog()
-        let events = await run(try client(sockets, clock: clock, wait: stopAfterBackoffs(1, log: log)))
+        let events = await Self.run(try client(sockets, clock: clock, wait: stopAfterBackoffs(1, log: log)))
         XCTAssertTrue(events.contains(.venueError("Invalid subscription", at: 0)))
     }
 

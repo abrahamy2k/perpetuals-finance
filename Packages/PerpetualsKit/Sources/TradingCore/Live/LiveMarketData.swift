@@ -99,7 +99,7 @@ public actor LiveMarketData {
 
     /// Listens to the session. The first listener starts it: one client and one socket, however many
     /// listen. The stream ends when the session stops.
-    public nonisolated func events() -> AsyncStream<MarketDataEvent> {
+    nonisolated public func events() -> AsyncStream<MarketDataEvent> {
         let (stream, continuation) = AsyncStream.makeStream(of: MarketDataEvent.self)
         let id = Task { await self.add(continuation) }
         continuation.onTermination = { _ in
@@ -121,7 +121,7 @@ public actor LiveMarketData {
         }
     }
 
-    private nonisolated func runSession() async {
+    nonisolated private func runSession() async {
         await withTaskGroup(of: Void.self) { group in
             group.addTask { await self.consumeClient() }
             group.addTask { await self.runClock() }
@@ -168,7 +168,7 @@ public actor LiveMarketData {
         }
     }
 
-    private nonisolated func consumeClient() async {
+    nonisolated private func consumeClient() async {
         let catalogue = catalogue
         let stream = client.events { snapshot in
             LiveMarkets.listed(in: snapshot, catalogue: catalogue).map(\.listing.baseAsset)
@@ -178,7 +178,7 @@ public actor LiveMarketData {
         }
     }
 
-    private nonisolated func runClock() async {
+    nonisolated private func runClock() async {
         while !Task.isCancelled {
             do { try await sleep(Self.checkSeconds) } catch { return }
             await emit(await tick(at: now()))
