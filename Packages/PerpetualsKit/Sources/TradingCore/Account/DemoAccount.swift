@@ -165,6 +165,12 @@ public struct DemoAccount: Hashable, Sendable {
         positions[index].autoClose = autoClose
     }
 
+    /// Simulated USDC in: available rises and history gains an Add funds row.
+    mutating func credit(_ amount: Decimal) {
+        available += amount
+        history.insert(ActivityEntry(id: nextID("activity"), kind: .deposit, marketSymbol: nil, amount: amount), at: 0)
+    }
+
     /// A confirmed send: amount and fee leave available.
     public mutating func apply(_ quote: SendQuote) {
         available = quote.availableAfter
