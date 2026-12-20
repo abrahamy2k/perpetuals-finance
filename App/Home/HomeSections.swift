@@ -200,7 +200,7 @@ struct MarketRowView: View {
                     }
                     Text(row.name)
                         .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondary)
+                        .foregroundStyle(Color.textSecondaryStrong)
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }

@@ -14,7 +14,7 @@ struct HomeBackground: View {
                 .scaledToFill()
                 .frame(height: 650)
                 .clipped()
-                .overlay(Color.bgCanvas.opacity(0.62))
+                .overlay(Color.bgCanvas.opacity(0.72))
                 .mask { fade(solidUntil: 0.55) }
                 .offset(y: -62)
 

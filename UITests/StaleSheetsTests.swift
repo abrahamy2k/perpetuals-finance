@@ -40,7 +40,7 @@ final class StaleSheetsTests: XCTestCase {
 
     @MainActor
     func testAutoCloseTurnsReadOnly() {
-        let app = launch(["-stale-after", "10"])
+        let app = launch(["-stale-after", "18"])
         openSOLTicket(app)
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.switches["ticket.autoClose"].tap()

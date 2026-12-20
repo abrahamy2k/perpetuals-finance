@@ -31,7 +31,9 @@ struct WalletView: View {
                         .foregroundStyle(Color.textPrimary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.5)
-                        .accessibilityLabel(isHidden ? "Available hidden" : NumberFormat.dollars(available))
+                        .accessibilityLabel(
+                            isHidden ? "Available, hidden" : "Available, \(NumberFormat.dollars(available))"
+                        )
                         .accessibilityIdentifier("wallet.available")
                         Spacer()
                         Button {

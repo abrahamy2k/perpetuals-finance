@@ -7,11 +7,10 @@ import TradingCore
 /// keypad pinned at the bottom.
 struct OrderTicketView: View {
     @State private var model: TicketModel
-    /// The same market at its latest price, from the session.
-    let liveMarket: Market
-    let liveAvailable: Decimal
+    /// The session: the ticket follows its market's latest mark and the account's available.
+    let session: HomeModel
     /// While prices are Stale, Review is off with its line.
-    let stale: Bool
+    @Environment(\.pricesStale) private var stale
     let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
@@ -30,7 +29,7 @@ struct OrderTicketView: View {
         available: Decimal,
         lastLeverage: Int?,
         answer: OrderAnswer,
-        stale: Bool,
+        session: HomeModel,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
         finished: @escaping (OrderOutcome, Bool) -> Void
@@ -40,9 +39,7 @@ struct OrderTicketView: View {
                 market: market, direction: direction, available: available, lastLeverage: lastLeverage
             )
         )
-        liveMarket = market
-        liveAvailable = available
-        self.stale = stale
+        self.session = session
         self.addFunds = addFunds
         self.answer = answer
         self.back = back
@@ -70,6 +67,7 @@ struct OrderTicketView: View {
                     .multilineTextAlignment(.center)
                     .transaction { $0.animation = nil }
                     .accessibilityElement(children: .ignore)
+                    .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(model.line)
                     .accessibilityIdentifier("ticket.line")
                     Text("\(NumberFormat.dollars(model.available)) Available")
@@ -110,8 +108,10 @@ struct OrderTicketView: View {
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: liveMarket) { _, new in model.market = new }
-        .onChange(of: liveAvailable) { _, new in model.available = new }
+        .onChange(of: session.market(model.market.baseAsset)?.market) { _, new in
+            if let new { model.market = new }
+        }
+        .onChange(of: session.account.available) { _, new in model.available = new }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }

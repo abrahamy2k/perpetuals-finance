@@ -97,7 +97,8 @@ struct FigureRow: View {
     }
 
     private var labelText: some View {
-        Text(label).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+        // Labels sit on glass in sheets: secondary on glass is white at 72% (design-system.md §14).
+        Text(label).textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
     }
 
     private var valueText: some View {

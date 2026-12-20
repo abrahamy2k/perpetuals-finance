@@ -44,7 +44,7 @@ struct LeverageSheet: View {
                         .foregroundStyle(Color.textSecondaryStrong)
                         .transaction { $0.animation = nil }
                 }
-                .frame(minHeight: 64)
+                .frame(minHeight: 64, alignment: .bottom)
                 .padding(.top, Spacing.s16)
                 if usesStepper {
                     LeverageStepper(leverage: $model.leverage, maximum: reading.maximum)

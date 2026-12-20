@@ -184,7 +184,7 @@ struct RootView: View {
                     available: model.overview.available,
                     lastLeverage: model.lastLeverage(on: market.listing.symbol),
                     answer: configuration.orderAnswer,
-                    stale: model.isStale,
+                    session: model,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
                     finished: { outcome, view in
