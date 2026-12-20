@@ -7,6 +7,13 @@ public struct LedgerRow: Hashable, Sendable {
     public let detail: String
     public let value: String
     public let note: String?
+
+    public init(title: String, detail: String, value: String, note: String?) {
+        self.title = title
+        self.detail = detail
+        self.value = value
+        self.note = note
+    }
 }
 
 extension ActivityEntry {
