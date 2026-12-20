@@ -84,9 +84,9 @@ public struct DemoAccount: Hashable, Sendable {
 
     /// An opened position: margin and fee (in cents) leave available.
     @discardableResult
-    public mutating func open(_ preview: OrderPreview) -> Position {
+    public mutating func open(_ preview: OrderPreview, id: String? = nil) -> Position {
         let position = Position(
-            id: nextID("position"),
+            id: id ?? nextID("position"),
             marketSymbol: preview.marketSymbol,
             direction: preview.direction,
             leverage: preview.leverage,
@@ -110,8 +110,8 @@ public struct DemoAccount: Hashable, Sendable {
 
     /// A placed limit reserves its margin; the fee is charged at the fill.
     @discardableResult
-    public mutating func place(_ preview: OrderPreview) -> LimitOrder {
-        let order = LimitOrder(preview: preview, id: nextID("order"))
+    public mutating func place(_ preview: OrderPreview, id: String? = nil) -> LimitOrder {
+        let order = LimitOrder(preview: preview, id: id ?? nextID("order"))
         available -= order.margin
         orders.append(order)
         return order
@@ -181,8 +181,11 @@ public struct DemoAccount: Hashable, Sendable {
     /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then),
     /// then each position checks liquidation first, then its stop loss and take profit.
     @discardableResult
-    public mutating func process(marks: [String: Decimal], rules: TradingRules = DemoData.rules) -> Events {
+    public mutating func process(
+        marks: [String: Decimal], rules: TradingRules = DemoData.rules, fillIDs: [String] = []
+    ) -> Events {
         var events = Events()
+        var fillIDs = fillIDs
         for order in orders {
             guard let mark = marks[order.marketSymbol] else { continue }
             let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
@@ -197,7 +200,9 @@ public struct DemoAccount: Hashable, Sendable {
                 market: market, direction: order.direction, kind: .limit(price: order.limitPrice),
                 leverage: order.leverage, autoClose: order.autoClose
             )
-            events.filled.append(open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules)).id)
+            let id = fillIDs.isEmpty ? nil : fillIDs.removeFirst()
+            open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules), id: id)
+            events.filled.append(order.id)
         }
         for position in positions {
             guard let mark = marks[position.marketSymbol],
@@ -245,6 +250,11 @@ public struct DemoAccount: Hashable, Sendable {
     mutating func credit(_ amount: Decimal) {
         available += amount
         record(.deposit, symbol: nil, amount: amount)
+    }
+
+    /// Money out of available that is not a position (a send's amount and fee), in cents.
+    public mutating func debit(_ amount: Decimal) {
+        available -= amount.cents
     }
 
     /// A confirmed send: amount and fee leave available.

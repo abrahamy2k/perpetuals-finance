@@ -184,6 +184,7 @@ final class VectorRunner {
         runRisk()
         runPositions()
         runAccount()
+        runDemoAccount()
         runTicket()
         runClose()
         runAddMargin()

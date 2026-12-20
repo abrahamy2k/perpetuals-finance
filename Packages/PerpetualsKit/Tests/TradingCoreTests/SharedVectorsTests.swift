@@ -56,6 +56,10 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAccount() }
     }
 
+    func testDemoAccount() throws {
+        try run { $0.runDemoAccount() }
+    }
+
     func testTicket() throws {
         try run { $0.runTicket() }
     }
