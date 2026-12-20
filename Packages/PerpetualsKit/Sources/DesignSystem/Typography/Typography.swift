@@ -175,6 +175,24 @@ extension TextStyleToken {
         size: 11, lineHeight: 12, width: 100, weight: 600,
         relativeTo: .caption2, maximumSize: 16
     )
+    /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.
+    public static let keypadDigit = TextStyleToken(
+        size: 28, lineHeight: 32, width: 100, weight: 400,
+        usesTabularFigures: true, relativeTo: .title2, maximumSize: 28
+    )
+    public static let keypadLetters = TextStyleToken(
+        size: 10, lineHeight: 12, width: 100, weight: 600, trackingPercent: 10,
+        relativeTo: .caption2, maximumSize: 10
+    )
+    /// Buttons: normal width, because what you press is not wide.
+    public static let brandButton = TextStyleToken(
+        size: 17, lineHeight: 22, width: 100, weight: 600,
+        relativeTo: .headline, maximumSize: 34
+    )
+    public static let brandSheetTitle = TextStyleToken(
+        size: 17, lineHeight: 22, width: 100, weight: 600,
+        relativeTo: .headline, maximumSize: 34
+    )
     public static let brandLink = TextStyleToken(
         size: 15, lineHeight: 20, width: 100, weight: 600,
         relativeTo: .subheadline, maximumSize: 34

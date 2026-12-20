@@ -9,6 +9,8 @@ public struct HomeOverview: Hashable, Sendable {
         case standard
         /// A position in Danger. Home adds one compact safety line with Add margin.
         case danger
+        /// Nothing available and no positions: only Add funds shows.
+        case zeroBalance
     }
 
     public enum ActionKind: String, CaseIterable, Sendable {
@@ -68,6 +70,8 @@ public struct HomeOverview: Hashable, Sendable {
     public let equity: Decimal
     /// `Total equity (USDC)` figure, for example `$2,291.75`.
     public let equityText: String
+    /// Dollars free to trade or send.
+    public let available: Decimal
     public let actions: [ActionKind]
     public let safetyLine: SafetyLine?
     public let rewards: [Reward]
@@ -100,7 +104,9 @@ public struct HomeOverview: Hashable, Sendable {
         let summary = account.summary(of: snapshots)
         equity = summary.equity
         equityText = NumberFormat.dollars(summary.equity)
-        actions = ActionKind.allCases
+        available = account.available
+        // With nothing available there is nothing to send or trade: Add funds only.
+        actions = account.available > 0 ? ActionKind.allCases : [.addFunds]
 
         safetyLine = snapshots.sortedByRisk(rule: riskRule)
             .first { riskRule.assess($0.risk).state == .danger }
@@ -167,11 +173,19 @@ extension HomeOverview {
     /// Home for a scenario, on the demo account, positions and the 22 demo markets at their opening prices.
     public static func demo(_ scenario: Scenario) -> HomeOverview {
         HomeOverview(
-            account: DemoData.account,
-            positions: DemoData.positions,
+            account: demoAccount(scenario),
+            positions: demoPositions(scenario),
             markets: demoMarkets(scenario),
             rules: DemoData.rules
         )
+    }
+
+    public static func demoAccount(_ scenario: Scenario) -> Account {
+        scenario == .zeroBalance ? Account(available: 0) : DemoData.account
+    }
+
+    public static func demoPositions(_ scenario: Scenario) -> [Position] {
+        scenario == .zeroBalance ? [] : DemoData.positions
     }
 
     /// The demo markets for a scenario. Danger moves SOL to `dangerSOLMark`, keeping the same previous day

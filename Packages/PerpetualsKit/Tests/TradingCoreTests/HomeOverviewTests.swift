@@ -21,6 +21,20 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertEqual(line.actionTitle, "Add margin")
     }
 
+    func testZeroBalanceShowsAddFundsOnly() {
+        let home = HomeOverview.demo(.zeroBalance)
+        XCTAssertEqual(home.equityText, "$0.00")
+        XCTAssertEqual(home.actions, [.addFunds])
+        XCTAssertNil(home.safetyLine)
+    }
+
+    func testAvailableAboveZeroShowsAllActions() {
+        let home = HomeOverview(
+            account: Account(available: Decimal.exact("0.01")), positions: [], markets: [], rules: DemoData.rules
+        )
+        XCTAssertEqual(home.actions, HomeOverview.ActionKind.allCases)
+    }
+
     func testDangerMovesSOLChangeWithItsMark() throws {
         let sol = try XCTUnwrap(HomeOverview.demo(.danger).markets.first { $0.ticker == "SOL" })
         XCTAssertEqual(sol.priceText, "$150.80")
