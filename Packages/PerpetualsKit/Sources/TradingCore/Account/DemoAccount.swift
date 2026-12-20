@@ -225,7 +225,10 @@ public struct DemoAccount: Hashable, Sendable {
                     margin: position.margin
                 )
                 record(
-                    .autoClosed(takeProfit: takeProfit, direction: position.direction, leverage: position.leverage),
+                    .autoClosed(
+                        takeProfit: takeProfit, direction: position.direction, leverage: position.leverage,
+                        margin: position.margin
+                    ),
                     symbol: position.marketSymbol, amount: estimate.netPnL.cents
                 )
             }

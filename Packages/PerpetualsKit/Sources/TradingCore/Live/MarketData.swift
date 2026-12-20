@@ -55,7 +55,7 @@ public enum MarketDataSessions {
     public static func make(
         _ source: MarketDataSource,
         client: @autoclosure () -> HyperliquidClient,
-        demoSeed: UInt64 = 1,
+        demoSeed: UInt64 = DemoData.seed,
         openPositions: @escaping @Sendable (String) async -> [Position] = { _ in [] }
     ) -> any MarketData {
         switch source {
