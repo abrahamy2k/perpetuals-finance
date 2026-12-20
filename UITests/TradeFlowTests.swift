@@ -59,6 +59,10 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
         // The card grows by its reason line (28 pt in the layout); the accessibility frame follows its content.
         XCTAssertGreaterThan(card.frame.height - safeCard, 20)
+        // §14.6: value to ruler 4 pt, and Done 24 pt above the screen's bottom edge.
+        let size = app.staticTexts["leverage.size"]
+        XCTAssertEqual(ruler.frame.minY - size.frame.maxY, 4, accuracy: 6)
+        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 24, accuracy: 2)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }
 
@@ -78,7 +82,7 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-9-result")
         app.buttons["result.done"].tap()
         // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
-        XCTAssertTrue(app.staticTexts["$2,291.57"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.57"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -206,7 +210,7 @@ final class TradeFlowTests: XCTestCase {
 
     @MainActor
     private func line(in app: XCUIApplication) -> String {
-        app.staticTexts["ticket.line"].label
+        app.descendants(matching: .any)["ticket.line"].label
     }
 
     @MainActor

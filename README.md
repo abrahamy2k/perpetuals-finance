@@ -1,12 +1,12 @@
 # Perpetuals Finance for iOS
 
-A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. Today this repository holds the trading core with its tests and the first screen, Home; the other screens follow in the build order.
+A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. It runs on a demo account with simulated funds and a seeded price walk, with a live venue mode in the core.
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
 Designed and built by Abraham Toro Gómez.
 
-The design story, decisions and trade-offs are on the case page at [abrahamux.com](https://abrahamux.com). The companion web repository (the TypeScript core, the product specification and the generator of the shared test vectors) will be linked here: WEB_REPOSITORY_LINK.
+The design story, decisions and trade-offs are on the case page at [abrahamux.com](https://abrahamux.com).
 
 ## Status
 
@@ -15,13 +15,10 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Stack: Swift package, app target, tooling, CI | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: Home (Default and Danger), the dock and the + button | **In progress** on `feat/home-ui`, with UI tests and simulator screenshots in CI |
-| Interface: Send USDC (amount, address, review, Sent, Not sent, Rejected, Unknown) and the $0 rule (Add funds only) | **In progress** on `feat/home-ui`, with UI tests |
-| Interface: New trade picker, market detail, the order ticket (market orders) and the Leverage sheet | **In progress** on `feat/home-ui`, with UI tests |
-| Interface: Review and result, Limit with the Size switch, Auto close, Positions (list with Orders, detail, Close, Add margin) | **In progress** on `feat/home-ui`, with UI tests |
-| Interface: Markets (search, Gainers, Losers, 80X), Wallet, Add funds (presets, keypad, cap, Failed) | **In progress** on `feat/home-ui`, with UI tests | Their controls on Home open a placeholder that says the screen is next |
+| Interface: Home (Default, Danger, $0), Send USDC, New trade, market detail, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | Built on `feat/home-ui`, with UI tests and Simulator screenshots in CI |
+| Live Activity, risk alerts, Search screen | Not built yet |
 
-The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|
@@ -30,11 +27,16 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 | `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
 | `-add-funds-fails` | The first Add funds fails, to show Failed |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
-| `-reduce-transparency` | The Reduce Transparency treatment (opaque dock), on top of the system setting |
+| `-reduce-transparency` | The Reduce Transparency treatment (opaque dock and sheets), on top of the system setting |
+| `-feed stale` or `-feed error` | The Stale and feed error states, writes off |
+| `-stale-after 10` | Prices go Stale after 10 s, to show open sheets turning read only |
+| `-mark SOL=201` | A market's mark at launch, to show a trigger or a fill |
+| `-fixture-move SOL=188.00` | One scripted mark 10 s after launch (the price moved fixture) |
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 191 tests, 0 failures, including all 472 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 232 tests, 0 failures, including all 472 shared test vectors.
+* CI runs 40 UI tests on the iPhone 17 Pro Simulator, including the system accessibility audit on every main screen, and exports a screenshot of each state.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
 ## Structure

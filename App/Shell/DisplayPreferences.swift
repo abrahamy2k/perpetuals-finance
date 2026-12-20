@@ -8,6 +8,8 @@ struct DisplayPreferences: Equatable {
 
 extension EnvironmentValues {
     @Entry var displayPreferences = DisplayPreferences()
+    /// True while prices are Stale or the feed failed: every write reads it, including open sheets.
+    @Entry var pricesStale = false
 }
 
 /// Reads the system settings and merges them with what the launch configuration forces on.

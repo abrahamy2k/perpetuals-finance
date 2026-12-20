@@ -35,18 +35,11 @@ enum BundledFonts {
     static let registered = Archivo.register()
 }
 
-/// A destination that comes later in the build order. Opened from controls on Home so none of them is dead.
-struct PendingDestination: Identifiable, Hashable {
-    let title: String
-    var id: String { title }
-}
-
 struct RootView: View {
     let configuration: LaunchConfiguration
 
     @State private var model: HomeModel
     @State private var selection = AppTab.home
-    @State private var pending: PendingDestination?
     @State private var send: SendModel?
     @State private var result: SendResult?
     @State private var resultAfterSheet: SendResult?
@@ -133,14 +126,22 @@ struct RootView: View {
                     close: { addingFunds = false }
                 )
             }
-            .sheet(item: $pending) { destination in
-                PendingScreen(title: destination.title)
-                    .presentationDetents([.medium])
-                    .presentationBackground(Color.bgSheet)
-            }
         }
+        .environment(\.pricesStale, model.isStale)
         .preferredColorScheme(.dark)
         .task { await model.follow() }
+        .task {
+            if let seconds = configuration.staleAfter {
+                try? await Task.sleep(for: .seconds(seconds))
+                model.goStale()
+            }
+        }
+        .task {
+            if let move = configuration.fixtureMove {
+                try? await Task.sleep(for: .seconds(10))
+                model.move(move.ticker, to: move.price)
+            }
+        }
     }
 
     private func perform(_ action: HomeOverview.ActionKind) {
@@ -186,7 +187,6 @@ struct RootView: View {
                     stale: model.isStale,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
-                    open: { pending = $0 },
                     finished: { outcome, view in
                         let id = model.apply(outcome)
                         path.removeAll()
@@ -233,24 +233,4 @@ struct SendResult: Identifiable {
     let outcome: SendOutcome
     let quote: SendQuote
     let id = UUID()
-}
-
-/// Placeholder for a screen that is built next in the build order.
-struct PendingScreen: View {
-    let title: String
-
-    var body: some View {
-        VStack(spacing: Spacing.s8) {
-            Text(title)
-                .textStyle(.wideSection)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            Text("This screen is next in the build.")
-                .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
-        }
-        .multilineTextAlignment(.center)
-        .padding(Spacing.s24)
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-    }
 }

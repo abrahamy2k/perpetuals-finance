@@ -15,7 +15,6 @@ struct OrderTicketView: View {
     let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
-    let open: (PendingDestination) -> Void
     /// The outcome, and whether to view the position or order rather than return Home.
     let finished: (OrderOutcome, Bool) -> Void
 
@@ -34,7 +33,6 @@ struct OrderTicketView: View {
         stale: Bool,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
-        open: @escaping (PendingDestination) -> Void,
         finished: @escaping (OrderOutcome, Bool) -> Void
     ) {
         _model = State(
@@ -48,7 +46,6 @@ struct OrderTicketView: View {
         self.addFunds = addFunds
         self.answer = answer
         self.back = back
-        self.open = open
         self.finished = finished
     }
 
@@ -59,22 +56,26 @@ struct OrderTicketView: View {
                 VStack(spacing: Spacing.s8) {
                     if model.isLimit { LimitPriceField(model: model) }
                     amountField
-                    Text(model.line)
-                        .textStyle(.wideLabel)
-                        .foregroundStyle(Color.textSecondaryStrong)
-                        .multilineTextAlignment(.center)
-                        .fixedSize(horizontal: false, vertical: true)
-                        .transaction { $0.animation = nil }
-                        .accessibilityIdentifier("ticket.line")
+                    // One line when it fits; otherwise it breaks at the dot, never inside the price.
+                    ViewThatFits(in: .horizontal) {
+                        Text(model.line).lineLimit(1)
+                        VStack(spacing: Spacing.s2) {
+                            ForEach(model.line.components(separatedBy: " \u{00B7} "), id: \.self) { part in
+                                Text(part).fixedSize(horizontal: false, vertical: true)
+                            }
+                        }
+                    }
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textSecondaryStrong)
+                    .multilineTextAlignment(.center)
+                    .transaction { $0.animation = nil }
+                    .accessibilityElement(children: .ignore)
+                    .accessibilityLabel(model.line)
+                    .accessibilityIdentifier("ticket.line")
                     Text("\(NumberFormat.dollars(model.available)) Available")
                         .textStyle(.wideLabel)
                         .foregroundStyle(Color.textSecondary)
-                    Button("Add funds", action: addFunds)
-                        .accessibilityIdentifier("ticket.addFunds")
-                        .textStyle(.brandLink)
-                        .foregroundStyle(Color.brandAccentSoft)
-                        .buttonStyle(.plain)
-                        .frame(minHeight: 44)
+                    TextLink(title: "Add funds", identifier: "ticket.addFunds", action: addFunds)
                     if let note = model.note {
                         TicketNote(text: note.text, isDanger: note.isDanger)
                     }
@@ -239,15 +240,20 @@ private struct TicketToolbar: View {
 
     private func kindButton(_ title: String, limit: Bool) -> some View {
         let selected = model.isLimit == limit
-        return Button(title) { model.choose(limit: limit) }
-            .textStyle(.labelChip)
-            .foregroundStyle(selected ? Color.brandAccentSoft : Color.textSecondaryStrong)
-            .padding(.horizontal, Spacing.s16)
-            .frame(minHeight: 40)
-            .background(Capsule().fill(selected ? Color.surfaceGlassStrong : .clear))
-            .buttonStyle(.plain)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityIdentifier("ticket.kind.\(title)")
+        return Button {
+            model.choose(limit: limit)
+        } label: {
+            Text(title)
+                .textStyle(.labelChip)
+                .foregroundStyle(selected ? Color.brandAccentSoft : Color.textSecondaryStrong)
+                .padding(.horizontal, Spacing.s16)
+                .frame(minHeight: 44)
+                .background(Capsule().fill(selected ? Color.surfaceGlassStrong : .clear))
+                .contentShape(Capsule())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("ticket.kind.\(title)")
     }
 }
 

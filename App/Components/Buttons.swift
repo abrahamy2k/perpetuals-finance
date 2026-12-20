@@ -104,3 +104,22 @@ struct FigureRow: View {
         Text(value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
     }
 }
+
+/// An inline text action in the accent, with a 44 pt target around its words.
+struct TextLink: View {
+    let title: String
+    var identifier: String?
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title)
+                .textStyle(.brandLink)
+                .foregroundStyle(Color.brandAccentSoft)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier(identifier ?? title)
+    }
+}

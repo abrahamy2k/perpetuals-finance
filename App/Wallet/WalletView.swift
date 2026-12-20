@@ -71,11 +71,20 @@ struct WalletView: View {
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     Text("USDC activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    if model.history.isEmpty {
-                        Text("No activity yet. Add funds to start.").textStyle(.wideLabel).foregroundStyle(
-                            Color.textSecondary)
+                    let cash = model.history.compactMap { entry in entry.cash.map { (entry, $0) } }
+                    if cash.isEmpty {
+                        Text("No activity yet. Add funds to start.").textStyle(.wideLabel)
+                            .foregroundStyle(Color.textSecondary)
                     }
-                    ForEach(model.history) { HistoryRowView(entry: $0) }
+                    // Wallet lists cash moves only: what came in to or went out of available.
+                    ForEach(cash, id: \.0.id) { entry, row in
+                        LedgerRowView(
+                            symbol: entry.kind == .deposit ? nil : entry.marketSymbol,
+                            row: row,
+                            entry: entry,
+                            usesRowDetail: true
+                        )
+                    }
                 }
             }
             .padding(.horizontal, Spacing.s16)

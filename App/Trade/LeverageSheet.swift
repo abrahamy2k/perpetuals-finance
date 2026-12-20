@@ -39,6 +39,7 @@ struct LeverageSheet: View {
                         .clipped()
                         .accessibilityHidden(true)
                     Text(reading.sizeText)
+                        .accessibilityIdentifier("leverage.size")
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondaryStrong)
                         .transaction { $0.animation = nil }
@@ -64,10 +65,12 @@ struct LeverageSheet: View {
                 .accessibilityIdentifier("leverage.done")
         }
         .padding(.horizontal, Spacing.s16)
+        // The sheet's 24 pt under Done is measured from the screen edge, as in §14.6.
+        .ignoresSafeArea(.container, edges: .bottom)
         .animation(.spring(response: 0.35, dampingFraction: 1), value: reading.leverage)
         .animation(reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: warning)
         .presentationDetents([detent(warning: warning)])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 }

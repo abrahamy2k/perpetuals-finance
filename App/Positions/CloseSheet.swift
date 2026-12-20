@@ -14,6 +14,7 @@ struct CloseSheet: View {
     @State private var typed = AmountInput()
     @State private var contentHeight: CGFloat = 520
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pricesStale) private var stale
 
     private static let words: [Decimal: String] = [
         .exact("0.25"): "A quarter of", .exact("0.5"): "Half of", .exact("0.75"): "Three quarters of", 1: "All of",
@@ -23,11 +24,15 @@ struct CloseSheet: View {
         if let chip { return chip }
         let size = snapshot.position.size
         guard let amount = typed.value, size > 0 else { return 0 }
-        return min(amount / size, 1)
+        return amount / size
     }
 
+    /// A typed size above the position's size is not a close (as on web).
+    private var overSize: Bool { share > 1 }
+
     private var allowed: Bool {
-        share > 0 && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
+        share > 0 && !overSize
+            && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
     }
 
     private var caption: String {
@@ -40,7 +45,7 @@ struct CloseSheet: View {
         let position = snapshot.position
         let estimate = snapshot.closeEstimate(share: share, rules: DemoData.rules)
         let net = estimate.netPnL.cents
-        let percent = NSDecimalNumber(decimal: share * 100).intValue
+        let percent = NSDecimalNumber(decimal: (share * 100).rounded(scale: 0)).intValue
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Close", close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
@@ -84,15 +89,21 @@ struct CloseSheet: View {
                     .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
             }
+            if stale { WritesPausedLine() }
             Button(confirmTitle(net: net, percent: percent)) { confirm(share) }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(!allowed)
+                .disabled(!allowed || stale)
                 .accessibilityIdentifier("close.confirm")
             if share > 0 && !allowed {
-                Text("Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, or close it all.")
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textPrimary)
-                    .accessibilityIdentifier("close.minimum")
+                Text(
+                    overSize
+                        ? "This position's size is \(NumberFormat.dollars(snapshot.position.size))."
+                        : "Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, "
+                            + "or close it all."
+                )
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityIdentifier("close.minimum")
             }
             Keypad(identifier: "close.key") { key in
                 if chip != nil {
@@ -113,13 +124,12 @@ struct CloseSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 
     private func confirmTitle(net: Decimal, percent: Int) -> String {
-        let amount = chip == nil ? NumberFormat.dollars(snapshot.position.size * share) : "\(percent)%"
-        return "Close \(amount) \u{00B7} about \(NumberFormat.signedDollars(net)) after fees"
+        "Close \(percent)% \u{00B7} about \(NumberFormat.signedDollars(net)) after fees"
     }
 
     private func chip(_ option: Decimal, position: Position) -> some View {

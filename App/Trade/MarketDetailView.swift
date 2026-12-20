@@ -154,7 +154,7 @@ enum ActivityText {
         case .sent: "Sent USDC"
         case .marginAdded(let direction, _): "Margin added \u{00B7} \(direction.rawValue)"
         case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"
-        case .autoClosed(let takeProfit, let direction, _):
+        case .autoClosed(let takeProfit, let direction, _, _):
             "\(takeProfit ? "Take profit" : "Stop loss") \u{00B7} \(direction.rawValue)"
         }
     }
@@ -164,7 +164,7 @@ enum ActivityText {
         let leverage: Int? =
             switch entry.kind {
             case .opened(_, let leverage, _, _), .closed(_, let leverage, _, _, _), .stopLoss(_, let leverage, _, _, _),
-                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage):
+                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage, _):
                 leverage
             default: nil
             }

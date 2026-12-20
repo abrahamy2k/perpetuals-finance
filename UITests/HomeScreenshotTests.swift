@@ -5,7 +5,7 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDefault() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         assertActions(in: app)
         XCTAssertFalse(app.descendants(matching: .any)["home.safetyLine"].exists)
         XCTAssertFalse(app.buttons["Add margin"].exists)
@@ -16,7 +16,7 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDanger() {
         let app = launch(state: "danger")
-        XCTAssertTrue(app.staticTexts["$2,222.26"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,222.26"].waitForExistence(timeout: 10))
         assertActions(in: app)
         XCTAssertTrue(app.buttons["Add margin"].exists)
         XCTAssertEqual(app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. SOL 2.6% to liquidation")
@@ -29,7 +29,7 @@ final class HomeScreenshotTests: XCTestCase {
             state: "danger",
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        XCTAssertTrue(app.staticTexts["$2,222.26"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,222.26"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Add margin"].exists)
         keepScreenshot(named: "home-danger-ax5")
         app.swipeUp()
@@ -39,21 +39,21 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDefaultWithIncreaseContrast() {
         let app = launch(state: "standard", extra: ["-increase-contrast"])
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         keepScreenshot(named: "home-default-increase-contrast")
     }
 
     @MainActor
     func testDefaultWithReduceTransparency() {
         let app = launch(state: "standard", extra: ["-reduce-transparency"])
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         keepScreenshot(named: "home-default-reduce-transparency")
     }
 
     @MainActor
     func testDefaultScrolledToMarkets() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         app.swipeUp()
         app.swipeUp()
         XCTAssertTrue(app.descendants(matching: .any)["home.market.LTC"].waitForExistence(timeout: 5))
@@ -63,10 +63,10 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testHideBalance() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         app.buttons["Hide balance"].tap()
         XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.staticTexts["$2,291.75"].exists)
+        XCTAssertFalse(app.staticTexts["Total equity, $2,291.75"].exists)
     }
 
     // MARK: Helpers

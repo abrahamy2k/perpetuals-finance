@@ -104,7 +104,7 @@ struct AddFundsSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(isAdding)
     }

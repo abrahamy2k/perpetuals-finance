@@ -61,7 +61,8 @@ struct LeverageRuler: View {
                 needleAt = min(max(new, 1), CGFloat(maximum))
             }
             .mask { edgeFade }
-            .overlay(alignment: .bottom) { needle.padding(.bottom, 0) }
+            // The needle starts on the bars' top line: 4 + 16 + 8 pt from the ruler's top.
+            .overlay(alignment: .top) { needle.padding(.top, 28) }
         }
         .onAppear { position = leverage }
         .onChange(of: position) { _, new in
@@ -149,20 +150,22 @@ private struct RulerBar: View {
     var body: some View {
         let neighbour = rulerNeighbour(dx)
         let grow = lens ? rulerFalloff(dx) : 0
+        // Numbers sit 4 pt under the value above; bars hang from a common top line and grow downward
+        // near the needle, so no number is ever covered (design-system.md §14.6, value to ruler 4 pt).
         VStack(spacing: Spacing.s8) {
-            Spacer(minLength: 0)
             Text("\(value)")
                 .textStyle(.numericSmall)
                 .foregroundStyle(Color.textPrimary)
                 .opacity(min(max((dx - 0.35 * rulerStep) / (0.55 * rulerStep), 0), 1))
                 .scaleEffect(1 + 0.08 * grow, anchor: .bottom)
+                .frame(height: 16)
             ZStack {
                 Capsule().fill(Color.white).opacity(0.64 * (1 - neighbour))
                 Capsule().fill(Color.brandAccent).opacity(0.6 * neighbour)
             }
             .frame(width: 2, height: 44)
-            .scaleEffect(x: 1, y: 1 + 0.52 * grow, anchor: .bottom)
-            .overlay(alignment: .bottomTrailing) {
+            .scaleEffect(x: 1, y: 1 + 0.52 * grow, anchor: .top)
+            .overlay(alignment: .topTrailing) {
                 if isLast {
                     Capsule()
                         .stroke(Color.borderStrong, lineWidth: 1)
@@ -170,8 +173,9 @@ private struct RulerBar: View {
                         .offset(x: rulerStep * 0.75 + 2)
                 }
             }
+            Spacer(minLength: 0)
         }
-        .padding(.bottom, Spacing.s4)
+        .padding(.top, Spacing.s4)
         .accessibilityHidden(true)
     }
 }

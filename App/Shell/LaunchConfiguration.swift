@@ -3,7 +3,7 @@ import TradingCore
 
 /// What the app opens to, read from launch arguments so previews, UI tests and the case's scenarios
 /// can open a fixed state. With no arguments Home opens on the standard account and prices move.
-struct LaunchConfiguration: Equatable {
+struct LaunchConfiguration {
     /// Scripted Home state. Set means prices hold still, so the state stays exactly as designed.
     var scenario: HomeOverview.Scenario?
     /// Forces the Increase Contrast treatment on top of the system setting.
@@ -20,6 +20,10 @@ struct LaunchConfiguration: Equatable {
     var feed = FeedMode.live
     /// `-mark SOL=201`: a market's mark at launch, to show a trigger or a fill.
     var marks: [String: Decimal] = [:]
+    /// `-stale-after 4`: prices go Stale after this many seconds, to show open sheets turning read only.
+    var staleAfter: Int?
+    /// `-fixture-move SOL=188.00`: one scripted mark 10 s after launch (the §7 price moved fixture).
+    var fixtureMove: (ticker: String, price: Decimal)?
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -39,6 +43,17 @@ struct LaunchConfiguration: Equatable {
         addFundsFails = arguments.contains("-add-funds-fails")
         if let index = arguments.firstIndex(of: "-feed"), arguments.indices.contains(index + 1) {
             feed = FeedMode(rawValue: arguments[index + 1]) ?? .live
+        }
+        if let index = arguments.firstIndex(of: "-stale-after"), arguments.indices.contains(index + 1) {
+            staleAfter = Int(arguments[index + 1])
+        }
+        if let index = arguments.firstIndex(of: "-fixture-move"), arguments.indices.contains(index + 1) {
+            let parts = arguments[index + 1].split(separator: "=")
+            if parts.count == 2,
+                let value = Decimal(string: String(parts[1]), locale: Locale(identifier: "en_US_POSIX"))
+            {
+                fixtureMove = (String(parts[0]), value)
+            }
         }
         for (index, argument) in arguments.enumerated()
         where argument == "-mark" && arguments.indices.contains(index + 1) {

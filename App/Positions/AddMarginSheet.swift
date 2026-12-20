@@ -14,6 +14,7 @@ struct AddMarginSheet: View {
     @State private var input = AmountInput()
     @State private var contentHeight: CGFloat = 640
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pricesStale) private var stale
 
     private var state: AddMarginState {
         AddMarginState.evaluate(
@@ -51,11 +52,12 @@ struct AddMarginSheet: View {
                     }
                 }
             }
+            if stale { WritesPausedLine() }
             Button(addTitle) {
                 if case .valid = state, let amount = input.value { confirm(amount) }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isValid)
+            .disabled(!isValid || stale)
             .accessibilityIdentifier("addMargin.confirm")
             Keypad(identifier: "addMargin.key") { input.press($0) }
         }
@@ -70,7 +72,7 @@ struct AddMarginSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 

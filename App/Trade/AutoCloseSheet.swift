@@ -26,6 +26,7 @@ struct AutoCloseSheet: View {
     private let editing: Bool
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
     @State private var active = Field(side: .takeProfit, source: .price)
+    @Environment(\.pricesStale) private var stale
 
     init(basis: AutoCloseBasis, current: AutoClose, finish: @escaping (AutoClose?) -> Void) {
         self.basis = basis
@@ -78,6 +79,7 @@ struct AutoCloseSheet: View {
                 }
             }
             .scrollBounceBehavior(.basedOnSize)
+            if stale { WritesPausedLine() }
             HStack(spacing: Spacing.s12) {
                 if editing {
                     Button("Remove") { finish(AutoClose.none) }
@@ -86,7 +88,7 @@ struct AutoCloseSheet: View {
                 }
                 Button("Set") { finish(autoClose) }
                     .buttonStyle(PrimaryButtonStyle())
-                    .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty)
+                    .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
                     .accessibilityIdentifier("autoClose.set")
             }
             Keypad(identifier: "autoClose.key") { key in
@@ -105,7 +107,7 @@ struct AutoCloseSheet: View {
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s8)
         .presentationDetents([.large])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 

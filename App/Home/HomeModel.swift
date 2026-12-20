@@ -54,7 +54,8 @@ final class HomeModel {
         lastUpdate = feed == .stale ? Date().addingTimeInterval(-360) : Date()
         self.holdsPrices = holdsPrices ?? true
         // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
-        session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market), stepSeconds: 3)
+        // Seed 7, shared with the web demo (flows.md §7).
+        session = DemoMarketData(seed: DemoData.seed, markets: markets.map(\.market), stepSeconds: 3)
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )
@@ -63,6 +64,24 @@ final class HomeModel {
 
     /// Writes and fills stop while prices are not live.
     var isStale: Bool { feed != .live }
+
+    /// Prices stop arriving: the last reading stays and writes stop.
+    func goStale() {
+        feed = .stale
+        refresh()
+    }
+
+    /// One scripted mark, as the §7 fixtures do.
+    func move(_ ticker: String, to price: Decimal) {
+        guard let index = markets.firstIndex(where: { $0.listing.baseAsset == ticker }) else { return }
+        var market = markets[index].market
+        let previousDay = market.price / (1 + market.change24h)
+        market.price = price
+        market.change24h = LiveMarkets.change24h(mark: price, previousDay: previousDay) ?? 0
+        markets[index] = LiveMarket(demo: market)
+        lastUpdate = Date()
+        refresh()
+    }
 
     /// The feed never connected; Try again connects it.
     func retry() {

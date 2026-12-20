@@ -26,14 +26,14 @@ final class MarketsWalletTests: XCTestCase {
         app.buttons["Wallet"].tap()
         let available = app.staticTexts["wallet.available"]
         XCTAssertTrue(available.waitForExistence(timeout: 5))
-        XCTAssertEqual(available.label, "$1,950.14")
+        XCTAssertEqual(available.label, "Available, $1,950.14")
         keepScreenshot(named: "wallet-1-overview")
         app.buttons["wallet.addFunds"].tap()
         XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
         app.buttons["$1,000"].tap()
         keepScreenshot(named: "wallet-2-add-funds")
         app.buttons["addFunds.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["$2,950.14"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Available, $2,950.14"].waitForExistence(timeout: 5))
         keepScreenshot(named: "wallet-3-after-add")
     }
 
@@ -45,7 +45,7 @@ final class MarketsWalletTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["addFunds.failed"].waitForExistence(timeout: 5))
         keepScreenshot(named: "wallet-add-funds-failed")
         app.buttons["addFunds.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["$2,791.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,791.75"].waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -109,22 +109,33 @@ func base(_ symbol: String) -> String {
 struct PositionRowView: View {
     let row: PositionRow
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    title
-                    Spacer(minLength: Spacing.s8)
-                    pnl
-                }
+            if typeSize.isAccessibilitySize {
                 VStack(alignment: .leading, spacing: Spacing.s4) {
                     title
                     pnl
+                    distance
+                    caption
                 }
-            }
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) { reading }
-                VStack(alignment: .leading, spacing: Spacing.s4) { reading }
+            } else {
+                // Row / Position default layout (Figma 1507:2637): two lines below AX1.
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                    title
+                    Spacer(minLength: Spacing.s4)
+                    pnl
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                    distance
+                    caption
+                    Spacer(minLength: 0)
+                }
+                .lineLimit(1)
+                .minimumScaleFactor(0.85)
             }
         }
         .padding(Spacing.s16)
@@ -136,8 +147,8 @@ struct PositionRowView: View {
 
     private var title: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            Text(row.symbol).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-            Text(row.sideText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            Text(row.symbol).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+            Text(row.sideText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
         }
     }
 
@@ -150,20 +161,25 @@ struct PositionRowView: View {
         .foregroundStyle(color)
     }
 
-    @ViewBuilder private var reading: some View {
+    private var distance: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
             if row.state == .danger {
                 Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.riskDanger)
                     .font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
             }
             Text(row.distanceText).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-            Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            Text("to liquidation").textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
         }
-        Text(row.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-        if let word = row.stateWord {
-            Text(word)
-                .textStyle(.wideCaption)
-                .foregroundStyle(row.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+    }
+
+    private var caption: some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            Text(row.liquidationText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
+            if let word = row.stateWord {
+                Text(word)
+                    .textStyle(.wideChange)
+                    .foregroundStyle(row.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+            }
         }
     }
 }
@@ -198,8 +214,27 @@ struct HistoryRowView: View {
     let entry: ActivityEntry
 
     var body: some View {
-        HStack(spacing: Spacing.s12) {
-            if let symbol = entry.marketSymbol {
+        LedgerRowView(
+            symbol: entry.marketSymbol,
+            row: LedgerRow(
+                title: ActivityText.title(entry), detail: "", value: ActivityText.amount(entry), note: entry.note
+            ),
+            entry: entry
+        )
+    }
+}
+
+/// A history or cash row: mark, title and detail with its time, then the value and its note.
+struct LedgerRowView: View {
+    let symbol: String?
+    let row: LedgerRow
+    let entry: ActivityEntry
+    /// Wallet rows use the row's own detail; history rows build theirs with market, leverage and time.
+    var usesRowDetail = false
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.s12) {
+            if let symbol {
                 CoinMark(ticker: base(symbol))
             } else {
                 Image(systemName: "dollarsign")
@@ -209,18 +244,29 @@ struct HistoryRowView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
-                Text(ActivityText.title(entry)).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    Text(ActivityText.detail(entry, now: context.date))
+                    Text(detail(now: context.date))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondary)
                 }
             }
+            .layoutPriority(1)
             Spacer(minLength: Spacing.s8)
-            Text(ActivityText.amount(entry))
-                .textStyle(.widePrice)
-                .foregroundStyle(Color.textPrimary)
+            VStack(alignment: .trailing, spacing: Spacing.s2) {
+                Text(row.value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+                if let note = row.note {
+                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                }
+            }
+            .fixedSize()
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func detail(now: Date) -> String {
+        guard usesRowDetail else { return ActivityText.detail(entry, now: now) }
+        guard let at = entry.at else { return row.detail }
+        return row.detail + " \u{00B7} " + RelativeTime.text(at, now: now)
     }
 }

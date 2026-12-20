@@ -30,3 +30,23 @@ private struct DockGlass<S: Shape>: ViewModifier {
         }
     }
 }
+
+extension View {
+    /// Sheets use the system's Liquid Glass sheet material on iOS 26. Under Reduce Transparency they are
+    /// the solid sheet colour.
+    func sheetMaterial() -> some View {
+        modifier(SheetMaterial())
+    }
+}
+
+private struct SheetMaterial: ViewModifier {
+    @Environment(\.displayPreferences) private var preferences
+
+    func body(content: Content) -> some View {
+        if preferences.reduceTransparency {
+            content.presentationBackground(Color.bgSheet)
+        } else {
+            content
+        }
+    }
+}

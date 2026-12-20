@@ -34,7 +34,7 @@ struct SendSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.snappy, value: model.step)
         .presentationDetents([detent])
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(model.isSending)
     }
@@ -136,6 +136,7 @@ private struct SendAddressStep: View {
 
 private struct SendReviewStep: View {
     let model: SendModel
+    @Environment(\.pricesStale) private var stale
     let finished: (SendOutcome, SendQuote) -> Void
 
     @State private var showsFullAddress = false
@@ -187,8 +188,10 @@ private struct SendReviewStep: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
+                .disabled(stale && !model.isSending)
                 .allowsHitTesting(!model.isSending)
                 .accessibilityIdentifier("send.submit")
+                if stale && !model.isSending { WritesPausedLine() }
             }
         }
     }

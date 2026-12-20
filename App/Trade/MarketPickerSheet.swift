@@ -64,7 +64,7 @@ struct MarketPickerSheet: View {
         .padding(.top, Spacing.s16)
         .presentationDetents([.medium, .large])
         .presentationDragIndicator(.visible)
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 

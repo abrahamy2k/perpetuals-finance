@@ -33,7 +33,7 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "send-6-sent")
 
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["$2,040.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,040.75"].waitForExistence(timeout: 5))
         keepScreenshot(named: "send-7-home-after")
     }
 
@@ -75,7 +75,7 @@ final class SendFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["Try again"].exists)
         keepScreenshot(named: "send-result-rejected")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -93,7 +93,7 @@ final class SendFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "zeroBalance"]
         app.launch()
-        XCTAssertTrue(app.staticTexts["$0.00"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $0.00"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["home.action.addFunds"].exists)
         XCTAssertFalse(app.buttons["home.action.send"].exists)
         XCTAssertFalse(app.buttons["home.action.trade"].exists)
@@ -108,7 +108,7 @@ final class SendFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
         app.launch()
-        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         return app
     }
 

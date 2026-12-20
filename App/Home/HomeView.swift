@@ -50,7 +50,7 @@ private struct BalanceHeader: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text("Total equity (USDC)")
                 .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
+                .foregroundStyle(Color.textSecondaryStrong)
             HStack(alignment: .center, spacing: Spacing.s8) {
                 Text(isHidden ? "••••••" : equityText)
                     .textStyle(.wideBalance)
@@ -58,7 +58,7 @@ private struct BalanceHeader: View {
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
                     .contentTransition(.numericText())
-                    .accessibilityLabel(isHidden ? "Balance hidden" : equityText)
+                    .accessibilityLabel(isHidden ? "Total equity, hidden" : "Total equity, \(equityText)")
                 Spacer(minLength: 0)
                 Button {
                     withAnimation(.snappy) { isHidden.toggle() }

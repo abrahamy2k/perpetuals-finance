@@ -25,6 +25,7 @@ struct ReviewSheet: View {
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.pricesStale) private var stale
 
     private let flow = OrderFlow()
     private static let answerDelay = Duration.milliseconds(1200)
@@ -72,7 +73,7 @@ struct ReviewSheet: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-                .presentationBackground(Color.bgSheet)
+                .sheetMaterial()
                 .presentationCornerRadius(Radius.sheet)
                 .interactiveDismissDisabled(isBusy)
                 .task(id: stepKey) { await advance() }
@@ -122,6 +123,7 @@ struct ReviewSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            if stale && !isBusy { WritesPausedLine() }
             Button(action: primaryAction) {
                 HStack(spacing: Spacing.s8) {
                     if isBusy { ProgressView().tint(Color.textPrimary) }
@@ -129,6 +131,7 @@ struct ReviewSheet: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
+            .disabled(stale && !isBusy)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
             if case .unknown = state {
