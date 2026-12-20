@@ -10,5 +10,7 @@ Third-party material keeps its own licence and is not covered by this notice:
   under the SIL Open Font License 1.1 (see OFL.txt in that folder).
 * The coin marks in Resources/CoinIcons/ are licensed under the MIT License (see LICENSE and
   SOURCES.md in that folder).
+* The interface icons in App/Assets.xcassets/UI/ are Tabler Icons under the MIT License (see
+  LICENSE and SOURCES.md in Resources/UIIcons/).
 * The Home background images bg1 and bg2 in App/Assets.xcassets/Home/ are used under a licence held
   by Abraham Toro Gómez for this app. They may not be reused.

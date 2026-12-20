@@ -19,8 +19,9 @@ struct Dock: View {
                 .dockGlass(in: Capsule())
 
                 Button(action: newTrade) {
-                    Image(systemName: "plus")
-                        .font(.system(size: 22, weight: .semibold))
+                    Image("UI/plus")
+                        .resizable()
+                        .frame(width: 24, height: 24)
                         .foregroundStyle(Color.iconPrimary)
                         .frame(width: 64, height: 64)
                         .contentShape(Circle())
@@ -29,7 +30,11 @@ struct Dock: View {
                 .dockGlass(in: Circle())
                 .accessibilityLabel("New trade")
                 .accessibilityShowsLargeContentViewer {
-                    Label("New trade", systemImage: "plus")
+                    Label {
+                        Text("New trade")
+                    } icon: {
+                        Image("UI/plus")
+                    }
                 }
             }
         }
@@ -59,9 +64,9 @@ private struct DockTab: View {
     var body: some View {
         Button(action: select) {
             VStack(spacing: Spacing.s4) {
-                Image(systemName: tab.symbol)
-                    .font(.system(size: 18, weight: .semibold))
-                    .frame(height: 22)
+                Image(tab.icon)
+                    .resizable()
+                    .frame(width: 24, height: 24)
                 Text(tab.title)
                     .textStyle(.brandTabLabel)
                     .lineLimit(1)
@@ -83,7 +88,11 @@ private struct DockTab: View {
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityShowsLargeContentViewer {
-            Label(tab.title, systemImage: tab.symbol)
+            Label {
+                Text(tab.title)
+            } icon: {
+                Image(tab.icon)
+            }
         }
         .sensoryFeedback(.selection, trigger: isSelected) { _, new in new }
     }

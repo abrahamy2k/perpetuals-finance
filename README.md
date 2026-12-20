@@ -64,6 +64,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 │       │   └── Live/             Client and session tests on scripted fake sockets
 │       └── DesignSystemTests/    Apple platforms only
 ├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there), copied into the asset catalog
+├── Resources/UIIcons/            LICENSE and SOURCES.md of the interface icons (Tabler, MIT) in the asset catalog
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml

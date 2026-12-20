@@ -61,13 +61,18 @@ private struct BalanceHeader: View {
                 Button {
                     withAnimation(.snappy) { isHidden.toggle() }
                 } label: {
-                    Image(systemName: isHidden ? "eye.slash" : "eye")
-                        .font(.system(size: 15, weight: .medium))
-                        .foregroundStyle(Color.iconPrimary)
-                        .frame(width: 32, height: 32)
-                        .background(Color.fillSecondary, in: Circle())
-                        .frame(width: 44, height: 44)
-                        .contentShape(Rectangle())
+                    Group {
+                        if isHidden {
+                            Image(systemName: "eye.slash").font(.system(size: 15, weight: .medium))
+                        } else {
+                            Image("UI/eye").resizable().frame(width: 20, height: 20)
+                        }
+                    }
+                    .foregroundStyle(Color.iconPrimary)
+                    .frame(width: 32, height: 32)
+                    .background(Color.fillSecondary, in: Circle())
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
@@ -111,11 +116,11 @@ private struct ActionButton: View {
 
     @Environment(\.displayPreferences) private var preferences
 
-    private var symbol: String {
+    private var icon: String {
         switch action {
-        case .addFunds: "plus"
-        case .send: "arrow.right"
-        case .trade: "chart.line.uptrend.xyaxis"
+        case .addFunds: "UI/plus"
+        case .send: "UI/send"
+        case .trade: "UI/trade"
         }
     }
 
@@ -125,8 +130,9 @@ private struct ActionButton: View {
                 isStacked
                 ? AnyLayout(HStackLayout(spacing: Spacing.s12)) : AnyLayout(VStackLayout(spacing: Spacing.s8))
             layout {
-                Image(systemName: symbol)
-                    .font(.system(size: 20, weight: .medium))
+                Image(icon)
+                    .resizable()
+                    .frame(width: 24, height: 24)
                     .foregroundStyle(Color.iconPrimary)
                     .frame(width: 54, height: 54)
                     .background(Color.fillSecondary, in: Circle())

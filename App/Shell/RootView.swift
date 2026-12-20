@@ -19,12 +19,13 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 
-    var symbol: String {
+    /// Asset name of the tab icon (Abraham's Tabler set), swappable in one place.
+    var icon: String {
         switch self {
-        case .home: "house.fill"
-        case .markets: "chart.line.uptrend.xyaxis"
-        case .positions: "square.fill.text.grid.1x2"
-        case .wallet: "wallet.pass.fill"
+        case .home: "UI/home"
+        case .markets: "UI/markets"
+        case .positions: "UI/positions"
+        case .wallet: "UI/wallet"
         }
     }
 }
