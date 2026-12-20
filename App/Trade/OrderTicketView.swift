@@ -7,6 +7,8 @@ import TradingCore
 /// keypad pinned at the bottom.
 struct OrderTicketView: View {
     @State private var model: TicketModel
+    /// The same market at its latest price, from the session.
+    let liveMarket: Market
     let answer: OrderAnswer
     let back: () -> Void
     let open: (PendingDestination) -> Void
@@ -33,6 +35,7 @@ struct OrderTicketView: View {
                 market: market, direction: direction, available: available, lastLeverage: lastLeverage
             )
         )
+        liveMarket = market
         self.answer = answer
         self.back = back
         self.open = open
@@ -94,6 +97,7 @@ struct OrderTicketView: View {
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: liveMarket) { _, new in model.market = new }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }
@@ -104,12 +108,17 @@ struct OrderTicketView: View {
             }
         }
         .sheet(item: $reviewing, onDismiss: showOutcome) { item in
-            ReviewSheet(market: model.market, preview: item.preview, answer: answer) { result in
-                outcomeAfterSheet = OutcomeItem(outcome: result)
-                reviewing = nil
-            } close: {
-                reviewing = nil
-            }
+            ReviewSheet(
+                market: model.market,
+                preview: item.preview,
+                current: model.state.preview,
+                answer: answer,
+                completed: { result in
+                    outcomeAfterSheet = OutcomeItem(outcome: result)
+                    reviewing = nil
+                },
+                close: { reviewing = nil }
+            )
         }
         .fullScreenCover(item: $outcome) { item in
             OrderResultView(outcome: item.outcome) {

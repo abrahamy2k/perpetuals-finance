@@ -10,7 +10,8 @@ final class HomeModel {
 
     private let session: DemoMarketData
     private let holdsPrices: Bool
-    @ObservationIgnored private var markets: [LiveMarket]
+    /// Observed, so a ticket and its Review follow the demo tick.
+    private var markets: [LiveMarket]
     @ObservationIgnored private var account: Account
     @ObservationIgnored private var positions: [Position]
     /// Sends this session, newest first, for the activity lists.

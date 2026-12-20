@@ -12,7 +12,8 @@ final class TicketModel {
         case limitPrice
     }
 
-    let market: Market
+    /// The market at its latest price: the ticket and its Review follow the demo tick.
+    var market: Market
     let direction: Direction
     let available: Decimal
     private(set) var input = AmountInput()
