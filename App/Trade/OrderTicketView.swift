@@ -5,9 +5,26 @@ import TradingCore
 /// The order ticket (Figma 1493:2246 Empty, 1492:2188 Amount entered): amount, the liquidation
 /// line, available, Leverage and Size, Review, and the keypad pinned at the bottom.
 struct OrderTicketView: View {
-    @Bindable var model: TicketModel
+    @State private var model: TicketModel
     let back: () -> Void
     let open: (PendingDestination) -> Void
+
+    init(
+        market: Market,
+        direction: Direction,
+        available: Decimal,
+        lastLeverage: Int?,
+        back: @escaping () -> Void,
+        open: @escaping (PendingDestination) -> Void
+    ) {
+        _model = State(
+            initialValue: TicketModel(
+                market: market, direction: direction, available: available, lastLeverage: lastLeverage
+            )
+        )
+        self.back = back
+        self.open = open
+    }
 
     @State private var showsLeverage = false
 

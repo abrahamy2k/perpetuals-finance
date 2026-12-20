@@ -53,7 +53,6 @@ struct RootView: View {
     @State private var path: [TradeRoute] = []
     @State private var picking = false
     @State private var pickedAfterSheet: String?
-    @State private var tickets: [TradeRoute: TicketModel] = [:]
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -142,30 +141,21 @@ struct RootView: View {
                     available: model.overview.available,
                     activity: model.history,
                     back: { path.removeLast() },
-                    trade: { openTicket(market: market.market, direction: $0) }
+                    trade: { path.append(.ticket(ticker, $0)) }
                 )
             }
         case .ticket(let ticker, let direction):
-            if let ticket = tickets[route], ticket.market.baseAsset == ticker, ticket.direction == direction {
+            if let market = model.market(ticker) {
                 OrderTicketView(
-                    model: ticket,
+                    market: market.market,
+                    direction: direction,
+                    available: model.overview.available,
+                    lastLeverage: model.lastLeverage(on: market.listing.symbol),
                     back: { path.removeLast() },
                     open: { pending = $0 }
                 )
             }
         }
-    }
-
-    /// A fresh ticket for each push, kept while its route is on the stack.
-    private func openTicket(market: Market, direction: Direction) {
-        let route = TradeRoute.ticket(market.baseAsset, direction)
-        tickets[route] = TicketModel(
-            market: market,
-            direction: direction,
-            available: model.overview.available,
-            lastLeverage: model.lastLeverage(on: market.symbol)
-        )
-        path.append(route)
     }
 
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
