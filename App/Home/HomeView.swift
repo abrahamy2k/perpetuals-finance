@@ -176,7 +176,11 @@ private struct SafetyLineView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.riskDanger)
                     .accessibilityHidden(true)
-                Text("\(line.ticker) \(line.distanceText)")
+                // Home v7 Danger (Figma 1473:5272): the ticker in SemiBold, then the distance, on one line.
+                Text(line.ticker)
+                    .textStyle(.wideCardTitle)
+                    .foregroundStyle(Color.textPrimary)
+                Text(line.distanceText)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
