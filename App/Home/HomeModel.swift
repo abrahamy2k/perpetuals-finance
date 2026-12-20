@@ -28,6 +28,21 @@ final class HomeModel {
         overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
     }
 
+    /// The markets at their latest prices, in the demo order.
+    var allMarkets: [LiveMarket] { markets }
+
+    func market(_ ticker: String) -> LiveMarket? {
+        markets.first { $0.listing.baseAsset == ticker }
+    }
+
+    /// The leverage of the open position on a market, the ticket's remembered leverage.
+    func lastLeverage(on symbol: String) -> Int? {
+        positions.first { $0.marketSymbol == symbol }?.leverage
+    }
+
+    /// The demo history plus this session's sends, newest first.
+    var history: [ActivityEntry] { activity + DemoData.history }
+
     /// Applies a confirmed send: available drops by the amount and the fee, and history gains a row.
     func apply(_ quote: SendQuote) {
         account.available = quote.availableAfter

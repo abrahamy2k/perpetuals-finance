@@ -1,0 +1,246 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// Market detail (Figma 1487:2091): price and change, the chart, available to trade, info,
+/// recent activity, then Long and Short.
+struct MarketDetailView: View {
+    let market: LiveMarket
+    let available: Decimal
+    let activity: [ActivityEntry]
+    let back: () -> Void
+    let trade: (Direction) -> Void
+
+    private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
+
+    var body: some View {
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.s24) {
+                    header
+                    PriceChart(values: TradeDemo.chart(for: market.market))
+                        .frame(height: 200)
+                        .accessibilityLabel("Price chart, last 24 hours")
+                        .accessibilityValue("\(row.changeText)")
+                    HStack(spacing: Spacing.s4) {
+                        Text("Available to trade:").foregroundStyle(Color.textSecondary)
+                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft)
+                    }
+                    .textStyle(.wideLabel)
+                    .frame(maxWidth: .infinity)
+                    .accessibilityElement(children: .combine)
+                    Divider().overlay(Color.borderSubtle)
+                    info
+                    Divider().overlay(Color.borderSubtle)
+                    recentActivity
+                }
+                .padding(.horizontal, Spacing.s16)
+                .padding(.bottom, Spacing.s24)
+            }
+            .scrollIndicators(.hidden)
+
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s12) { tradeButtons }
+                VStack(spacing: Spacing.s12) { tradeButtons }
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.top, Spacing.s8)
+            .padding(.bottom, Spacing.s8)
+        }
+        .background(alignment: .top) {
+            Image("Home/bg2")
+                .resizable()
+                .scaledToFill()
+                .frame(height: 360)
+                .overlay(Color.bgCanvas.opacity(0.7))
+                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
+                .ignoresSafeArea()
+                .accessibilityHidden(true)
+        }
+        .background(Color.bgCanvas.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .accessibilityIdentifier("market.detail")
+    }
+
+    @ViewBuilder private var tradeButtons: some View {
+        Button("Long") { trade(.long) }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("market.long")
+        Button("Short") { trade(.short) }
+            .buttonStyle(PrimaryButtonStyle())
+            .accessibilityIdentifier("market.short")
+    }
+
+    private var header: some View {
+        VStack(spacing: Spacing.s16) {
+            ZStack {
+                HStack(spacing: Spacing.s8) {
+                    VStack(spacing: 0) {
+                        Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                        Text(row.name).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                    }
+                    CoinMark(ticker: row.ticker, size: 32)
+                }
+                .accessibilityElement(children: .combine)
+                .accessibilityAddTraits(.isHeader)
+                HStack {
+                    BackButton(action: back)
+                    Spacer()
+                }
+            }
+            HStack(alignment: .center, spacing: Spacing.s12) {
+                Text(row.priceText)
+                    .textStyle(.wideBalance)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                ChangeChip(text: row.changeText, isGain: row.isGain)
+            }
+            .frame(maxWidth: .infinity)
+            .accessibilityElement(children: .combine)
+        }
+        .padding(.top, Spacing.s8)
+    }
+
+    @ViewBuilder private var info: some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            Text("Info").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
+            FigureRow(label: "Max leverage", value: row.leverageText)
+            if market.listing.baseAsset == "SOL" {
+                let stats = DemoData.solStats
+                FigureRow(label: "24h volume", value: NumberFormat.compactDollars(stats.volume24h))
+                FigureRow(label: "24h high", value: NumberFormat.price(stats.high24h))
+                FigureRow(label: "Open interest", value: NumberFormat.compactDollars(stats.openInterest))
+                FigureRow(
+                    label: "Funding",
+                    value: NumberFormat.fundingPercent(stats.fundingRatePerHour) + " per hour"
+                )
+            }
+        }
+    }
+
+    private var recentActivity: some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            Text("Recent activity")
+                .textStyle(.wideSection)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            let entries = activity.filter { $0.marketSymbol == market.listing.symbol }
+            if entries.isEmpty {
+                Text("No \(market.listing.symbol) activity yet.")
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textSecondary)
+            } else {
+                ForEach(entries) { entry in
+                    FigureRow(label: ActivityText.title(entry), value: NumberFormat.signedDollars(entry.amount))
+                }
+            }
+        }
+    }
+}
+
+/// History row titles, as flows.md §8 words them.
+enum ActivityText {
+    static func title(_ entry: ActivityEntry) -> String {
+        switch entry.kind {
+        case .opened(let direction, let leverage, _, _): "Opened \(direction.rawValue) \u{00B7} \(leverage)X"
+        case .closed(let direction, let leverage, _, _, _): "Closed \(direction.rawValue) \u{00B7} \(leverage)X"
+        case .stopLoss(let direction, let leverage, _, _, _): "Stop loss \u{00B7} \(direction.rawValue) \(leverage)X"
+        case .funding: "Funding"
+        case .deposit: "Add funds"
+        case .sent: "Sent USDC"
+        }
+    }
+}
+
+/// The change beside a price: gain or loss text on a quiet tinted capsule.
+struct ChangeChip: View {
+    let text: String
+    let isGain: Bool?
+
+    var body: some View {
+        let color: Color =
+            switch isGain {
+            case true?: .textGain
+            case false?: .textLoss
+            case nil: .textSecondary
+            }
+        Text(text)
+            .textStyle(.wideChange)
+            .foregroundStyle(color)
+            .padding(.horizontal, Spacing.s8)
+            .padding(.vertical, Spacing.s4)
+            .background(color.opacity(0.14), in: Capsule())
+    }
+}
+
+/// The round back button of pushed screens.
+struct BackButton: View {
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: "chevron.left")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.iconPrimary)
+                .frame(width: 36, height: 36)
+                .background(Color.fillSecondary, in: Circle())
+                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .frame(width: 44, height: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Back")
+    }
+}
+
+/// The 24 hour price line with a soft fill, ending on a dot at the mark.
+struct PriceChart: View {
+    let values: [Double]
+
+    var body: some View {
+        GeometryReader { proxy in
+            let points = normalised(in: proxy.size)
+            ZStack(alignment: .topLeading) {
+                if let last = points.last {
+                    Path { path in
+                        path.move(to: CGPoint(x: 0, y: last.y))
+                        path.addLine(to: CGPoint(x: proxy.size.width, y: last.y))
+                    }
+                    .stroke(Color.borderGlass, lineWidth: 1)
+                    Path { path in
+                        path.addLines(points)
+                        path.addLine(to: CGPoint(x: last.x, y: proxy.size.height))
+                        path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
+                        path.closeSubpath()
+                    }
+                    .fill(
+                        LinearGradient(
+                            colors: [Color.white.opacity(0.10), Color.white.opacity(0)],
+                            startPoint: .top,
+                            endPoint: .bottom
+                        )
+                    )
+                    Path { path in path.addLines(points) }
+                        .stroke(Color.textPrimary, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                    Circle()
+                        .fill(Color.textPrimary)
+                        .frame(width: 6, height: 6)
+                        .position(last)
+                }
+            }
+        }
+    }
+
+    private func normalised(in size: CGSize) -> [CGPoint] {
+        guard let low = values.min(), let high = values.max(), values.count > 1 else { return [] }
+        let span = max(high - low, .ulpOfOne)
+        let width = size.width * 0.8
+        return values.enumerated().map { index, value in
+            CGPoint(
+                x: width * CGFloat(index) / CGFloat(values.count - 1),
+                y: size.height * 0.15 + size.height * 0.5 * CGFloat(1 - (value - low) / span)
+            )
+        }
+    }
+}

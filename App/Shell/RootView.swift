@@ -50,6 +50,10 @@ struct RootView: View {
     @State private var send: SendModel?
     @State private var result: SendResult?
     @State private var resultAfterSheet: SendResult?
+    @State private var path: [TradeRoute] = []
+    @State private var picking = false
+    @State private var pickedAfterSheet: String?
+    @State private var tickets: [TradeRoute: TicketModel] = [:]
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -64,19 +68,31 @@ struct RootView: View {
                 reduceTransparency: configuration.reduceTransparency
             )
         ) {
-            ZStack {
-                Color.bgCanvas.ignoresSafeArea()
-                switch selection {
-                case .home:
-                    HomeView(overview: model.overview, perform: perform, open: { pending = $0 })
-                default:
-                    PendingScreen(title: selection.title)
+            NavigationStack(path: $path) {
+                ZStack {
+                    Color.bgCanvas.ignoresSafeArea()
+                    switch selection {
+                    case .home:
+                        HomeView(overview: model.overview, perform: perform, open: { pending = $0 })
+                    default:
+                        PendingScreen(title: selection.title)
+                    }
                 }
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Dock(selection: $selection) { picking = true }
+                }
+                .navigationDestination(for: TradeRoute.self, destination: destination)
             }
-            .safeAreaInset(edge: .bottom, spacing: 0) {
-                Dock(selection: $selection) {
-                    pending = PendingDestination(title: "New trade")
-                }
+            .sheet(isPresented: $picking, onDismiss: openPicked) {
+                MarketPickerSheet(
+                    markets: model.allMarkets,
+                    close: { picking = false },
+                    pick: { ticker in
+                        pickedAfterSheet = ticker
+                        picking = false
+                    }
+                )
             }
             .sheet(item: $send, onDismiss: showResult) { send in
                 SendSheet(model: send, close: { self.send = nil }, finished: finish)
@@ -103,9 +119,53 @@ struct RootView: View {
         switch action {
         case .send:
             send = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
-        case .addFunds, .trade:
-            pending = PendingDestination(title: action == .trade ? "New trade" : action.title)
+        case .trade:
+            picking = true
+        case .addFunds:
+            pending = PendingDestination(title: action.title)
         }
+    }
+
+    private func openPicked() {
+        guard let ticker = pickedAfterSheet else { return }
+        pickedAfterSheet = nil
+        path.append(.market(ticker))
+    }
+
+    @ViewBuilder
+    private func destination(_ route: TradeRoute) -> some View {
+        switch route {
+        case .market(let ticker):
+            if let market = model.market(ticker) {
+                MarketDetailView(
+                    market: market,
+                    available: model.overview.available,
+                    activity: model.history,
+                    back: { path.removeLast() },
+                    trade: { openTicket(market: market.market, direction: $0) }
+                )
+            }
+        case .ticket(let ticker, let direction):
+            if let ticket = tickets[route], ticket.market.baseAsset == ticker, ticket.direction == direction {
+                OrderTicketView(
+                    model: ticket,
+                    back: { path.removeLast() },
+                    open: { pending = $0 }
+                )
+            }
+        }
+    }
+
+    /// A fresh ticket for each push, kept while its route is on the stack.
+    private func openTicket(market: Market, direction: Direction) {
+        let route = TradeRoute.ticket(market.baseAsset, direction)
+        tickets[route] = TicketModel(
+            market: market,
+            direction: direction,
+            available: model.overview.available,
+            lastLeverage: model.lastLeverage(on: market.symbol)
+        )
+        path.append(route)
     }
 
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {

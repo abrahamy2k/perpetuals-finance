@@ -17,7 +17,8 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Design tokens and typography | In place, mirrored from Figma |
 | Interface: Home (Default and Danger), the dock and the + button | **In progress** on `feat/home-ui`, with UI tests and simulator screenshots in CI |
 | Interface: Send USDC (amount, address, review, Sent, Not sent, Rejected, Unknown) and the $0 rule (Add funds only) | **In progress** on `feat/home-ui`, with UI tests |
-| Interface: Markets, Positions, Wallet, the trade ticket, Add funds, Add margin | Not built yet. Their controls on Home open a placeholder that says the screen is next |
+| Interface: New trade picker, market detail, the order ticket (market orders) and the Leverage sheet | **In progress** on `feat/home-ui`, with UI tests |
+| Interface: Review and result, Limit, Auto close, Markets, Positions, Wallet, Add funds, Add margin | Not built yet. Their controls on Home open a placeholder that says the screen is next |
 
 The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
@@ -41,6 +42,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 ├── App/
 │   ├── PerpetualsApp.swift       Entry point
 │   ├── Shell/                    Root view, tabs, launch arguments, display preferences
+│   ├── Trade/                    Market picker, market detail, order ticket, Leverage sheet and ruler
 │   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
 │   ├── Home/                     Home screen, its sections, model, background and previews
 │   ├── Components/               Dock, Liquid Glass modifier, coin mark

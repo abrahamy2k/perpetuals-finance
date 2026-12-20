@@ -1,0 +1,89 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// New trade: the market picker, the only resizable sheet (medium and large, with a grabber).
+struct MarketPickerSheet: View {
+    let markets: [LiveMarket]
+    let close: () -> Void
+    let pick: (String) -> Void
+
+    @State private var query = ""
+
+    private func rows(_ tickers: [String]) -> [LiveMarket] {
+        tickers.compactMap { ticker in markets.first { $0.listing.baseAsset == ticker } }
+    }
+
+    private var results: [LiveMarket] {
+        let text = query.trimmingCharacters(in: .whitespaces)
+        return markets.filter {
+            $0.listing.baseAsset.localizedCaseInsensitiveContains(text)
+                || $0.listing.name.localizedCaseInsensitiveContains(text)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: Spacing.s16) {
+            SheetHeader(title: "New trade", close: close)
+                .padding(.horizontal, Spacing.s16)
+            HStack(spacing: Spacing.s8) {
+                Image(systemName: "magnifyingglass")
+                    .foregroundStyle(Color.textSecondary)
+                    .accessibilityHidden(true)
+                TextField("Search", text: $query)
+                    .textStyle(.bodyLarge)
+                    .foregroundStyle(Color.textPrimary)
+                    .autocorrectionDisabled()
+                    .textInputAutocapitalization(.never)
+                    .submitLabel(.search)
+                    .accessibilityIdentifier("picker.search")
+            }
+            .padding(.horizontal, Spacing.s16)
+            .frame(minHeight: 44)
+            .background(Color.surfaceGlass, in: Capsule())
+            .padding(.horizontal, Spacing.s16)
+
+            ScrollView {
+                LazyVStack(alignment: .leading, spacing: Spacing.s24) {
+                    if query.trimmingCharacters(in: .whitespaces).isEmpty {
+                        section("Recent", rows(TradeDemo.recent))
+                        section("Top movers", rows(TradeDemo.topMovers))
+                    } else if results.isEmpty {
+                        Text("No markets match \u{201C}\(query)\u{201D}.")
+                            .textStyle(.wideLabel)
+                            .foregroundStyle(Color.textSecondary)
+                            .padding(.horizontal, Spacing.s16)
+                    } else {
+                        section("Results", results)
+                    }
+                }
+                .padding(.bottom, Spacing.s24)
+            }
+            .scrollDismissesKeyboard(.immediately)
+        }
+        .padding(.top, Spacing.s16)
+        .presentationDetents([.medium, .large])
+        .presentationDragIndicator(.visible)
+        .presentationBackground(Color.bgSheet)
+        .presentationCornerRadius(Radius.sheet)
+    }
+
+    private func section(_ title: String, _ markets: [LiveMarket]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s16) {
+            Text(title)
+                .textStyle(.wideSection)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(markets) { market in
+                Button {
+                    pick(market.listing.baseAsset)
+                } label: {
+                    MarketRowView(row: HomeOverview.row(for: market)).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("picker.market.\(market.listing.baseAsset)")
+            }
+        }
+        .padding(.horizontal, Spacing.s16)
+    }
+}
