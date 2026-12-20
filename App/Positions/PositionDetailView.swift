@@ -30,7 +30,11 @@ struct PositionDetailView: View {
                     Spacer()
                 }
                 Spacer()
-                Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                if let summary = model.account.closed[positionID] {
+                    ClosedSummaryView(summary: summary)
+                } else {
+                    Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                }
                 Spacer()
             }
             .padding(.horizontal, Spacing.s16)
@@ -46,6 +50,7 @@ struct PositionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(position)
+                    if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
                     PriceChart(values: TradeDemo.chart(for: market.market)).frame(height: 160)
@@ -58,6 +63,7 @@ struct PositionDetailView: View {
                 .padding(.bottom, Spacing.s24)
             }
             .scrollIndicators(.hidden)
+            if model.isStale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
             HStack(spacing: Spacing.s12) {
                 Button("Add margin") { sheet = .addMargin }
                     .buttonStyle(PrimaryButtonStyle())
@@ -66,6 +72,7 @@ struct PositionDetailView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("position.close")
             }
+            .disabled(model.isStale)
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
@@ -274,5 +281,42 @@ struct PositionDistanceCard: View {
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("position.card")
+    }
+}
+
+/// How a position ended: Liquidated (the margin lost, nothing else), or Closed by take profit or stop loss.
+struct ClosedSummaryView: View {
+    let summary: ClosedSummary
+
+    var body: some View {
+        let liquidated = summary.kind == .liquidated
+        VStack(spacing: Spacing.s8) {
+            Image(systemName: liquidated ? "exclamationmark.triangle.fill" : "checkmark")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(liquidated ? Color.riskDanger : Color.brandAccentSoft)
+                .frame(width: 52, height: 52)
+                .background(Color.surfaceTintStrongOpaque, in: Circle())
+                .padding(.bottom, Spacing.s8)
+                .accessibilityHidden(true)
+            Text(summary.title)
+                .textStyle(.brandButton)
+                .foregroundStyle(liquidated ? Color.riskDanger : Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            if !liquidated && summary.kind != .closed {
+                Text("At \(NumberFormat.price(summary.price))").textStyle(.wideCaption).foregroundStyle(
+                    Color.textSecondary)
+            }
+            Text(summary.body)
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+                .frame(maxWidth: 300)
+            if liquidated {
+                Text("Result").textStyle(.wideCaption).foregroundStyle(Color.textSecondary).padding(.top, Spacing.s16)
+                Text(NumberFormat.signedDollars(summary.result)).textStyle(.wideBanner).foregroundStyle(Color.textLoss)
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("position.closed")
     }
 }

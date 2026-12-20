@@ -17,6 +17,7 @@ struct PositionsView: View {
                     .foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
+                if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
 
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("Open positions")
@@ -37,6 +38,36 @@ struct PositionsView: View {
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("positions.row.\(row.ticker)")
+                        }
+                    }
+                }
+
+                if !model.account.closed.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.s12) {
+                        sectionTitle("Closed this session")
+                        ForEach(model.account.closed.sorted { $0.key < $1.key }, id: \.key) { id, summary in
+                            Button {
+                                openPosition(id)
+                            } label: {
+                                HStack(spacing: Spacing.s12) {
+                                    CoinMark(ticker: base(summary.marketSymbol))
+                                    VStack(alignment: .leading, spacing: Spacing.s2) {
+                                        Text(summary.title).textStyle(.wideCardTitle)
+                                            .foregroundStyle(
+                                                summary.kind == .liquidated ? Color.riskDanger : Color.textPrimary)
+                                        Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(
+                                            Color.textSecondary)
+                                    }
+                                    Spacer()
+                                    Text(NumberFormat.signedDollars(summary.result))
+                                        .textStyle(.widePrice)
+                                        .foregroundStyle(Color.textPrimary)
+                                }
+                                .contentShape(Rectangle())
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityElement(children: .combine)
+                            .accessibilityIdentifier("positions.closed.\(base(summary.marketSymbol))")
                         }
                     }
                 }
@@ -179,7 +210,11 @@ struct HistoryRowView: View {
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 Text(ActivityText.title(entry)).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                Text(entry.marketSymbol ?? "USDC").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    Text(ActivityText.detail(entry, now: context.date))
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                }
             }
             Spacer(minLength: Spacing.s8)
             Text(ActivityText.amount(entry))

@@ -10,6 +10,8 @@ struct OrderTicketView: View {
     /// The same market at its latest price, from the session.
     let liveMarket: Market
     let liveAvailable: Decimal
+    /// While prices are Stale, Review is off with its line.
+    let stale: Bool
     let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
@@ -29,6 +31,7 @@ struct OrderTicketView: View {
         available: Decimal,
         lastLeverage: Int?,
         answer: OrderAnswer,
+        stale: Bool,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
         open: @escaping (PendingDestination) -> Void,
@@ -41,6 +44,7 @@ struct OrderTicketView: View {
         )
         liveMarket = market
         liveAvailable = available
+        self.stale = stale
         self.addFunds = addFunds
         self.answer = answer
         self.back = back
@@ -83,11 +87,12 @@ struct OrderTicketView: View {
             .scrollIndicators(.hidden)
 
             VStack(spacing: Spacing.s16) {
+                if stale { WritesPausedLine() }
                 Button("Review") {
                     if let preview = model.state.preview, model.canReview { reviewing = ReviewItem(preview: preview) }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(!model.canReview)
+                .disabled(!model.canReview || stale)
                 .accessibilityIdentifier("ticket.review")
                 Keypad(press: model.press)
             }

@@ -5,6 +5,13 @@ import TradingCore
 /// The session's state, fed by the demo market session and the demo account. A scripted scenario
 /// holds prices still so the state stays exactly as designed; otherwise every new mark recomputes
 /// equity, risk and movers.
+/// The feed's mode for the demo: live, Stale (no marks for over 10 s), or never connected.
+enum FeedMode: String {
+    case live
+    case stale
+    case error
+}
+
 @MainActor
 @Observable
 final class HomeModel {
@@ -13,12 +20,28 @@ final class HomeModel {
     /// Observed, so a ticket, its Review and the positions follow the demo tick.
     private(set) var markets: [LiveMarket]
 
+    private(set) var feed: FeedMode
+    /// When the marks last arrived, for "Last updated 6 min ago."
+    private(set) var lastUpdate: Date
+
     private let session: DemoMarketData
     private let holdsPrices: Bool
 
-    init(scenario: HomeOverview.Scenario?, holdsPrices: Bool? = nil) {
+    init(
+        scenario: HomeOverview.Scenario?,
+        holdsPrices: Bool? = nil,
+        feed: FeedMode = .live,
+        marks: [String: Decimal] = [:]
+    ) {
         let scenario = scenario ?? .standard
-        let markets = HomeOverview.demoMarkets(scenario)
+        let markets = HomeOverview.demoMarkets(scenario).map { market in
+            guard let mark = marks[market.listing.baseAsset] else { return market }
+            var moved = market.market
+            let previousDay = moved.price / (1 + moved.change24h)
+            moved.price = mark
+            moved.change24h = LiveMarkets.change24h(mark: mark, previousDay: previousDay) ?? 0
+            return LiveMarket(demo: moved)
+        }
         let account = DemoAccount(
             available: HomeOverview.demoAccount(scenario).available,
             positions: HomeOverview.demoPositions(scenario),
@@ -26,12 +49,26 @@ final class HomeModel {
         )
         self.markets = markets
         self.account = account
+        self.feed = feed
+        // A Stale feed opens as the case's scenario does: the last marks arrived 6 minutes ago.
+        lastUpdate = feed == .stale ? Date().addingTimeInterval(-360) : Date()
         self.holdsPrices = holdsPrices ?? true
         // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
         session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market), stepSeconds: 3)
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )
+        refresh()
+    }
+
+    /// Writes and fills stop while prices are not live.
+    var isStale: Bool { feed != .live }
+
+    /// The feed never connected; Try again connects it.
+    func retry() {
+        feed = .live
+        lastUpdate = Date()
+        refresh()
     }
 
     var allMarkets: [LiveMarket] { markets }
@@ -111,7 +148,7 @@ final class HomeModel {
 
     /// Follows the session's prices until the view goes away.
     func follow() async {
-        guard !holdsPrices else { return }
+        guard !holdsPrices, feed == .live else { return }
         for await event in session.events() {
             switch event {
             case .markets(let current):
@@ -122,11 +159,17 @@ final class HomeModel {
             default:
                 continue
             }
+            lastUpdate = Date()
             refresh()
         }
     }
 
     private func refresh() {
+        // Triggers and fills run on live marks only: a Stale reading never closes a position.
+        if !isStale {
+            account.process(
+                marks: Dictionary(markets.map { ($0.listing.symbol, $0.markPrice) }, uniquingKeysWith: { a, _ in a }))
+        }
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )

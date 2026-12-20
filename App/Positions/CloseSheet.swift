@@ -2,20 +2,39 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P3 Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, the estimate after fees, then Close.
-/// A partial close that would leave under the minimum margin is not offered.
+/// P3 Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, or a size typed on the keypad, the
+/// estimate after fees, then Close. A close that would leave under the minimum margin is not offered.
 struct CloseSheet: View {
     let snapshot: PositionSnapshot
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
 
-    @State private var share = Decimal.exact("0.5")
+    @State private var chip: Decimal? = .exact("0.5")
+    /// A size typed on the keypad, in dollars, in place of a chip.
+    @State private var typed = AmountInput()
     @State private var contentHeight: CGFloat = 520
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private static let words: [Decimal: String] = [
         .exact("0.25"): "A quarter of", .exact("0.5"): "Half of", .exact("0.75"): "Three quarters of", 1: "All of",
     ]
+
+    private var share: Decimal {
+        if let chip { return chip }
+        let size = snapshot.position.size
+        guard let amount = typed.value, size > 0 else { return 0 }
+        return min(amount / size, 1)
+    }
+
+    private var allowed: Bool {
+        share > 0 && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
+    }
+
+    private var caption: String {
+        let size = NumberFormat.dollars(snapshot.position.size)
+        if let chip, let word = Self.words[chip] { return "\(word) the \(size) size" }
+        return "Of the \(size) size"
+    }
 
     var body: some View {
         let position = snapshot.position
@@ -27,11 +46,13 @@ struct CloseSheet: View {
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
-                        Text(NumberFormat.dollars(position.size * share))
-                            .textStyle(.wideBalance)
-                            .foregroundStyle(Color.textPrimary)
-                            .contentTransition(.numericText())
-                        Text("\(Self.words[share] ?? "") the \(NumberFormat.dollars(position.size)) size")
+                        Text(
+                            chip == nil && !typed.isEmpty ? typed.display : NumberFormat.dollars(position.size * share)
+                        )
+                        .textStyle(.wideBalance)
+                        .foregroundStyle(Color.textPrimary)
+                        .contentTransition(.numericText())
+                        Text(caption)
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondary)
                     }
@@ -63,9 +84,23 @@ struct CloseSheet: View {
                     .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
             }
-            Button("Close \(percent)% \u{00B7} about \(NumberFormat.signedDollars(net)) after fees") { confirm(share) }
+            Button(confirmTitle(net: net, percent: percent)) { confirm(share) }
                 .buttonStyle(PrimaryButtonStyle())
+                .disabled(!allowed)
                 .accessibilityIdentifier("close.confirm")
+            if share > 0 && !allowed {
+                Text("Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, or close it all.")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textPrimary)
+                    .accessibilityIdentifier("close.minimum")
+            }
+            Keypad(identifier: "close.key") { key in
+                if chip != nil {
+                    chip = nil
+                    typed.clear()
+                }
+                typed.press(key)
+            }
         }
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
@@ -82,20 +117,28 @@ struct CloseSheet: View {
         .presentationCornerRadius(Radius.sheet)
     }
 
+    private func confirmTitle(net: Decimal, percent: Int) -> String {
+        let amount = chip == nil ? NumberFormat.dollars(snapshot.position.size * share) : "\(percent)%"
+        return "Close \(amount) \u{00B7} about \(NumberFormat.signedDollars(net)) after fees"
+    }
+
     private func chip(_ option: Decimal, position: Position) -> some View {
-        let selected = option == share
+        let selected = option == chip
         let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: DemoData.rules)
         let title = "\(NSDecimalNumber(decimal: option * 100).intValue)%"
-        return Button(title) { share = option }
-            .textStyle(.labelChip)
-            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 44)
-            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-            .buttonStyle(.plain)
-            .disabled(!allowed)
-            .opacity(allowed ? 1 : 0.4)
-            .accessibilityAddTraits(selected ? .isSelected : [])
-            .accessibilityHint(allowed ? "" : "It would leave less than the minimum margin")
-            .accessibilityIdentifier("close.chip.\(title)")
+        return Button(title) {
+            chip = option
+            typed.clear()
+        }
+        .textStyle(.labelChip)
+        .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+        .frame(maxWidth: .infinity, minHeight: 44)
+        .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+        .buttonStyle(.plain)
+        .disabled(!allowed)
+        .opacity(allowed ? 1 : 0.4)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityHint(allowed ? "" : "It would leave less than the minimum margin")
+        .accessibilityIdentifier("close.chip.\(title)")
     }
 }

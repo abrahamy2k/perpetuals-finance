@@ -5,6 +5,9 @@ import TradingCore
 /// M1 Markets (Figma 1485:1775): search, the Gainers, Losers and 80X chips, and every market.
 struct MarketsView: View {
     let markets: [LiveMarket]
+    var feed = FeedMode.live
+    var lastUpdate = Date()
+    var retry: () -> Void = {}
     let open: (String) -> Void
 
     @State private var filter = MarketFilter()
@@ -38,9 +41,12 @@ struct MarketsView: View {
                 }
             }
             .scrollIndicators(.hidden)
+            if feed == .stale { StaleNote(lastUpdate: lastUpdate) }
             ScrollView {
                 LazyVStack(spacing: Spacing.s24) {
-                    if shown.isEmpty {
+                    if feed == .error {
+                        FeedErrorNote(retry: retry)
+                    } else if shown.isEmpty {
                         VStack(spacing: Spacing.s12) {
                             Text(filter.emptyMessage).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                             Button("Clear filters") { filter = MarketFilter() }
@@ -52,7 +58,7 @@ struct MarketsView: View {
                         }
                         .padding(.top, Spacing.s32)
                     }
-                    ForEach(shown) { market in
+                    ForEach(feed == .error ? [] : shown) { market in
                         Button {
                             open(market.listing.baseAsset)
                         } label: {

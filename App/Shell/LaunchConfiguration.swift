@@ -16,6 +16,10 @@ struct LaunchConfiguration: Equatable {
     var orderAnswer = OrderAnswer.filled
     /// The first Add funds fails, to show the Failed state.
     var addFundsFails = false
+    /// `-feed stale` or `-feed error`: the demo's Stale and feed error states.
+    var feed = FeedMode.live
+    /// `-mark SOL=201`: a market's mark at launch, to show a trigger or a fill.
+    var marks: [String: Decimal] = [:]
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -33,6 +37,18 @@ struct LaunchConfiguration: Equatable {
             sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
         }
         addFundsFails = arguments.contains("-add-funds-fails")
+        if let index = arguments.firstIndex(of: "-feed"), arguments.indices.contains(index + 1) {
+            feed = FeedMode(rawValue: arguments[index + 1]) ?? .live
+        }
+        for (index, argument) in arguments.enumerated()
+        where argument == "-mark" && arguments.indices.contains(index + 1) {
+            let parts = arguments[index + 1].split(separator: "=")
+            if parts.count == 2,
+                let value = Decimal(string: String(parts[1]), locale: Locale(identifier: "en_US_POSIX"))
+            {
+                marks[String(parts[0])] = value
+            }
+        }
         if let index = arguments.firstIndex(of: "-order-answer"), arguments.indices.contains(index + 1) {
             orderAnswer = OrderAnswer(rawValue: arguments[index + 1]) ?? .filled
         }

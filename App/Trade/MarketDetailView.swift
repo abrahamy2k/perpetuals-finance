@@ -8,6 +8,9 @@ struct MarketDetailView: View {
     let market: LiveMarket
     let available: Decimal
     let activity: [ActivityEntry]
+    /// While prices are Stale, Long and Short are off with their line.
+    var stale = false
+    var lastUpdate = Date()
     let back: () -> Void
     let trade: (Direction) -> Void
 
@@ -18,6 +21,7 @@ struct MarketDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header
+                    if stale { StaleNote(lastUpdate: lastUpdate) }
                     PriceChart(values: TradeDemo.chart(for: market.market))
                         .frame(height: 200)
                         .accessibilityLabel("Price chart, last 24 hours")
@@ -39,10 +43,12 @@ struct MarketDetailView: View {
             }
             .scrollIndicators(.hidden)
 
+            if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s12) { tradeButtons }
                 VStack(spacing: Spacing.s12) { tradeButtons }
             }
+            .disabled(stale)
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s8)
@@ -130,9 +136,7 @@ struct MarketDetailView: View {
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
             } else {
-                ForEach(entries) { entry in
-                    FigureRow(label: ActivityText.title(entry), value: ActivityText.amount(entry))
-                }
+                ForEach(entries) { HistoryRowView(entry: $0) }
             }
         }
     }
@@ -142,14 +146,37 @@ struct MarketDetailView: View {
 enum ActivityText {
     static func title(_ entry: ActivityEntry) -> String {
         switch entry.kind {
-        case .opened(let direction, let leverage, _, _): "Opened \(direction.rawValue) \u{00B7} \(leverage)X"
-        case .closed(let direction, let leverage, _, _, _): "Closed \(direction.rawValue) \u{00B7} \(leverage)X"
-        case .stopLoss(let direction, let leverage, _, _, _): "Stop loss \u{00B7} \(direction.rawValue) \(leverage)X"
+        case .opened(let direction, _, _, _): "Opened \(direction.rawValue)"
+        case .closed(let direction, _, _, _, _): "Closed \(direction.rawValue)"
+        case .stopLoss(let direction, _, _, _, _): "Stop loss \u{00B7} \(direction.rawValue)"
         case .funding: "Funding"
         case .deposit: "Add funds"
         case .sent: "Sent USDC"
-        case .marginAdded(let direction, let leverage): "Margin added \u{00B7} \(direction.rawValue) \(leverage)X"
+        case .marginAdded(let direction, _): "Margin added \u{00B7} \(direction.rawValue)"
+        case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"
+        case .autoClosed(let takeProfit, let direction, _):
+            "\(takeProfit ? "Take profit" : "Stop loss") \u{00B7} \(direction.rawValue)"
         }
+    }
+
+    /// `SOL-USD 5X · 2h ago`, `To 0x8f3C…A91e · Just now`, `USDC · 4 days ago`.
+    static func detail(_ entry: ActivityEntry, now: Date) -> String {
+        let leverage: Int? =
+            switch entry.kind {
+            case .opened(_, let leverage, _, _), .closed(_, let leverage, _, _, _), .stopLoss(_, let leverage, _, _, _),
+                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage):
+                leverage
+            default: nil
+            }
+        var place: String
+        if case .sent(let address) = entry.kind {
+            place = "To " + (ArbitrumAddress(address)?.short ?? address)
+        } else {
+            place = entry.marketSymbol ?? "USDC"
+        }
+        if let leverage { place += " \(leverage)X" }
+        guard let at = entry.at else { return place }
+        return place + " \u{00B7} " + RelativeTime.text(at, now: now)
     }
 
     /// The row's figure: the size for an open, the margin moved, or the signed result.

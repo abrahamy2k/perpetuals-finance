@@ -176,19 +176,10 @@ private struct SafetyLineView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.riskDanger)
                     .accessibilityHidden(true)
-                if typeSize.isAccessibilitySize {
-                    Text("\(line.ticker) \(line.distanceText)")
-                        .textStyle(.wideLabel)
-                        .foregroundStyle(Color.textPrimary)
-                        .fixedSize(horizontal: false, vertical: true)
-                } else {
-                    Text(line.ticker)
-                        .textStyle(.wideCardTitle)
-                        .foregroundStyle(Color.textPrimary)
-                    Text(line.distanceText)
-                        .textStyle(.wideLabel)
-                        .foregroundStyle(Color.textPrimary)
-                }
+                Text("\(line.ticker) \(line.distanceText)")
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Danger. \(line.ticker) \(line.distanceText)")
@@ -198,10 +189,12 @@ private struct SafetyLineView: View {
                 .textStyle(.brandLink)
                 .foregroundStyle(Color.brandAccentSoft)
                 .buttonStyle(.plain)
+                .padding(.horizontal, Spacing.s12)
                 .frame(minHeight: 44)
-                .accessibilityHint("Adds margin to the \(line.ticker) position")
+                .accessibilityHint("Opens the \(line.ticker) position to add margin")
         }
-        .padding(.horizontal, Spacing.s16)
+        .padding(.leading, Spacing.s16)
+        .padding(.trailing, Spacing.s4)
         .padding(.vertical, Spacing.s4)
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .contain)

@@ -59,7 +59,12 @@ struct RootView: View {
         _ = BundledFonts.registered
         self.configuration = configuration
         _model = State(
-            initialValue: HomeModel(scenario: configuration.scenario, holdsPrices: configuration.scenario != nil)
+            initialValue: HomeModel(
+                scenario: configuration.scenario,
+                holdsPrices: configuration.scenario != nil,
+                feed: configuration.feed,
+                marks: configuration.marks
+            )
         )
     }
 
@@ -77,7 +82,13 @@ struct RootView: View {
                     case .home:
                         HomeView(overview: model.overview, perform: perform) { path.append(.position($0)) }
                     case .markets:
-                        MarketsView(markets: model.allMarkets) { path.append(.market($0)) }
+                        MarketsView(
+                            markets: model.allMarkets,
+                            feed: model.feed,
+                            lastUpdate: model.lastUpdate,
+                            retry: model.retry,
+                            open: { path.append(.market($0)) }
+                        )
                     case .positions:
                         PositionsView(model: model) { path.append(.position($0)) }
                     case .wallet:
@@ -158,6 +169,8 @@ struct RootView: View {
                     market: market,
                     available: model.overview.available,
                     activity: model.history,
+                    stale: model.isStale,
+                    lastUpdate: model.lastUpdate,
                     back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) }
                 )
@@ -170,6 +183,7 @@ struct RootView: View {
                     available: model.overview.available,
                     lastLeverage: model.lastLeverage(on: market.listing.symbol),
                     answer: configuration.orderAnswer,
+                    stale: model.isStale,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
                     open: { pending = $0 },
