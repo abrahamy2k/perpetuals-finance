@@ -59,7 +59,6 @@ struct MarketDetailView: View {
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
-        .accessibilityIdentifier("market.detail")
     }
 
     @ViewBuilder private var tradeButtons: some View {

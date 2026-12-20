@@ -96,7 +96,6 @@ struct OrderTicketView: View {
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }
-        .accessibilityIdentifier("ticket")
     }
 
     private var toolbar: some View {

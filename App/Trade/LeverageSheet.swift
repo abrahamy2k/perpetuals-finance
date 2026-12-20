@@ -61,7 +61,6 @@ struct LeverageSheet: View {
         .presentationDetents([detent])
         .presentationBackground(Color.bgSheet)
         .presentationCornerRadius(Radius.sheet)
-        .accessibilityIdentifier("leverage.sheet")
     }
 }
 

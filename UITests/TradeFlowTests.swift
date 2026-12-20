@@ -6,7 +6,7 @@ final class TradeFlowTests: XCTestCase {
     func testSOLLongToLeverageMax() {
         let app = launch()
         app.buttons["home.action.trade"].tap()
-        XCTAssertTrue(app.staticTexts["New trade"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-1-picker")
 
         app.buttons["picker.market.SOL"].tap()

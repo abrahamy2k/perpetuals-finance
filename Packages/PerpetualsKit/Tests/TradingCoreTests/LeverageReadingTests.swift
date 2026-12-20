@@ -93,3 +93,18 @@ final class TradeDemoTests: XCTestCase {
         }
     }
 }
+
+final class StartingLeverageTests: XCTestCase {
+    /// The ticket opens at the open position's leverage when that opens Safe, otherwise 3X.
+    func testSeededFromTheDemoPositions() throws {
+        func start(_ symbol: String) throws -> Int {
+            let market = try XCTUnwrap(DemoData.market(symbol))
+            let last = DemoData.positions.first { $0.marketSymbol == symbol }?.leverage
+            return OrderTicket.rememberedLeverage(last: last, rules: DemoData.rules, maximum: market.maxLeverage)
+        }
+        XCTAssertEqual(try start("SOL-USD"), 5)
+        XCTAssertEqual(try start("ETH-USD"), 10)
+        XCTAssertEqual(try start("BTC-USD"), 3)
+        XCTAssertEqual(OrderTicket.rememberedLeverage(last: 25, rules: DemoData.rules, maximum: 25), 3)
+    }
+}
