@@ -175,6 +175,24 @@ extension TextStyleToken {
         size: 11, lineHeight: 12, width: 100, weight: 600,
         relativeTo: .caption2, maximumSize: 16
     )
+    /// The leverage value in the Leverage sheet.
+    public static let wideLeverage = TextStyleToken(
+        size: 40, lineHeight: 44, width: 125, weight: 600,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    /// Distance/Full: the distance figure steps narrower and heavier as risk rises (Safe, Caution, Danger).
+    public static let distanceFullSafe = TextStyleToken(
+        size: 20, lineHeight: 24, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
+    public static let distanceFullCaution = TextStyleToken(
+        size: 20, lineHeight: 24, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
+    public static let distanceFullDanger = TextStyleToken(
+        size: 20, lineHeight: 24, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
     /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.
     public static let keypadDigit = TextStyleToken(
         size: 28, lineHeight: 32, width: 100, weight: 400,

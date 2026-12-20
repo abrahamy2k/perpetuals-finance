@@ -133,19 +133,22 @@ public struct HomeOverview: Hashable, Sendable {
         losers = movers.losers.map { Self.mover($0) }
 
         self.markets = Self.marketOrder.compactMap { ticker in
-            bySymbol["\(ticker)-USD"].map { market in
-                let change = market.change24h ?? 0
-                let rounded = (change * 100).rounded(scale: 2)
-                return MarketRow(
-                    ticker: market.listing.baseAsset,
-                    name: market.listing.name,
-                    leverageText: NumberFormat.leverage(market.maxLeverage),
-                    priceText: NumberFormat.price(market.markPrice),
-                    changeText: NumberFormat.signedPercent(change),
-                    isGain: rounded == 0 ? nil : rounded > 0
-                )
-            }
+            bySymbol["\(ticker)-USD"].map(Self.row(for:))
         }
+    }
+
+    /// A market list row: ticker, name, maximum leverage, price and the 24 hour change.
+    public static func row(for market: LiveMarket) -> MarketRow {
+        let change = market.change24h ?? 0
+        let rounded = (change * 100).rounded(scale: 2)
+        return MarketRow(
+            ticker: market.listing.baseAsset,
+            name: market.listing.name,
+            leverageText: NumberFormat.leverage(market.maxLeverage),
+            priceText: NumberFormat.price(market.markPrice),
+            changeText: NumberFormat.signedPercent(change),
+            isGain: rounded == 0 ? nil : rounded > 0
+        )
     }
 
     private static func mover(_ market: LiveMarket) -> Mover {
