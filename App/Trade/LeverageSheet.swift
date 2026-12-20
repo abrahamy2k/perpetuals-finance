@@ -2,30 +2,36 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The Leverage sheet (design-system.md §14.4 and §14.5, motion.md §12 rev 5.5).
-/// One fitted height in every state: 588 pt with the ruler, 520 with the AX stepper.
-/// The reading card is the only warning: no notice under the chips.
+/// The Leverage sheet (design-system.md §14.6 and §14.5, motion.md §12 rev 5.6).
+/// Bottom anchored: the sheet is 548 pt at Safe and 576 with a warning (AX stepper 484 and 512).
+/// The card grows by 28 pt when the reason line arrives and the sheet grows upward by the same,
+/// on the same 240 ms step, so the ruler, chips and Done never move.
 struct LeverageSheet: View {
     @Bindable var model: TicketModel
     let done: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
-    private var detent: PresentationDetent {
+    private func detent(warning: Bool) -> PresentationDetent {
         if typeSize >= .accessibility5 { return .large }
-        return .height(usesStepper ? 520 : 588)
+        let base: CGFloat = usesStepper ? 484 : 548
+        return .height(base + (warning ? 28 : 0))
     }
 
     var body: some View {
         let reading = model.reading
+        let warning = reading.state != .safe
         VStack(spacing: 0) {
             SheetHeader(title: "Leverage", close: done)
                 .frame(height: 64)
-            ScrollView {
-                VStack(spacing: Spacing.s16) {
-                    ReadingCard(reading: reading)
+            Spacer(minLength: 0)
+            VStack(spacing: 0) {
+                ReadingCard(reading: reading)
+                    .padding(.top, Spacing.s8)
+                VStack(spacing: 0) {
                     Text("\(reading.leverage)X")
                         .textStyle(.wideLeverage)
                         .foregroundStyle(Color.textPrimary)
@@ -35,21 +41,22 @@ struct LeverageSheet: View {
                     Text(reading.sizeText)
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondaryStrong)
-                        .padding(.top, -Spacing.s12)
                         .transaction { $0.animation = nil }
-                    if usesStepper {
-                        LeverageStepper(leverage: $model.leverage, maximum: reading.maximum)
-                    } else {
-                        LeverageRuler(leverage: $model.leverage, maximum: reading.maximum, reading: reading)
-                            .frame(height: 132)
-                    }
-                    LeverageChips(leverage: $model.leverage, maximum: reading.maximum)
                 }
-                .padding(.top, Spacing.s8)
-                .padding(.bottom, Spacing.s16)
+                .frame(minHeight: 64)
+                .padding(.top, Spacing.s16)
+                if usesStepper {
+                    LeverageStepper(leverage: $model.leverage, maximum: reading.maximum)
+                        .padding(.top, Spacing.s8)
+                } else {
+                    LeverageRuler(leverage: $model.leverage, maximum: reading.maximum, reading: reading)
+                        .frame(height: 132)
+                        .padding(.top, Spacing.s4)
+                }
+                LeverageChips(leverage: $model.leverage, maximum: reading.maximum)
+                    .padding(.top, Spacing.s16)
+                    .padding(.bottom, Spacing.s16)
             }
-            .scrollDisabled(!usesStepper)
-            .scrollBounceBehavior(.basedOnSize)
             Button("Done", action: done)
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, Spacing.s8)
@@ -58,7 +65,8 @@ struct LeverageSheet: View {
         }
         .padding(.horizontal, Spacing.s16)
         .animation(.spring(response: 0.35, dampingFraction: 1), value: reading.leverage)
-        .presentationDetents([detent])
+        .animation(reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: warning)
+        .presentationDetents([detent(warning: warning)])
         .presentationBackground(Color.bgSheet)
         .presentationCornerRadius(Radius.sheet)
     }
@@ -66,8 +74,8 @@ struct LeverageSheet: View {
 
 // MARK: - Reading card
 
-/// The live reading on an opaque card: state word, distance figure, meter, liquidation price and
-/// the reason line in a slot that is always reserved, so the card never changes height.
+/// The live reading on an opaque card: state word, distance figure, meter and liquidation price,
+/// 104 pt at Safe; the reason line adds 28 pt at Caution and Danger.
 private struct ReadingCard: View {
     let reading: LeverageReading
 
@@ -82,7 +90,8 @@ private struct ReadingCard: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
+        let warning = reading.reasonText != nil
+        VStack(alignment: .leading, spacing: Spacing.s8) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline) {
                     stateLabel
@@ -96,22 +105,26 @@ private struct ReadingCard: View {
             }
             DistanceMeter(reading: reading)
                 .frame(height: 12)
-            VStack(alignment: .leading, spacing: Spacing.s8) {
-                Text(reading.liquidationText)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textPrimary)
-                Text(reading.reasonText ?? " ")
+            Text(reading.liquidationText)
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textPrimary)
+                .transaction { $0.animation = nil }
+            if let reason = reading.reasonText {
+                Text(reason)
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondaryStrong)
                     .id(reading.state)
                     .transition(.opacity)
-                    .accessibilityHidden(reading.reasonText == nil)
             }
-            .transaction { $0.animation = nil }
         }
-        .padding(.horizontal, Spacing.s16)
-        .padding(.vertical, Spacing.s16)
-        .frame(maxWidth: .infinity, minHeight: typeSize.isAccessibilitySize ? nil : 132, alignment: .top)
+        .padding(Spacing.s16)
+        .frame(
+            maxWidth: .infinity,
+            minHeight: typeSize.isAccessibilitySize ? nil : (warning ? 132 : 104),
+            maxHeight: typeSize.isAccessibilitySize ? nil : (warning ? 132 : 104),
+            alignment: .top
+        )
+        .clipped()
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .animation(.timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: reading.state)
         .accessibilityElement(children: .combine)
@@ -147,7 +160,7 @@ private struct ReadingCard: View {
 
 /// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
 /// (0 to 20% of the mark). Only Danger takes colour and the taller line; Caution fills grey.
-private struct DistanceMeter: View {
+struct DistanceMeter: View {
     let reading: LeverageReading
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
