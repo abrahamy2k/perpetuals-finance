@@ -6,6 +6,8 @@ import TradingCore
 struct OrderResultView: View {
     let outcome: OrderOutcome
     let done: () -> Void
+    /// View position, or View order for a placed limit.
+    let view: () -> Void
 
     private var preview: OrderPreview {
         switch outcome {
@@ -70,11 +72,17 @@ struct OrderResultView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center)
-            Button("Done", action: done)
-                .buttonStyle(SecondaryButtonStyle())
-                .padding(.horizontal, Spacing.s16)
-                .padding(.bottom, Spacing.s8)
-                .accessibilityIdentifier("result.done")
+            HStack(spacing: Spacing.s12) {
+                Button("Done", action: done)
+                    .buttonStyle(SecondaryButtonStyle())
+                    .frame(maxWidth: 140)
+                    .accessibilityIdentifier("result.done")
+                Button(isLimit ? "View order" : "View position", action: view)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("result.view")
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.bottom, Spacing.s8)
         }
         .background(Color.bgCanvas.ignoresSafeArea())
     }

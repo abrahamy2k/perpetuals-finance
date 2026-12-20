@@ -131,7 +131,7 @@ struct MarketDetailView: View {
                     .foregroundStyle(Color.textSecondary)
             } else {
                 ForEach(entries) { entry in
-                    FigureRow(label: ActivityText.title(entry), value: NumberFormat.signedDollars(entry.amount))
+                    FigureRow(label: ActivityText.title(entry), value: ActivityText.amount(entry))
                 }
             }
         }
@@ -148,6 +148,16 @@ enum ActivityText {
         case .funding: "Funding"
         case .deposit: "Add funds"
         case .sent: "Sent USDC"
+        case .marginAdded(let direction, let leverage): "Margin added \u{00B7} \(direction.rawValue) \(leverage)X"
+        }
+    }
+
+    /// The row's figure: the size for an open, the margin moved, or the signed result.
+    static func amount(_ entry: ActivityEntry) -> String {
+        switch entry.kind {
+        case .opened(_, _, let size, _): NumberFormat.dollars(size)
+        case .marginAdded: NumberFormat.dollars(entry.amount)
+        default: NumberFormat.signedDollars(entry.amount)
         }
     }
 }

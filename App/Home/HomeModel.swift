@@ -1,79 +1,106 @@
+import Foundation
 import Observation
 import TradingCore
 
-/// Home's state, fed by the demo market session. A scripted scenario holds prices still so the
-/// state stays exactly as designed; otherwise every new mark recomputes equity, risk and movers.
+/// The session's state, fed by the demo market session and the demo account. A scripted scenario
+/// holds prices still so the state stays exactly as designed; otherwise every new mark recomputes
+/// equity, risk and movers.
 @MainActor
 @Observable
 final class HomeModel {
     private(set) var overview: HomeOverview
+    private(set) var account: DemoAccount
+    /// Observed, so a ticket, its Review and the positions follow the demo tick.
+    private(set) var markets: [LiveMarket]
 
     private let session: DemoMarketData
     private let holdsPrices: Bool
-    /// Observed, so a ticket and its Review follow the demo tick.
-    private var markets: [LiveMarket]
-    @ObservationIgnored private var account: Account
-    @ObservationIgnored private var positions: [Position]
-    /// Sends this session, newest first, for the activity lists.
-    private(set) var activity: [ActivityEntry] = []
 
-    init(scenario: HomeOverview.Scenario?) {
-        let markets = HomeOverview.demoMarkets(scenario ?? .standard)
-        let account = HomeOverview.demoAccount(scenario ?? .standard)
-        let positions = HomeOverview.demoPositions(scenario ?? .standard)
+    init(scenario: HomeOverview.Scenario?, holdsPrices: Bool? = nil) {
+        let scenario = scenario ?? .standard
+        let markets = HomeOverview.demoMarkets(scenario)
+        let account = DemoAccount(
+            available: HomeOverview.demoAccount(scenario).available,
+            positions: HomeOverview.demoPositions(scenario),
+            history: scenario == .zeroBalance ? [] : DemoData.history
+        )
         self.markets = markets
         self.account = account
-        self.positions = positions
-        holdsPrices = scenario != nil
+        self.holdsPrices = holdsPrices ?? true
         // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
         session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market), stepSeconds: 3)
-        overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
+        overview = HomeOverview(
+            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
+        )
     }
 
-    /// The markets at their latest prices, in the demo order.
     var allMarkets: [LiveMarket] { markets }
 
     func market(_ ticker: String) -> LiveMarket? {
         markets.first { $0.listing.baseAsset == ticker }
     }
 
-    /// The leverage of the open position on a market, the ticket's remembered leverage.
-    func lastLeverage(on symbol: String) -> Int? {
-        positions.first { $0.marketSymbol == symbol }?.leverage
+    func market(symbol: String) -> LiveMarket? {
+        markets.first { $0.listing.symbol == symbol }
     }
 
-    /// The demo history plus this session's sends, newest first.
-    var history: [ActivityEntry] { activity + DemoData.history }
+    /// The leverage of the open position on a market, the ticket's remembered leverage.
+    func lastLeverage(on symbol: String) -> Int? {
+        account.positions.first { $0.marketSymbol == symbol }?.leverage
+    }
 
-    /// Applies an opened position: margin and fee leave available and the position joins the account.
-    /// A placed limit changes nothing here until Positions shows orders.
-    func apply(_ outcome: OrderOutcome) {
-        let preview: OrderPreview
-        switch outcome {
-        case .positionOpened(let opened), .openedAfterDelay(let opened): preview = opened
-        case .limitOrderPlaced: return
+    var history: [ActivityEntry] { account.history }
+
+    /// Open positions at the latest marks, riskiest first.
+    var snapshots: [PositionSnapshot] {
+        account.positions.compactMap { position in
+            market(symbol: position.marketSymbol).map {
+                position.snapshot(markPrice: $0.markPrice, rules: DemoData.rules)
+            }
         }
-        // The fee is charged in cents, as the result shows it.
-        account.available -= preview.margin + preview.fee.cents
-        positions.append(
-            Position(
-                id: "session-\(positions.count + 1)",
-                marketSymbol: preview.marketSymbol,
-                direction: preview.direction,
-                leverage: preview.leverage,
-                margin: preview.margin,
-                size: preview.size,
-                entryPrice: preview.entryPrice,
-                autoClose: preview.autoClose
-            )
-        )
+        .sortedByRisk()
+    }
+
+    func snapshot(_ positionID: String) -> PositionSnapshot? {
+        snapshots.first { $0.position.id == positionID }
+    }
+
+    /// Applies an order outcome. Returns the new position's or order's identifier.
+    @discardableResult
+    func apply(_ outcome: OrderOutcome) -> String {
+        defer { refresh() }
+        switch outcome {
+        case .positionOpened(let preview), .openedAfterDelay(let preview): return account.open(preview).id
+        case .limitOrderPlaced(let preview): return account.place(preview).id
+        }
+    }
+
+    func apply(_ quote: SendQuote) {
+        account.apply(quote)
         refresh()
     }
 
-    /// Applies a confirmed send: available drops by the amount and the fee, and history gains a row.
-    func apply(_ quote: SendQuote) {
-        account.available = quote.availableAfter
-        activity.insert(quote.activity, at: 0)
+    func cancel(orderID: String) {
+        account.cancel(orderID: orderID)
+        refresh()
+    }
+
+    @discardableResult
+    func close(positionID: String, share: Decimal) -> CloseEstimate? {
+        guard let position = account.positions.first(where: { $0.id == positionID }),
+            let mark = market(symbol: position.marketSymbol)?.markPrice
+        else { return nil }
+        defer { refresh() }
+        return account.close(positionID: positionID, share: share, markPrice: mark)
+    }
+
+    func addMargin(positionID: String, amount: Decimal) {
+        account.addMargin(positionID: positionID, amount: amount)
+        refresh()
+    }
+
+    func setAutoClose(_ autoClose: AutoClose, positionID: String) {
+        account.setAutoClose(autoClose, positionID: positionID)
         refresh()
     }
 
@@ -95,6 +122,8 @@ final class HomeModel {
     }
 
     private func refresh() {
-        overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
+        overview = HomeOverview(
+            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
+        )
     }
 }

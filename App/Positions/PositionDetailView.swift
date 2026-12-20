@@ -1,0 +1,278 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// P2 Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
+/// display figure on its card, PnL before fees, the chart, the position's figures, Auto close, recent
+/// activity, then Add margin and Close.
+struct PositionDetailView: View {
+    let model: HomeModel
+    let positionID: String
+    let back: () -> Void
+
+    @State private var sheet: Sheet?
+
+    enum Sheet: String, Identifiable {
+        case close
+        case addMargin
+        case autoClose
+        var id: String { rawValue }
+    }
+
+    var body: some View {
+        if let snapshot = model.snapshot(positionID), let market = model.market(symbol: snapshot.position.marketSymbol)
+        {
+            content(snapshot, market: market)
+        } else {
+            VStack(spacing: Spacing.s16) {
+                HStack {
+                    BackButton(action: back)
+                    Spacer()
+                }
+                Spacer()
+                Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                Spacer()
+            }
+            .padding(.horizontal, Spacing.s16)
+            .background(Color.bgCanvas.ignoresSafeArea())
+            .toolbar(.hidden, for: .navigationBar)
+        }
+    }
+
+    private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
+        let position = snapshot.position
+        let reading = PositionReading(snapshot: snapshot)
+        return VStack(spacing: 0) {
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.s24) {
+                    header(position)
+                    PositionDistanceCard(reading: reading)
+                    pnl(snapshot)
+                    PriceChart(values: TradeDemo.chart(for: market.market)).frame(height: 160)
+                        .accessibilityHidden(true)
+                    figures(snapshot, market: market)
+                    autoClose(position)
+                    recent(position)
+                }
+                .padding(.horizontal, Spacing.s16)
+                .padding(.bottom, Spacing.s24)
+            }
+            .scrollIndicators(.hidden)
+            HStack(spacing: Spacing.s12) {
+                Button("Add margin") { sheet = .addMargin }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("position.addMargin")
+                Button("Close") { sheet = .close }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("position.close")
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.vertical, Spacing.s8)
+        }
+        .background(Color.bgCanvas.ignoresSafeArea())
+        .toolbar(.hidden, for: .navigationBar)
+        .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
+    }
+
+    @ViewBuilder
+    private func sheetContent(_ sheet: Sheet, snapshot: PositionSnapshot, market: LiveMarket) -> some View {
+        let position = snapshot.position
+        switch sheet {
+        case .close:
+            CloseSheet(
+                snapshot: snapshot,
+                confirm: { share in
+                    model.close(positionID: positionID, share: share)
+                    self.sheet = nil
+                },
+                cancel: { self.sheet = nil }
+            )
+        case .addMargin:
+            AddMarginSheet(
+                position: position,
+                markPrice: market.markPrice,
+                available: model.account.available,
+                confirm: { amount in
+                    model.addMargin(positionID: positionID, amount: amount)
+                    self.sheet = nil
+                },
+                cancel: { self.sheet = nil }
+            )
+        case .autoClose:
+            AutoCloseSheet(
+                basis: AutoCloseBasis(
+                    direction: position.direction,
+                    referencePrice: market.markPrice,
+                    leverage: position.leverage,
+                    liquidationPrice: snapshot.liquidationPrice,
+                    size: position.size
+                ),
+                current: position.autoClose
+            ) { set in
+                if let set { model.setAutoClose(set, positionID: positionID) }
+                self.sheet = nil
+            }
+        }
+    }
+
+    private func header(_ position: Position) -> some View {
+        ZStack {
+            HStack(spacing: Spacing.s8) {
+                VStack(spacing: 0) {
+                    Text(base(position.marketSymbol)).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                    Text("\(position.direction == .long ? "Long" : "Short") \(position.leverage)X")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondaryStrong)
+                }
+                CoinMark(ticker: base(position.marketSymbol), size: 32)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            HStack {
+                BackButton(action: back)
+                Spacer()
+            }
+        }
+        .padding(.top, Spacing.s8)
+    }
+
+    private func pnl(_ snapshot: PositionSnapshot) -> some View {
+        let pnl = snapshot.unrealisedPnL.cents
+        return VStack(spacing: Spacing.s4) {
+            Text("Unrealised PnL, before fees").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+            HStack(spacing: Spacing.s8) {
+                Text(NumberFormat.signedDollars(pnl)).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+                ChangeChip(text: NumberFormat.signedPercent(snapshot.returnOnMargin), isGain: pnl == 0 ? nil : pnl > 0)
+            }
+        }
+        .frame(maxWidth: .infinity)
+        .accessibilityElement(children: .combine)
+    }
+
+    private func figures(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
+        let position = snapshot.position
+        return VStack(alignment: .leading, spacing: Spacing.s12) {
+            Text("Position").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(
+                .isHeader)
+            FigureRow(label: "Size", value: NumberFormat.dollars(position.size))
+            FigureRow(label: "Margin", value: NumberFormat.dollars(position.margin))
+            FigureRow(label: "Entry price", value: NumberFormat.price(position.entryPrice))
+            FigureRow(label: "Mark price", value: NumberFormat.price(market.markPrice))
+            FigureRow(
+                label: "Liquidation price",
+                value: NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+            )
+            if snapshot.effectiveLeverage != Decimal(position.leverage) {
+                FigureRow(label: "Leverage now", value: NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
+            }
+        }
+    }
+
+    private func autoClose(_ position: Position) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            HStack {
+                Text("Auto close").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button(position.autoClose.isEmpty ? "Set" : "Edit") { sheet = .autoClose }
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("position.autoClose")
+            }
+            if let tp = position.autoClose.takeProfit {
+                FigureRow(label: "Take profit", value: NumberFormat.price(tp))
+            }
+            if let sl = position.autoClose.stopLoss {
+                FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
+            }
+            if position.autoClose.isEmpty {
+                Text("No take profit or stop loss.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+            }
+        }
+    }
+
+    private func recent(_ position: Position) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(model.history.filter { $0.marketSymbol == position.marketSymbol }) { HistoryRowView(entry: $0) }
+        }
+    }
+}
+
+/// The distance reading of an open position, for its card.
+struct PositionReading {
+    let distanceText: String
+    let liquidationText: String
+    let state: RiskState
+    let reasonText: String?
+    let meter: MeterPosition
+
+    init(snapshot: PositionSnapshot) {
+        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
+        liquidationText =
+            "Liquidation at "
+            + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: snapshot.position.direction)
+        state = snapshot.assessment.state
+        reasonText =
+            switch snapshot.assessment.reason {
+            case nil: nil
+            case .distanceUnder5?: "Under 5% from liquidation."
+            case .distanceUnder2?: "Under 2% from liquidation."
+            case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
+            case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
+            }
+        meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
+    }
+
+    var stateWord: String {
+        switch state {
+        case .safe: "Safe"
+        case .caution: "Caution"
+        case .danger: "Danger"
+        }
+    }
+}
+
+/// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
+struct PositionDistanceCard: View {
+    let reading: PositionReading
+
+    private var figureStyle: TextStyleToken {
+        switch reading.state {
+        case .safe: .distanceDisplaySafe
+        case .caution: .distanceDisplayCaution
+        case .danger: .distanceDisplayDanger
+        }
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                Text(reading.distanceText)
+                    .textStyle(figureStyle)
+                    .foregroundStyle(Color.textPrimary)
+                Text("to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
+            }
+            HStack(spacing: Spacing.s8) {
+                if reading.state == .danger {
+                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                }
+                Text(reading.stateWord).textStyle(.bodyStrong)
+            }
+            .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+            if let reason = reading.reasonText {
+                Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            }
+            MeterLine(fraction: reading.meter.fraction, state: reading.state).frame(height: 12)
+            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+        }
+        .padding(Spacing.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("position.card")
+    }
+}

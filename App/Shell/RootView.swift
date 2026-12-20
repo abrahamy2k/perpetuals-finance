@@ -57,7 +57,9 @@ struct RootView: View {
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
         self.configuration = configuration
-        _model = State(initialValue: HomeModel(scenario: configuration.scenario))
+        _model = State(
+            initialValue: HomeModel(scenario: configuration.scenario, holdsPrices: configuration.scenario != nil)
+        )
     }
 
     var body: some View {
@@ -73,6 +75,8 @@ struct RootView: View {
                     switch selection {
                     case .home:
                         HomeView(overview: model.overview, perform: perform, open: { pending = $0 })
+                    case .positions:
+                        PositionsView(model: model) { path.append(.position($0)) }
                     default:
                         PendingScreen(title: selection.title)
                     }
@@ -154,12 +158,18 @@ struct RootView: View {
                     answer: configuration.orderAnswer,
                     back: { path.removeLast() },
                     open: { pending = $0 },
-                    finished: { outcome in
-                        model.apply(outcome)
+                    finished: { outcome, view in
+                        let id = model.apply(outcome)
                         path.removeAll()
+                        guard view else { return }
+                        selection = .positions
+                        if case .limitOrderPlaced = outcome { return }
+                        path.append(.position(id))
                     }
                 )
             }
+        case .position(let id):
+            PositionDetailView(model: model, positionID: id, back: { path.removeLast() })
         }
     }
 

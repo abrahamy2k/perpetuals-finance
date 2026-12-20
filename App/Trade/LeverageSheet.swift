@@ -158,10 +158,20 @@ private struct ReadingCard: View {
     }
 }
 
-/// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
-/// (0 to 20% of the mark). Only Danger takes colour and the taller line; Caution fills grey.
+/// The meter for a leverage reading.
 struct DistanceMeter: View {
     let reading: LeverageReading
+
+    var body: some View {
+        MeterLine(fraction: reading.meter.fraction, state: reading.state)
+    }
+}
+
+/// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
+/// (0 to 20% of the mark). Only Danger takes colour and the taller line; Caution fills grey.
+struct MeterLine: View {
+    let fraction: Decimal
+    let state: RiskState
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -169,16 +179,15 @@ struct DistanceMeter: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let mid = proxy.size.height / 2
-            let fraction = CGFloat(NSDecimalNumber(decimal: reading.meter.fraction).doubleValue)
-            let x = max(2, width * fraction)
-            let danger = reading.state == .danger
+            let x = max(2, width * CGFloat(NSDecimalNumber(decimal: fraction).doubleValue))
+            let danger = state == .danger
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Color.riskTrack).frame(width: width, height: 1).offset(y: mid - 0.5)
                 ForEach([0.1, 0.25], id: \.self) { tick in
                     Rectangle().fill(Color.riskTick).frame(width: 1, height: 6)
                         .offset(x: width * tick, y: mid - 3)
                 }
-                if reading.state != .safe {
+                if state != .safe {
                     Rectangle()
                         .fill(danger ? Color.riskDanger : Color.riskTick)
                         .frame(width: x, height: 2)

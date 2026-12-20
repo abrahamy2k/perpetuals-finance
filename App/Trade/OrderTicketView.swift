@@ -12,7 +12,8 @@ struct OrderTicketView: View {
     let answer: OrderAnswer
     let back: () -> Void
     let open: (PendingDestination) -> Void
-    let finished: (OrderOutcome) -> Void
+    /// The outcome, and whether to view the position or order rather than return Home.
+    let finished: (OrderOutcome, Bool) -> Void
 
     @State private var showsLeverage = false
     @State private var showsAutoClose = false
@@ -28,7 +29,7 @@ struct OrderTicketView: View {
         answer: OrderAnswer,
         back: @escaping () -> Void,
         open: @escaping (PendingDestination) -> Void,
-        finished: @escaping (OrderOutcome) -> Void
+        finished: @escaping (OrderOutcome, Bool) -> Void
     ) {
         _model = State(
             initialValue: TicketModel(
@@ -121,10 +122,17 @@ struct OrderTicketView: View {
             )
         }
         .fullScreenCover(item: $outcome) { item in
-            OrderResultView(outcome: item.outcome) {
-                outcome = nil
-                finished(item.outcome)
-            }
+            OrderResultView(
+                outcome: item.outcome,
+                done: {
+                    outcome = nil
+                    finished(item.outcome, false)
+                },
+                view: {
+                    outcome = nil
+                    finished(item.outcome, true)
+                }
+            )
         }
     }
 

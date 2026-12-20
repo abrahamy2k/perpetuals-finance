@@ -4,4 +4,5 @@ import TradingCore
 enum TradeRoute: Hashable {
     case market(String)
     case ticket(String, Direction)
+    case position(String)
 }
