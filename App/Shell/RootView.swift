@@ -53,6 +53,7 @@ struct RootView: View {
     @State private var path: [TradeRoute] = []
     @State private var picking = false
     @State private var pickedAfterSheet: String?
+    @State private var addingFunds = false
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -74,11 +75,13 @@ struct RootView: View {
                     Color.bgCanvas.ignoresSafeArea()
                     switch selection {
                     case .home:
-                        HomeView(overview: model.overview, perform: perform, open: { pending = $0 })
+                        HomeView(overview: model.overview, perform: perform) { path.append(.position($0)) }
+                    case .markets:
+                        MarketsView(markets: model.allMarkets) { path.append(.market($0)) }
                     case .positions:
                         PositionsView(model: model) { path.append(.position($0)) }
-                    default:
-                        PendingScreen(title: selection.title)
+                    case .wallet:
+                        WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
@@ -108,6 +111,17 @@ struct RootView: View {
                     primary: { primary(for: result) }
                 )
             }
+            .sheet(isPresented: $addingFunds) {
+                AddFundsSheet(
+                    available: model.account.available,
+                    fails: configuration.addFundsFails,
+                    add: { amount in
+                        model.addFunds(amount)
+                        addingFunds = false
+                    },
+                    close: { addingFunds = false }
+                )
+            }
             .sheet(item: $pending) { destination in
                 PendingScreen(title: destination.title)
                     .presentationDetents([.medium])
@@ -125,7 +139,7 @@ struct RootView: View {
         case .trade:
             picking = true
         case .addFunds:
-            pending = PendingDestination(title: action.title)
+            addingFunds = true
         }
     }
 
@@ -156,6 +170,7 @@ struct RootView: View {
                     available: model.overview.available,
                     lastLeverage: model.lastLeverage(on: market.listing.symbol),
                     answer: configuration.orderAnswer,
+                    addFunds: { addingFunds = true },
                     back: { path.removeLast() },
                     open: { pending = $0 },
                     finished: { outcome, view in

@@ -1,0 +1,85 @@
+import XCTest
+
+/// Markets with its filters, the Wallet, and Add funds from the Wallet and from the ticket (flow H).
+final class MarketsWalletTests: XCTestCase {
+    @MainActor
+    func testMarketsFiltersAndEmpty() {
+        let app = launch()
+        app.buttons["Markets"].tap()
+        XCTAssertTrue(app.buttons["markets.market.BTC"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "markets-1-list")
+        app.buttons["markets.chip.Losers"].tap()
+        app.buttons["markets.chip.80X"].tap()
+        XCTAssertTrue(app.staticTexts["No markets match Losers and 80X."].waitForExistence(timeout: 5))
+        keepScreenshot(named: "markets-filtered-empty")
+        app.buttons["markets.clear"].tap()
+        app.buttons["markets.chip.Gainers"].tap()
+        XCTAssertTrue(app.buttons["markets.market.POLS"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "markets-gainers")
+        app.buttons["markets.market.POLS"].tap()
+        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testWalletAddFunds() {
+        let app = launch()
+        app.buttons["Wallet"].tap()
+        let available = app.staticTexts["wallet.available"]
+        XCTAssertTrue(available.waitForExistence(timeout: 5))
+        XCTAssertEqual(available.label, "$1,950.14")
+        keepScreenshot(named: "wallet-1-overview")
+        app.buttons["wallet.addFunds"].tap()
+        XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
+        app.buttons["$1,000"].tap()
+        keepScreenshot(named: "wallet-2-add-funds")
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["$2,950.14"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "wallet-3-after-add")
+    }
+
+    @MainActor
+    func testAddFundsFailsThenRetries() {
+        let app = launch(extra: ["-add-funds-fails"])
+        app.buttons["home.action.addFunds"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["addFunds.failed"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "wallet-add-funds-failed")
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["$2,791.75"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testAddFundsFromTheTicketKeepsTheAmount() {
+        let app = launch()
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["market.long"].tap()
+        for digit in "2500" { app.buttons[String(digit)].tap() }
+        XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
+        app.buttons["ticket.addFunds"].tap()
+        XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
+        app.buttons["$1,000"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["$2,950.14 Available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].isEnabled)
+        keepScreenshot(named: "trade-ticket-after-add-funds")
+    }
+
+    @MainActor
+    private func launch(extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", "standard"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    @MainActor
+    private func keepScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

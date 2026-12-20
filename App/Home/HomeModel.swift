@@ -75,6 +75,11 @@ final class HomeModel {
         }
     }
 
+    func addFunds(_ amount: Decimal) {
+        account.addFunds(amount)
+        refresh()
+    }
+
     func apply(_ quote: SendQuote) {
         account.apply(quote)
         refresh()

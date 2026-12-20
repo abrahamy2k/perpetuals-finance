@@ -14,6 +14,8 @@ struct LaunchConfiguration: Equatable {
     var sendOutcome = SendOutcome.sent
     /// How the simulated venue answers the next confirmed order. Filled by default.
     var orderAnswer = OrderAnswer.filled
+    /// The first Add funds fails, to show the Failed state.
+    var addFundsFails = false
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -30,6 +32,7 @@ struct LaunchConfiguration: Equatable {
         if let index = arguments.firstIndex(of: "-send-outcome"), arguments.indices.contains(index + 1) {
             sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
         }
+        addFundsFails = arguments.contains("-add-funds-fails")
         if let index = arguments.firstIndex(of: "-order-answer"), arguments.indices.contains(index + 1) {
             orderAnswer = OrderAnswer(rawValue: arguments[index + 1]) ?? .filled
         }

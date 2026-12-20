@@ -1,0 +1,134 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// W2 Add funds (Figma 1528:4454): presets or the keypad, simulated USDC credited instantly.
+/// States: Default, Adding, Added, Limit reached, Failed.
+struct AddFundsSheet: View {
+    let available: Decimal
+    let fails: Bool
+    let add: (Decimal) -> Void
+    let close: () -> Void
+
+    @State private var input: AmountInput
+    @State private var isAdding = false
+    @State private var failed = false
+    @State private var contentHeight: CGFloat = 520
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    init(available: Decimal, fails: Bool, add: @escaping (Decimal) -> Void, close: @escaping () -> Void) {
+        self.available = available
+        self.fails = fails
+        self.add = add
+        self.close = close
+        var start = AmountInput()
+        start.paste("500")
+        _input = State(initialValue: start)
+    }
+
+    var body: some View {
+        let state = AddFunds.evaluate(input.value, available: available)
+        VStack(spacing: Spacing.s16) {
+            SheetHeader(title: "Add funds", close: close)
+            VStack(spacing: Spacing.s4) {
+                Text(input.display)
+                    .textStyle(.wideBalance)
+                    .foregroundStyle(Color.textPrimary)
+                    .contentTransition(.numericText())
+                    .accessibilityIdentifier("addFunds.amount")
+                switch state {
+                case .valid(let after):
+                    Text("Available after: \(NumberFormat.dollars(after))")
+                        .textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                case .limitReached(let maximum):
+                    Text(AddFunds.limitMessage(maximum: maximum))
+                        .textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                        .multilineTextAlignment(.center)
+                        .accessibilityIdentifier("addFunds.limit")
+                case .empty:
+                    Text("\(NumberFormat.dollars(available)) available").textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                }
+            }
+            HStack(spacing: Spacing.s8) {
+                ForEach(AddFunds.presets, id: \.self) { preset in
+                    let selected = input.value == preset
+                    Button(NumberFormat.wholeOrCents(preset)) {
+                        input.clear()
+                        input.paste(NumberFormat.fixedPlain(preset, scale: 0))
+                        failed = false
+                    }
+                    .textStyle(.labelChip)
+                    .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                    .padding(.horizontal, Spacing.s16)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                }
+                Spacer(minLength: 0)
+            }
+            if failed {
+                Text("Not added. Nothing was charged. Try again.")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textPrimary)
+                    .accessibilityIdentifier("addFunds.failed")
+            }
+            Button {
+                guard case .valid = state, let amount = input.value else { return }
+                Task { await submit(amount) }
+            } label: {
+                HStack(spacing: Spacing.s8) {
+                    if isAdding { ProgressView().tint(Color.textPrimary) }
+                    Text(buttonTitle)
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!isValid(state))
+            .allowsHitTesting(!isAdding)
+            .accessibilityIdentifier("addFunds.confirm")
+            Keypad(identifier: "addFunds.key") { key in
+                input.press(key)
+                failed = false
+            }
+        }
+        .padding(.horizontal, Spacing.s16)
+        .padding(.top, Spacing.s16)
+        .padding(.bottom, Spacing.s8)
+        .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            contentHeight = ceil($0 / 4) * 4
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
+        .presentationBackground(Color.bgSheet)
+        .presentationCornerRadius(Radius.sheet)
+        .interactiveDismissDisabled(isAdding)
+    }
+
+    private var buttonTitle: String {
+        let amount = NumberFormat.wholeOrCents(input.value ?? 0)
+        if isAdding { return "Adding \(amount)\u{2026}" }
+        if failed { return "Try again" }
+        return "Add \(amount)"
+    }
+
+    private func isValid(_ state: AddFunds.State) -> Bool {
+        if case .valid = state { return true }
+        return false
+    }
+
+    private func submit(_ amount: Decimal) async {
+        isAdding = true
+        try? await Task.sleep(for: .milliseconds(700))
+        isAdding = false
+        if fails && !failed {
+            failed = true
+            return
+        }
+        add(amount)
+    }
+}

@@ -9,6 +9,8 @@ struct OrderTicketView: View {
     @State private var model: TicketModel
     /// The same market at its latest price, from the session.
     let liveMarket: Market
+    let liveAvailable: Decimal
+    let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
     let open: (PendingDestination) -> Void
@@ -27,6 +29,7 @@ struct OrderTicketView: View {
         available: Decimal,
         lastLeverage: Int?,
         answer: OrderAnswer,
+        addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
         open: @escaping (PendingDestination) -> Void,
         finished: @escaping (OrderOutcome, Bool) -> Void
@@ -37,6 +40,8 @@ struct OrderTicketView: View {
             )
         )
         liveMarket = market
+        liveAvailable = available
+        self.addFunds = addFunds
         self.answer = answer
         self.back = back
         self.open = open
@@ -60,7 +65,8 @@ struct OrderTicketView: View {
                     Text("\(NumberFormat.dollars(model.available)) Available")
                         .textStyle(.wideLabel)
                         .foregroundStyle(Color.textSecondary)
-                    Button("Add funds") { open(PendingDestination(title: "Add funds")) }
+                    Button("Add funds", action: addFunds)
+                        .accessibilityIdentifier("ticket.addFunds")
                         .textStyle(.brandLink)
                         .foregroundStyle(Color.brandAccentSoft)
                         .buttonStyle(.plain)
@@ -99,6 +105,7 @@ struct OrderTicketView: View {
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: liveMarket) { _, new in model.market = new }
+        .onChange(of: liveAvailable) { _, new in model.available = new }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }

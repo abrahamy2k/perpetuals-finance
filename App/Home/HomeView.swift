@@ -7,7 +7,8 @@ import TradingCore
 struct HomeView: View {
     let overview: HomeOverview
     let perform: (HomeOverview.ActionKind) -> Void
-    let open: (PendingDestination) -> Void
+    /// Opens a position's detail, where Add margin lives.
+    let openPosition: (String) -> Void
 
     @State private var isBalanceHidden = false
 
@@ -18,7 +19,7 @@ struct HomeView: View {
                     BalanceHeader(equityText: overview.equityText, isHidden: $isBalanceHidden)
                     ActionRow(actions: overview.actions, perform: perform)
                     if let line = overview.safetyLine {
-                        SafetyLineView(line: line) { open(PendingDestination(title: line.actionTitle)) }
+                        SafetyLineView(line: line) { openPosition(line.positionID) }
                     }
                 }
                 .padding(.horizontal, Spacing.s16)

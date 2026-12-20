@@ -15,7 +15,8 @@ final class TicketModel {
     /// The market at its latest price: the ticket and its Review follow the demo tick.
     var market: Market
     let direction: Direction
-    let available: Decimal
+    /// Follows the account, so funds added from the ticket clear its error (flow H).
+    var available: Decimal
     private(set) var input = AmountInput()
     private(set) var limitInput = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
     private(set) var isLimit = false

@@ -19,7 +19,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Interface: Send USDC (amount, address, review, Sent, Not sent, Rejected, Unknown) and the $0 rule (Add funds only) | **In progress** on `feat/home-ui`, with UI tests |
 | Interface: New trade picker, market detail, the order ticket (market orders) and the Leverage sheet | **In progress** on `feat/home-ui`, with UI tests |
 | Interface: Review and result, Limit with the Size switch, Auto close, Positions (list with Orders, detail, Close, Add margin) | **In progress** on `feat/home-ui`, with UI tests |
-| Interface: Markets, Wallet, Add funds | Not built yet. Their controls on Home open a placeholder that says the screen is next |
+| Interface: Markets (search, Gainers, Losers, 80X), Wallet, Add funds (presets, keypad, cap, Failed) | **In progress** on `feat/home-ui`, with UI tests | Their controls on Home open a placeholder that says the screen is next |
 
 The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
@@ -27,6 +27,8 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 |---|---|
 | `-home-state standard`, `danger` or `zeroBalance` | Home in that state, prices held still |
 | `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
+| `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
+| `-add-funds-fails` | The first Add funds fails, to show Failed |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
 | `-reduce-transparency` | The Reduce Transparency treatment (opaque dock), on top of the system setting |
 
@@ -43,6 +45,8 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 ├── App/
 │   ├── PerpetualsApp.swift       Entry point
 │   ├── Shell/                    Root view, tabs, launch arguments, display preferences
+│   ├── Markets/                  Markets list with filters
+│   ├── Wallet/                   Wallet and Add funds
 │   ├── Positions/                Positions list, position detail, Close and Add margin sheets
 │   ├── Trade/                    Market picker, market detail, order ticket, Leverage sheet and ruler
 │   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
