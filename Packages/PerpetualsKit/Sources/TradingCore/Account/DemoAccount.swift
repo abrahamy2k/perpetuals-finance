@@ -41,18 +41,38 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var orders: [LimitOrder]
     /// Newest first.
     public private(set) var history: [ActivityEntry]
+    /// How each position that is gone ended, by its identifier.
+    public private(set) var closed: [String: ClosedSummary] = [:]
     private var sequence = 0
+
+    /// Ages of the seeded history, so its rows read "2h ago", "Yesterday" and so on from the visit.
+    static let seededAges: [String: TimeInterval] = [
+        "demo-activity-1": 2 * 3_600, "demo-activity-5": 3 * 3_600, "demo-activity-2": 26 * 3_600,
+        "demo-activity-3": 2 * 86_400, "demo-activity-4": 3 * 86_400, "demo-activity-6": 4 * 86_400,
+    ]
 
     public init(
         available: Decimal = DemoData.account.available,
         positions: [Position] = DemoData.positions,
         orders: [LimitOrder] = [],
-        history: [ActivityEntry] = DemoData.history
+        history: [ActivityEntry] = DemoData.history,
+        now: Date = Date()
     ) {
         self.available = available
         self.positions = positions
         self.orders = orders
-        self.history = history
+        self.history = history.map { entry in
+            var dated = entry
+            if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
+            return dated
+        }
+        .sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+    }
+
+    private mutating func record(_ kind: ActivityEntry.Kind, symbol: String?, amount: Decimal) {
+        history.insert(
+            ActivityEntry(id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date()), at: 0
+        )
     }
 
     public var account: Account { Account(available: available) }
@@ -77,17 +97,13 @@ public struct DemoAccount: Hashable, Sendable {
         )
         available -= preview.margin + preview.fee.cents
         positions.append(position)
-        history.insert(
-            ActivityEntry(
-                id: nextID("activity"),
-                kind: .opened(
-                    direction: preview.direction, leverage: preview.leverage, size: preview.size,
-                    entryPrice: preview.entryPrice
-                ),
-                marketSymbol: preview.marketSymbol,
-                amount: preview.margin
+        record(
+            .opened(
+                direction: preview.direction, leverage: preview.leverage, size: preview.size,
+                entryPrice: preview.entryPrice
             ),
-            at: 0
+            symbol: preview.marketSymbol,
+            amount: preview.margin
         )
         return position
     }
@@ -118,25 +134,25 @@ public struct DemoAccount: Hashable, Sendable {
         let position = positions[index]
         let estimate = position.snapshot(markPrice: markPrice, rules: rules).closeEstimate(share: share, rules: rules)
         guard CloseEstimate.canClose(margin: position.margin, share: estimate.share, rules: rules) else { return nil }
-        available += position.margin * estimate.share + estimate.netPnL.cents
+        let returned = (position.margin * estimate.share + estimate.netPnL).cents
+        available += returned
         if estimate.share >= 1 {
             positions.remove(at: index)
+            closed[positionID] = ClosedSummary(
+                kind: .closed, marketSymbol: position.marketSymbol, direction: position.direction,
+                result: estimate.netPnL.cents, returned: returned, price: markPrice, margin: position.margin
+            )
         } else {
             positions[index].margin = estimate.remaining.margin
             positions[index].size = estimate.remaining.size
         }
-        history.insert(
-            ActivityEntry(
-                id: nextID("activity"),
-                kind: .closed(
-                    direction: position.direction, leverage: position.leverage,
-                    margin: position.margin * estimate.share,
-                    entryPrice: position.entryPrice, exitPrice: markPrice
-                ),
-                marketSymbol: position.marketSymbol,
-                amount: estimate.netPnL.cents
+        record(
+            .closed(
+                direction: position.direction, leverage: position.leverage, margin: position.margin * estimate.share,
+                entryPrice: position.entryPrice, exitPrice: markPrice
             ),
-            at: 0
+            symbol: position.marketSymbol,
+            amount: estimate.netPnL.cents
         )
         return estimate
     }
@@ -149,15 +165,72 @@ public struct DemoAccount: Hashable, Sendable {
         available -= amount
         positions[index].margin += amount
         let position = positions[index]
-        history.insert(
-            ActivityEntry(
-                id: nextID("activity"),
-                kind: .marginAdded(direction: position.direction, leverage: position.leverage),
-                marketSymbol: position.marketSymbol,
-                amount: amount
-            ),
-            at: 0
+        record(
+            .marginAdded(direction: position.direction, leverage: position.leverage),
+            symbol: position.marketSymbol, amount: amount
         )
+    }
+
+    /// What happened on new marks: filled limit orders and triggered positions.
+    public struct Events: Hashable, Sendable {
+        public var filled: [String] = []
+        public var triggered: [String] = []
+        public var isEmpty: Bool { filled.isEmpty && triggered.isEmpty }
+    }
+
+    /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then),
+    /// then each position checks liquidation first, then its stop loss and take profit.
+    @discardableResult
+    public mutating func process(marks: [String: Decimal], rules: TradingRules = DemoData.rules) -> Events {
+        var events = Events()
+        for order in orders {
+            guard let mark = marks[order.marketSymbol] else { continue }
+            let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
+            guard reached else { continue }
+            orders.removeAll { $0.id == order.id }
+            available += order.margin
+            let market = Market(
+                symbol: order.marketSymbol, baseAsset: order.marketSymbol.replacingOccurrences(of: "-USD", with: ""),
+                name: order.marketSymbol, price: order.limitPrice, change24h: 0, maxLeverage: order.leverage
+            )
+            let ticket = OrderTicket(
+                market: market, direction: order.direction, kind: .limit(price: order.limitPrice),
+                leverage: order.leverage, autoClose: order.autoClose
+            )
+            events.filled.append(open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules)).id)
+        }
+        for position in positions {
+            guard let mark = marks[position.marketSymbol],
+                let trigger = Trigger.check(position, mark: mark, rules: rules)
+            else { continue }
+            positions.removeAll { $0.id == position.id }
+            events.triggered.append(position.id)
+            switch trigger {
+            case .liquidated(let price):
+                closed[position.id] = ClosedSummary(
+                    kind: .liquidated, marketSymbol: position.marketSymbol, direction: position.direction,
+                    result: -position.margin, returned: 0, price: price, margin: position.margin
+                )
+                record(
+                    .liquidated(direction: position.direction, leverage: position.leverage),
+                    symbol: position.marketSymbol, amount: -position.margin
+                )
+            case .stopLoss(let price, let estimate), .takeProfit(let price, let estimate):
+                let takeProfit: Bool = if case .takeProfit = trigger { true } else { false }
+                let returned = estimate.returnedToAvailable.cents
+                available += returned
+                closed[position.id] = ClosedSummary(
+                    kind: takeProfit ? .takeProfit : .stopLoss, marketSymbol: position.marketSymbol,
+                    direction: position.direction, result: estimate.netPnL.cents, returned: returned, price: price,
+                    margin: position.margin
+                )
+                record(
+                    .autoClosed(takeProfit: takeProfit, direction: position.direction, leverage: position.leverage),
+                    symbol: position.marketSymbol, amount: estimate.netPnL.cents
+                )
+            }
+        }
+        return events
     }
 
     public mutating func setAutoClose(_ autoClose: AutoClose, positionID: String) {
@@ -168,13 +241,15 @@ public struct DemoAccount: Hashable, Sendable {
     /// Simulated USDC in: available rises and history gains an Add funds row.
     mutating func credit(_ amount: Decimal) {
         available += amount
-        history.insert(ActivityEntry(id: nextID("activity"), kind: .deposit, marketSymbol: nil, amount: amount), at: 0)
+        record(.deposit, symbol: nil, amount: amount)
     }
 
     /// A confirmed send: amount and fee leave available.
     public mutating func apply(_ quote: SendQuote) {
         available = quote.availableAfter
-        history.insert(quote.activity, at: 0)
+        var entry = quote.activity
+        entry.at = Date()
+        history.insert(entry, at: 0)
     }
 }
 
