@@ -187,8 +187,21 @@ extension HomeOverview {
         scenario == .zeroBalance ? Account(available: 0) : DemoData.account
     }
 
+    /// The demo positions for a scenario. In Danger, SOL has no auto close: its $173.28 stop loss would
+    /// already have closed it at $150.80, and the scenario shows the position still open.
     public static func demoPositions(_ scenario: Scenario) -> [Position] {
-        scenario == .zeroBalance ? [] : DemoData.positions
+        switch scenario {
+        case .zeroBalance:
+            return []
+        case .danger:
+            return DemoData.positions.map { position in
+                var open = position
+                if open.marketSymbol == "SOL-USD" { open.autoClose = .none }
+                return open
+            }
+        case .standard:
+            return DemoData.positions
+        }
     }
 
     /// The demo markets for a scenario. Danger moves SOL to `dangerSOLMark`, keeping the same previous day

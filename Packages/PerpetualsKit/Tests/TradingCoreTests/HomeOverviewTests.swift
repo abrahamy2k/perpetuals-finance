@@ -35,6 +35,17 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertEqual(home.actions, HomeOverview.ActionKind.allCases)
     }
 
+    func testDangerScenarioTriggersNothing() {
+        func marks(_ scenario: HomeOverview.Scenario) -> [String: Decimal] {
+            Dictionary(
+                uniqueKeysWithValues: HomeOverview.demoMarkets(scenario).map { ($0.listing.symbol, $0.markPrice) })
+        }
+        var danger = DemoAccount(positions: HomeOverview.demoPositions(.danger))
+        XCTAssertTrue(danger.process(marks: marks(.danger)).isEmpty)
+        var standard = DemoAccount()
+        XCTAssertTrue(standard.process(marks: marks(.standard)).isEmpty)
+    }
+
     func testDangerMovesSOLChangeWithItsMark() throws {
         let sol = try XCTUnwrap(HomeOverview.demo(.danger).markets.first { $0.ticker == "SOL" })
         XCTAssertEqual(sol.priceText, "$150.80")
