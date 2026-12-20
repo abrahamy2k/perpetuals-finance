@@ -79,7 +79,7 @@ final class StaleSheetsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept new price"].waitForExistence(timeout: 15))
         XCTAssertTrue(
             app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "Liquidation price is now $151.34")).firstMatch
+                .matching(NSPredicate(format: "label CONTAINS %@", "liquidation price is now $151.34")).firstMatch
                 .exists
         )
         keepScreenshot(named: "trade-review-price-moved")

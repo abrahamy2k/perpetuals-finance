@@ -15,10 +15,12 @@ struct LeverageSheet: View {
 
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
-    private func detent(warning: Bool) -> PresentationDetent {
-        if typeSize >= .accessibility5 { return .large }
-        let base: CGFloat = usesStepper ? 484 : 548
-        return .height(base + (warning ? 28 : 0))
+    /// The measured content: 548 or 576 pt with the ruler (484 or 512 with the stepper) when the layout
+    /// matches §14.6. Measuring keeps the sheet exactly on its content, with no band above or below.
+    @State private var contentHeight: CGFloat = 548
+
+    private var detent: PresentationDetent {
+        typeSize >= .accessibility5 ? .large : .height(contentHeight)
     }
 
     var body: some View {
@@ -27,7 +29,6 @@ struct LeverageSheet: View {
         VStack(spacing: 0) {
             SheetHeader(title: "Leverage", close: done)
                 .frame(height: 64)
-            Spacer(minLength: 0)
             VStack(spacing: 0) {
                 ReadingCard(reading: reading)
                     .padding(.top, Spacing.s8)
@@ -65,11 +66,16 @@ struct LeverageSheet: View {
                 .accessibilityIdentifier("leverage.done")
         }
         .padding(.horizontal, Spacing.s16)
-        // The sheet's 24 pt under Done is measured from the screen edge, as in §14.6.
-        .ignoresSafeArea(.container, edges: .bottom)
+        .fixedSize(horizontal: false, vertical: typeSize < .accessibility5)
+        .onGeometryChange(for: CGFloat.self) {
+            $0.size.height
+        } action: {
+            contentHeight = ceil($0)
+        }
+        .frame(maxHeight: .infinity, alignment: .bottom)
         .animation(.spring(response: 0.35, dampingFraction: 1), value: reading.leverage)
         .animation(reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: warning)
-        .presentationDetents([detent(warning: warning)])
+        .presentationDetents([detent])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }

@@ -135,7 +135,7 @@ struct PositionRowView: View {
                     Spacer(minLength: 0)
                 }
                 .lineLimit(1)
-                .minimumScaleFactor(0.85)
+                .minimumScaleFactor(0.7)
             }
         }
         .padding(Spacing.s16)
@@ -245,10 +245,12 @@ struct LedgerRowView: View {
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                    .lineLimit(1).minimumScaleFactor(0.75)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     Text(detail(now: context.date))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondary)
+                        .lineLimit(1).minimumScaleFactor(0.75)
                 }
             }
             .layoutPriority(1)

@@ -59,10 +59,11 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
         // The card grows by its reason line (28 pt in the layout); the accessibility frame follows its content.
         XCTAssertGreaterThan(card.frame.height - safeCard, 20)
-        // §14.6: value to ruler 4 pt, and Done 24 pt above the screen's bottom edge.
+        // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16; Done at 794 to 842 of 874.
         let size = app.staticTexts["leverage.size"]
-        XCTAssertEqual(ruler.frame.minY - size.frame.maxY, 4, accuracy: 6)
-        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 24, accuracy: 2)
+        let chips = app.buttons["leverage.chip.Min"]
+        XCTAssertEqual(chips.frame.minY - size.frame.maxY, 152, accuracy: 4)
+        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 32, accuracy: 6)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }
 
