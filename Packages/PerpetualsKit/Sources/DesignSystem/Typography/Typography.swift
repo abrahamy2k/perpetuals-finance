@@ -193,6 +193,19 @@ extension TextStyleToken {
         size: 20, lineHeight: 24, width: 88, weight: 680,
         usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
     )
+    /// Distance/Display: the position's figure on P2, in the same three width steps.
+    public static let distanceDisplaySafe = TextStyleToken(
+        size: 40, lineHeight: 44, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let distanceDisplayCaution = TextStyleToken(
+        size: 40, lineHeight: 44, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let distanceDisplayDanger = TextStyleToken(
+        size: 40, lineHeight: 44, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
     /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.
     public static let keypadDigit = TextStyleToken(
         size: 28, lineHeight: 32, width: 100, weight: 400,

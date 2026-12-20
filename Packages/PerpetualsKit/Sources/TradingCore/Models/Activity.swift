@@ -8,6 +8,8 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         case stopLoss(direction: Direction, leverage: Int, margin: Decimal, entryPrice: Decimal, exitPrice: Decimal)
         case funding
         case deposit
+        /// Margin added to an open position. The amount is the margin moved, negative for available.
+        case marginAdded(direction: Direction, leverage: Int)
         /// USDC sent on Arbitrum to an address. The amount includes the network fee.
         case sent(to: String)
     }
