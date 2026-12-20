@@ -36,7 +36,10 @@ enum Palette {
     static let red400 = Color(hex: 0xFF6168)
 
     static let amber400 = Color(hex: 0xFFB547)
-    /// heat/500, the only risk colour: Danger.
+    /// The heat family. Only heat/500 is used for risk, and only for Danger.
+    static let heat200 = Color(hex: 0xFFE8A0)
+    static let heat300 = Color(hex: 0xFFD84D)
+    static let heat400 = Color(hex: 0xFF8457)
     static let heat500 = Color(hex: 0xFF6A2B)
 
     static let white100 = Color(hex: 0xFFFFFF)
@@ -128,8 +131,9 @@ extension Color {
 // MARK: - Risk
 
 extension Color {
-    public static let riskSafe = Palette.green400
-    public static let riskCaution = Palette.amber400
+    /// Safe and Caution carry no hue: white at 64%. Only Danger has colour.
+    public static let riskSafe = Palette.whiteA64
+    public static let riskCaution = Palette.whiteA64
     public static let riskDanger = Palette.heat500
     /// The meter line and ticks.
     public static let riskTrack = Palette.whiteA14
