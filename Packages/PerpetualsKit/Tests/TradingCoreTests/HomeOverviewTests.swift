@@ -55,9 +55,9 @@ final class HomeOverviewTests: XCTestCase {
 
     func testMoversComeFromTheTwentyTwoMarkets() {
         let home = HomeOverview.demo(.standard)
-        XCTAssertEqual(home.gainers.map(\.ticker), ["POLS", "RAY", "MINA"])
+        XCTAssertEqual(home.gainers.map(\.ticker), ["SUI", "RAY", "NEAR"])
         XCTAssertEqual(home.gainers.map(\.changeText), ["+17.45%", "+12.31%", "+11.99%"])
-        XCTAssertEqual(home.losers.map(\.ticker), ["RARI", "HIVE", "FUN"])
+        XCTAssertEqual(home.losers.map(\.ticker), ["RENDER", "HIVE", "TIA"])
         XCTAssertEqual(home.losers.map(\.changeText), ["\u{2212}15.67%", "\u{2212}14.91%", "\u{2212}13.17%"])
         XCTAssertTrue(home.gainers.allSatisfy(\.isGain))
         XCTAssertFalse(home.losers.contains(where: \.isGain))

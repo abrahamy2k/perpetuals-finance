@@ -38,12 +38,12 @@ public enum DemoData {
             market("OM", "MANTRA", price: "0.2700", change: "0.0180", maxLeverage: 10),
             market("ARB", "Arbitrum", price: "0.4800", change: "0.0218", maxLeverage: 80),
             market("SUSHI", "Sushi", price: "0.8500", change: "0.0144", maxLeverage: 25),
-            market("POLS", "Polkastarter", price: "0.4127", change: "0.1745", maxLeverage: 10),
+            market("SUI", "Sui", price: "3.86", change: "0.1745", maxLeverage: 10),
             market("RAY", "Raydium", price: "2.84", change: "0.1231", maxLeverage: 20),
-            market("MINA", "Mina", price: "0.5536", change: "0.1199", maxLeverage: 10),
-            market("RARI", "Rarible", price: "1.62", change: "-0.1567", maxLeverage: 5),
+            market("NEAR", "NEAR Protocol", price: "2.71", change: "0.1199", maxLeverage: 10),
+            market("RENDER", "Render", price: "3.48", change: "-0.1567", maxLeverage: 10),
             market("HIVE", "Hive", price: "0.2410", change: "-0.1491", maxLeverage: 5),
-            market("FUN", "FUNToken", price: "0.004120", change: "-0.1317", maxLeverage: 5),
+            market("TIA", "Celestia", price: "1.62", change: "-0.1317", maxLeverage: 10),
         ]
 
     /// A market of the demo dataset by symbol, among all 22.

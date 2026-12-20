@@ -14,9 +14,9 @@ final class MarketsWalletTests: XCTestCase {
         keepScreenshot(named: "markets-filtered-empty")
         app.buttons["markets.clear"].tap()
         app.buttons["markets.chip.Gainers"].tap()
-        XCTAssertTrue(app.buttons["markets.market.POLS"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.SUI"].waitForExistence(timeout: 5))
         keepScreenshot(named: "markets-gainers")
-        app.buttons["markets.market.POLS"].tap()
+        app.buttons["markets.market.SUI"].tap()
         XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
     }
 

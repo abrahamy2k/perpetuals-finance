@@ -29,9 +29,9 @@ final class MarketFilterTests: XCTestCase {
 
     func testGainersLosersAnd80X() {
         XCTAssertEqual(
-            MarketFilter(gainers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["POLS", "RAY", "MINA"])
+            MarketFilter(gainers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["SUI", "RAY", "NEAR"])
         XCTAssertEqual(
-            MarketFilter(losers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["RARI", "HIVE", "FUN"])
+            MarketFilter(losers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["RENDER", "HIVE", "TIA"])
         XCTAssertEqual(MarketFilter(maxLeverage80: true).apply(markets).map(\.listing.baseAsset), ["BTC", "ARB"])
         let empty = MarketFilter(losers: true, maxLeverage80: true)
         XCTAssertTrue(empty.apply(markets).isEmpty)

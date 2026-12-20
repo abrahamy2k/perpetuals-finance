@@ -14,11 +14,16 @@ struct CoinMark: View {
             .fill(Color.surfaceTintStrongOpaque)
             .frame(width: side, height: side)
             .overlay {
-                Image("Coin/\(ticker.lowercased())")
+                Image("Coin/\(Self.assetName(ticker))")
                     .resizable()
                     .scaledToFit()
                     .padding(side * 0.14)
             }
             .accessibilityHidden(true)
+    }
+
+    /// The icon file for a ticker. RENDER uses the package's art under the token's earlier ticker, RNDR.
+    static func assetName(_ ticker: String) -> String {
+        ticker == "RENDER" ? "rndr" : ticker.lowercased()
     }
 }
