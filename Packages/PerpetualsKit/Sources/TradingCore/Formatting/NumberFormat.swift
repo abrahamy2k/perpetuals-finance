@@ -190,6 +190,11 @@ public enum NumberFormat {
     }
 
     /// Digits of the absolute value at a fixed number of decimals, with optional thousands separators.
+    /// Digits and a period, no grouping and no sign, as a keypad field holds them: `187.01`.
+    public static func fixedPlain(_ value: Decimal, scale: Int) -> String {
+        fixed(abs(value), scale: scale, grouping: false)
+    }
+
     static func fixed(_ value: Decimal, scale: Int, grouping: Bool = true) -> String {
         let rounded = abs(value).rounded(scale: scale)
         let parts = "\(rounded)".split(separator: ".", omittingEmptySubsequences: false)

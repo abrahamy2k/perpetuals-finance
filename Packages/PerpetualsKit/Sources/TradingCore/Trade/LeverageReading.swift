@@ -15,6 +15,7 @@ public struct LeverageReading: Hashable, Sendable {
     public init(
         market: Market,
         direction: Direction,
+        kind: OrderKind = .market,
         leverage: Int,
         margin: Decimal?,
         rules: TradingRules,
@@ -23,7 +24,7 @@ public struct LeverageReading: Hashable, Sendable {
         let leverage = min(max(leverage, 1), max(market.maxLeverage, 1))
         // Any margin gives the same liquidation price and distance; one dollar stands in before an amount exists.
         let basis = margin.flatMap { $0 > 0 ? $0 : nil } ?? 1
-        let ticket = OrderTicket(market: market, direction: direction, leverage: leverage)
+        let ticket = OrderTicket(market: market, direction: direction, kind: kind, leverage: leverage)
         let preview = OrderPreview(ticket: ticket, amount: basis, rules: rules, riskRule: riskRule)
         self.leverage = leverage
         maximum = market.maxLeverage
