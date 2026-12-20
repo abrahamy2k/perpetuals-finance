@@ -17,13 +17,7 @@ final class SendFlowTests: XCTestCase {
         XCTAssertTrue(field.waitForExistence(timeout: 5))
         keepScreenshot(named: "send-2-address-empty")
         field.tap()
-        field.typeText("0x8f3C2b7E41d0\n")
-        XCTAssertTrue(app.descendants(matching: .any)["send.address.invalid"].waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["Continue"].isEnabled)
-        keepScreenshot(named: "send-3-address-invalid")
-
-        field.tap()
-        field.clearAndType(address + "\n")
+        field.typeText(address + "\n")
         XCTAssertTrue(app.staticTexts["Valid Arbitrum address"].waitForExistence(timeout: 5))
         keepScreenshot(named: "send-4-address-valid")
 
@@ -41,6 +35,22 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["$2,040.75"].waitForExistence(timeout: 5))
         keepScreenshot(named: "send-7-home-after")
+    }
+
+    @MainActor
+    func testInvalidAddressDisablesContinue() {
+        let app = launch()
+        openSend(in: app)
+        type("250", in: app)
+        app.buttons["Continue"].tap()
+        let field =
+            app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText("0x8f3C2b7E41d0\n")
+        XCTAssertTrue(app.descendants(matching: .any)["send.address.invalid"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
+        keepScreenshot(named: "send-3-address-invalid")
     }
 
     @MainActor
@@ -133,14 +143,5 @@ final class SendFlowTests: XCTestCase {
         attachment.name = name
         attachment.lifetime = .keepAlways
         add(attachment)
-    }
-}
-
-extension XCUIElement {
-    /// Selects what the field holds and types over it.
-    @MainActor
-    fileprivate func clearAndType(_ text: String) {
-        let current = (value as? String) ?? ""
-        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
     }
 }
