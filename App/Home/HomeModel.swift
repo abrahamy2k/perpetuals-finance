@@ -12,7 +12,7 @@ final class HomeModel {
     private let holdsPrices: Bool
     @ObservationIgnored private var markets: [LiveMarket]
     @ObservationIgnored private var account: Account
-    private let positions: [Position]
+    @ObservationIgnored private var positions: [Position]
     /// Sends this session, newest first, for the activity lists.
     private(set) var activity: [ActivityEntry] = []
 
@@ -43,6 +43,30 @@ final class HomeModel {
 
     /// The demo history plus this session's sends, newest first.
     var history: [ActivityEntry] { activity + DemoData.history }
+
+    /// Applies an opened position: margin and fee leave available and the position joins the account.
+    /// A placed limit changes nothing here until Positions shows orders.
+    func apply(_ outcome: OrderOutcome) {
+        let preview: OrderPreview
+        switch outcome {
+        case .positionOpened(let opened), .openedAfterDelay(let opened): preview = opened
+        case .limitOrderPlaced: return
+        }
+        account.available -= preview.margin + preview.fee
+        positions.append(
+            Position(
+                id: "session-\(positions.count + 1)",
+                marketSymbol: preview.marketSymbol,
+                direction: preview.direction,
+                leverage: preview.leverage,
+                margin: preview.margin,
+                size: preview.size,
+                entryPrice: preview.entryPrice,
+                autoClose: preview.autoClose
+            )
+        )
+        refresh()
+    }
 
     /// Applies a confirmed send: available drops by the amount and the fee, and history gains a row.
     func apply(_ quote: SendQuote) {

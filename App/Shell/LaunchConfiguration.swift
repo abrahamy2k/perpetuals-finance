@@ -12,6 +12,8 @@ struct LaunchConfiguration: Equatable {
     var reduceTransparency = false
     /// The outcome a send produces, the demo scenario setting of flows.md §6. Sent by default.
     var sendOutcome = SendOutcome.sent
+    /// How the simulated venue answers the next confirmed order. Filled by default.
+    var orderAnswer = OrderAnswer.filled
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -27,6 +29,9 @@ struct LaunchConfiguration: Equatable {
         reduceTransparency = arguments.contains("-reduce-transparency")
         if let index = arguments.firstIndex(of: "-send-outcome"), arguments.indices.contains(index + 1) {
             sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
+        }
+        if let index = arguments.firstIndex(of: "-order-answer"), arguments.indices.contains(index + 1) {
+            orderAnswer = OrderAnswer(rawValue: arguments[index + 1]) ?? .filled
         }
     }
 }

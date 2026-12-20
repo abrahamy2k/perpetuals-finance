@@ -39,6 +39,106 @@ final class TradeFlowTests: XCTestCase {
     }
 
     @MainActor
+    func testRulerChipsAndDoneNeverMove() {
+        let app = launch()
+        openSOLTicket(in: app)
+        type("70", in: app)
+        app.buttons["ticket.leverage"].tap()
+        let ruler = app.descendants(matching: .any)["leverage.ruler"]
+        XCTAssertTrue(ruler.waitForExistence(timeout: 5))
+        let done = app.buttons["leverage.done"]
+        let card = app.descendants(matching: .any)["leverage.card"]
+        sleep(1)
+        let safeRuler = ruler.frame.minY
+        let safeDone = done.frame.minY
+        let safeCard = card.frame.height
+        app.buttons["leverage.chip.Max"].tap()
+        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        sleep(1)
+        XCTAssertEqual(ruler.frame.minY, safeRuler, accuracy: 0.5)
+        XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
+        XCTAssertEqual(card.frame.height - safeCard, 28, accuracy: 0.5)
+        keepScreenshot(named: "trade-leverage-25x-expanded")
+    }
+
+    @MainActor
+    func testReviewOpensThePosition() {
+        let app = launch()
+        openSOLTicket(in: app)
+        type("70", in: app)
+        app.buttons["ticket.review"].tap()
+        let confirm = app.buttons["review.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertEqual(confirm.label, "Open long \u{00B7} $70")
+        keepScreenshot(named: "trade-8-review")
+        confirm.tap()
+        XCTAssertTrue(app.staticTexts["Long SOL opened"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["$350.00"].exists)
+        keepScreenshot(named: "trade-9-result")
+        app.buttons["result.done"].tap()
+        // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
+        XCTAssertTrue(app.staticTexts["$2,291.57"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testRejectedThenRetryFills() {
+        let app = launch(extra: ["-order-answer", "rejected"])
+        openSOLTicket(in: app)
+        type("70", in: app)
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["Try again"].waitForExistence(timeout: 10))
+        keepScreenshot(named: "trade-review-rejected")
+        app.buttons["Try again"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Long SOL opened"].waitForExistence(timeout: 10))
+    }
+
+    @MainActor
+    func testLimitWithSizeSwitch() {
+        let app = launch()
+        openSOLTicket(in: app)
+        app.buttons["ticket.kind.Limit"].tap()
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.01"].waitForExistence(timeout: 5))
+        for _ in 0..<6 { app.buttons["Delete"].tap() }
+        type("180", in: app)
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
+        app.buttons["ticket.amount"].tap()
+        type("70", in: app)
+        XCTAssertEqual(line(in: app), "19.5% to liquidation \u{00B7} Liquidation at $144.90")
+        keepScreenshot(named: "trade-ticket-limit")
+        app.buttons["ticket.switch"].tap()
+        XCTAssertEqual(app.buttons["ticket.amount"].label, "Size, $350")
+        keepScreenshot(named: "trade-ticket-size-mode")
+        app.buttons["ticket.review"].tap()
+        XCTAssertEqual(app.buttons["review.confirm"].label, "Place limit long \u{00B7} $70")
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 10))
+        keepScreenshot(named: "trade-result-limit")
+    }
+
+    @MainActor
+    func testAutoCloseChipsAndError() {
+        let app = launch()
+        openSOLTicket(in: app)
+        type("70", in: app)
+        app.switches["ticket.autoClose"].tap()
+        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        app.buttons["+50%"].tap()
+        XCTAssertTrue(app.staticTexts["Gain $35.00 before fees"].waitForExistence(timeout: 5))
+        app.buttons["autoClose.sl.price"].tap()
+        type("190", in: app)
+        XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
+        keepScreenshot(named: "trade-autoclose-error")
+        app.buttons["\u{2212}25%"].tap()
+        XCTAssertTrue(app.staticTexts["Lose $17.50 before fees"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "trade-autoclose-filled")
+        app.buttons["autoClose.set"].tap()
+        XCTAssertTrue(app.buttons["TP $205.71 \u{00B7} SL $177.66"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "trade-ticket-autoclose")
+    }
+
+    @MainActor
     func testBTCFromThePlusReachesDanger() {
         let app = launch()
         app.buttons["New trade"].tap()

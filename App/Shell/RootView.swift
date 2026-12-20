@@ -151,8 +151,13 @@ struct RootView: View {
                     direction: direction,
                     available: model.overview.available,
                     lastLeverage: model.lastLeverage(on: market.listing.symbol),
+                    answer: configuration.orderAnswer,
                     back: { path.removeLast() },
-                    open: { pending = $0 }
+                    open: { pending = $0 },
+                    finished: { outcome in
+                        model.apply(outcome)
+                        path.removeAll()
+                    }
                 )
             }
         }
