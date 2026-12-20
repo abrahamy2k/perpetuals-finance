@@ -175,13 +175,19 @@ private struct SafetyLineView: View {
                     .font(.system(size: 14, weight: .semibold))
                     .foregroundStyle(Color.riskDanger)
                     .accessibilityHidden(true)
-                Text(line.ticker)
-                    .textStyle(.wideCardTitle)
-                    .foregroundStyle(Color.textPrimary)
-                Text(line.distanceText)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
+                if typeSize.isAccessibilitySize {
+                    Text("\(line.ticker) \(line.distanceText)")
+                        .textStyle(.wideLabel)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                } else {
+                    Text(line.ticker)
+                        .textStyle(.wideCardTitle)
+                        .foregroundStyle(Color.textPrimary)
+                    Text(line.distanceText)
+                        .textStyle(.wideLabel)
+                        .foregroundStyle(Color.textPrimary)
+                }
             }
             .accessibilityElement(children: .combine)
             .accessibilityLabel("Danger. \(line.ticker) \(line.distanceText)")
