@@ -14,7 +14,7 @@ enum OrderAnswer: String, CaseIterable {
 /// T4 Review (Figma 1495:2372 and the review states), on the order flow of flows.md §6.
 struct ReviewSheet: View {
     let market: Market
-    /// The ticket's preview at the latest price. A move of 0.10% or a state change asks for new figures.
+    /// The ticket's preview at the latest price. A move of 0.50% or a state change asks for new figures.
     let current: OrderPreview?
     let answer: OrderAnswer
     let completed: (OrderOutcome) -> Void

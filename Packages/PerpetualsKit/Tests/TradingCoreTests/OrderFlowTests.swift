@@ -60,11 +60,11 @@ final class OrderFlowTests: XCTestCase {
         XCTAssertEqual(run([.lookupExpired, .found], from: unknown), .completed(.openedAfterDelay(order)))
     }
 
-    /// SOL moves from $187.01 to $187.34 during review: the liquidation price becomes $150.81.
+    /// SOL moves from $187.01 to $188.00 (0.53%) during review: the liquidation price becomes $151.34.
     func testPriceMovedMustBeAcceptedBeforeConfirming() throws {
         let reviewed = try preview()
-        let moved = try preview(price: "187.34")
-        XCTAssertEqual(NumberFormat.liquidationPrice(moved.liquidationPrice, direction: .long), "$150.81")
+        let moved = try preview(price: "188.00")
+        XCTAssertEqual(NumberFormat.liquidationPrice(moved.liquidationPrice, direction: .long), "$151.34")
 
         let state = run([.review(reviewed), .priceUpdated(moved)])
         XCTAssertEqual(state, .priceMoved(reviewed: reviewed, current: moved))
@@ -73,11 +73,12 @@ final class OrderFlowTests: XCTestCase {
         XCTAssertEqual(run([.edit], from: state), .editing)
     }
 
-    /// The notice fires from 0.10% inclusive.
+    /// The notice fires from 0.50% inclusive (shared rule, 20 December 2026; was 0.10%).
     func testPriceMovedThreshold() throws {
         let reviewed = try preview()
-        XCTAssertEqual(run([.review(reviewed), .priceUpdated(try preview(price: "187.10"))]), .reviewing(reviewed))
-        let exactly = try preview(price: "187.19701")
+        XCTAssertEqual(run([.review(reviewed), .priceUpdated(try preview(price: "187.34"))]), .reviewing(reviewed))
+        XCTAssertEqual(run([.review(reviewed), .priceUpdated(try preview(price: "187.94"))]), .reviewing(reviewed))
+        let exactly = try preview(price: "187.94505")
         XCTAssertEqual(
             run([.review(reviewed), .priceUpdated(exactly)]), .priceMoved(reviewed: reviewed, current: exactly)
         )
@@ -85,7 +86,7 @@ final class OrderFlowTests: XCTestCase {
 
     func testPriceComingBackClearsTheNotice() throws {
         let reviewed = try preview()
-        let moved = try preview(price: "187.34")
+        let moved = try preview(price: "188.00")
         XCTAssertEqual(run([.review(reviewed), .priceUpdated(moved), .priceUpdated(reviewed)]), .reviewing(reviewed))
     }
 

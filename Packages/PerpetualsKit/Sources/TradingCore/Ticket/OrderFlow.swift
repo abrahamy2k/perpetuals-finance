@@ -11,7 +11,7 @@ public enum OrderOutcome: Hashable, Sendable {
 public enum OrderFlowState: Hashable, Sendable {
     case editing
     case reviewing(OrderPreview)
-    /// The mark moved 0.10% or more, or the move changed the state. The new figures must be accepted first.
+    /// The mark moved 0.50% or more, or the move changed the state. The new figures must be accepted first.
     case priceMoved(reviewed: OrderPreview, current: OrderPreview)
     /// Sent with a limit at the slippage tolerance from the accepted price.
     case submitting(OrderPreview, limitPrice: Decimal)
@@ -58,12 +58,13 @@ public enum OrderFlowEvent: Hashable, Sendable {
 /// The path of an order from the ticket to its result. Events that do not apply
 /// to the current state leave it unchanged.
 public struct OrderFlow: Hashable, Sendable {
-    /// Relative move of the mark from the reviewed price that asks for new figures: 0.10%, inclusive.
+    /// Relative move of the mark from the reviewed price that asks for new figures: 0.50%, inclusive.
+    /// A change of risk state asks too, whichever comes first.
     public let priceMovedThreshold: Decimal
     /// Limit the order carries from the accepted price: 0.5%.
     public let slippageTolerance: Decimal
 
-    public init(priceMovedThreshold: Decimal = .exact("0.001"), slippageTolerance: Decimal = .exact("0.005")) {
+    public init(priceMovedThreshold: Decimal = .exact("0.005"), slippageTolerance: Decimal = .exact("0.005")) {
         self.priceMovedThreshold = priceMovedThreshold
         self.slippageTolerance = slippageTolerance
     }
