@@ -28,6 +28,8 @@ struct LeverageRuler: View {
     let reading: LeverageReading
 
     @State private var position: Int?
+    /// Where the needle is, in steps, while the ruler moves: 1 at 1X, fractional mid drag.
+    @State private var needleAt: CGFloat?
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayPreferences) private var preferences
 
@@ -37,9 +39,14 @@ struct LeverageRuler: View {
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
                     ForEach(1...maximum, id: \.self) { value in
-                        RulerBar(value: value, isLast: value == maximum, lens: lens, centre: proxy.size.width / 2)
-                            .frame(width: rulerStep, height: 132)
-                            .id(value)
+                        RulerBar(
+                            value: value,
+                            isLast: value == maximum,
+                            lens: lens,
+                            dx: abs(CGFloat(value) - (needleAt ?? CGFloat(leverage))) * rulerStep
+                        )
+                        .frame(width: rulerStep, height: 132)
+                        .id(value)
                     }
                 }
                 .scrollTargetLayout()
@@ -48,6 +55,11 @@ struct LeverageRuler: View {
             .scrollPosition(id: $position, anchor: .center)
             .contentMargins(.horizontal, proxy.size.width / 2 - rulerStep / 2, for: .scrollContent)
             .scrollIndicators(.hidden)
+            .onScrollGeometryChange(for: CGFloat.self) { geometry in
+                (geometry.contentOffset.x + geometry.contentInsets.leading) / rulerStep + 1
+            } action: { _, new in
+                needleAt = min(max(new, 1), CGFloat(maximum))
+            }
             .mask { edgeFade }
             .overlay(alignment: .bottom) { needle.padding(.bottom, 0) }
         }
@@ -131,41 +143,25 @@ private struct RulerBar: View {
     let value: Int
     let isLast: Bool
     let lens: Bool
-    let centre: CGFloat
+    /// Distance from the needle in points.
+    let dx: CGFloat
 
     var body: some View {
+        let neighbour = rulerNeighbour(dx)
+        let grow = lens ? rulerFalloff(dx) : 0
         VStack(spacing: Spacing.s8) {
             Spacer(minLength: 0)
-            let centre = centre
-            let lens = lens
             Text("\(value)")
                 .textStyle(.numericSmall)
                 .foregroundStyle(Color.textPrimary)
-                .visualEffect { content, proxy in
-                    let dx = abs(proxy.frame(in: .scrollView).midX - centre)
-                    let clear = min(max((dx - 0.35 * rulerStep) / (0.55 * rulerStep), 0), 1)
-                    let grow = lens ? 1 + 0.08 * rulerFalloff(dx) : 1
-                    return content.opacity(clear).scaleEffect(grow, anchor: .bottom)
-                }
+                .opacity(min(max((dx - 0.35 * rulerStep) / (0.55 * rulerStep), 0), 1))
+                .scaleEffect(1 + 0.08 * grow, anchor: .bottom)
             ZStack {
-                Capsule()
-                    .fill(Color.white)
-                    .visualEffect { content, proxy in
-                        let dx = abs(proxy.frame(in: .scrollView).midX - centre)
-                        return content.opacity(0.64 * (1 - rulerNeighbour(dx)))
-                    }
-                Capsule()
-                    .fill(Color.brandAccent)
-                    .visualEffect { content, proxy in
-                        let dx = abs(proxy.frame(in: .scrollView).midX - centre)
-                        return content.opacity(0.6 * rulerNeighbour(dx))
-                    }
+                Capsule().fill(Color.white).opacity(0.64 * (1 - neighbour))
+                Capsule().fill(Color.brandAccent).opacity(0.6 * neighbour)
             }
             .frame(width: 2, height: 44)
-            .visualEffect { content, proxy in
-                let dx = abs(proxy.frame(in: .scrollView).midX - centre)
-                return content.scaleEffect(x: 1, y: lens ? 1 + 0.52 * rulerFalloff(dx) : 1, anchor: .bottom)
-            }
+            .scaleEffect(x: 1, y: 1 + 0.52 * grow, anchor: .bottom)
             .overlay(alignment: .bottomTrailing) {
                 if isLast {
                     Capsule()

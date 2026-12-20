@@ -142,12 +142,12 @@ public enum TradeDemo {
 
     /// A deterministic price path for a market's chart: from the previous day price to the mark,
     /// with a small seeded walk between. The last point is always the mark.
-    public static func chart(for market: Market, points: Int = 60) -> [Double] {
+    public static func chart(for market: Market, points: Int = 48) -> [Double] {
         guard points > 1 else { return [NSDecimalNumber(decimal: market.price).doubleValue] }
         let end = NSDecimalNumber(decimal: market.price).doubleValue
         let start = end / (1 + NSDecimalNumber(decimal: market.change24h).doubleValue)
         var generator = SeededGenerator(seed: UInt64(truncatingIfNeeded: market.symbol.hashValueStable))
-        let noise = abs(end - start) * 0.35 + end * 0.002
+        let noise = abs(end - start) * 0.12 + end * 0.0008
         return (0..<points).map { index in
             let t = Double(index) / Double(points - 1)
             let base = start + (end - start) * t

@@ -24,7 +24,8 @@ final class HomeModel {
         self.account = account
         self.positions = positions
         holdsPrices = scenario != nil
-        session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market))
+        // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
+        session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market), stepSeconds: 3)
         overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
     }
 
