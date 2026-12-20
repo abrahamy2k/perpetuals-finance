@@ -1,0 +1,146 @@
+import XCTest
+
+/// Walks the Send USDC flow (flows.md §5 I) on the demo account and keeps a screenshot of each step.
+final class SendFlowTests: XCTestCase {
+    private let address = "0x8f3C2b7E41d09A6c5B1e2F7D3a4C9e0B5d6aA91e"
+
+    @MainActor
+    func testSendTwoHundredFifty() {
+        let app = launch()
+        openSend(in: app)
+        type("250", in: app)
+        keepScreenshot(named: "send-1-amount")
+
+        app.buttons["Continue"].tap()
+        let field =
+            app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        keepScreenshot(named: "send-2-address-empty")
+        field.tap()
+        field.typeText("0x8f3C2b7E41d0\n")
+        XCTAssertTrue(app.descendants(matching: .any)["send.address.invalid"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
+        keepScreenshot(named: "send-3-address-invalid")
+
+        field.tap()
+        field.clearAndType(address + "\n")
+        XCTAssertTrue(app.staticTexts["Valid Arbitrum address"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "send-4-address-valid")
+
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["$251.00"].exists)
+        keepScreenshot(named: "send-5-review")
+
+        app.buttons["send.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["$250.00 sent"].exists)
+        XCTAssertTrue(app.staticTexts["$1,699.14"].exists)
+        keepScreenshot(named: "send-6-sent")
+
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["$2,040.75"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "send-7-home-after")
+    }
+
+    @MainActor
+    func testAboveAvailableDisablesContinue() {
+        let app = launch()
+        openSend(in: app)
+        type("2500", in: app)
+        XCTAssertTrue(app.descendants(matching: .any)["send.amount.message"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].isEnabled)
+        keepScreenshot(named: "send-amount-above-available")
+        app.buttons["Max"].tap()
+        XCTAssertTrue(app.buttons["Continue"].isEnabled)
+        keepScreenshot(named: "send-amount-max")
+    }
+
+    @MainActor
+    func testRejectedOffersTryAgain() {
+        let app = launch(extra: ["-send-outcome", "rejected"])
+        walkToReview(in: app)
+        app.buttons["send.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.rejected"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Try again"].exists)
+        keepScreenshot(named: "send-result-rejected")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    func testUnknownMakesNoClaim() {
+        let app = launch(extra: ["-send-outcome", "unknown"])
+        walkToReview(in: app)
+        app.buttons["send.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.unknown"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["Try again"].exists)
+        keepScreenshot(named: "send-result-unknown")
+    }
+
+    @MainActor
+    func testZeroBalanceShowsAddFundsOnly() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", "zeroBalance"]
+        app.launch()
+        XCTAssertTrue(app.staticTexts["$0.00"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.addFunds"].exists)
+        XCTAssertFalse(app.buttons["home.action.send"].exists)
+        XCTAssertFalse(app.buttons["home.action.trade"].exists)
+        keepScreenshot(named: "home-zero-balance")
+    }
+
+    // MARK: Helpers
+
+    @MainActor
+    private func launch(extra: [String] = []) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", "standard"] + extra
+        app.launch()
+        XCTAssertTrue(app.staticTexts["$2,291.75"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    @MainActor
+    private func openSend(in app: XCUIApplication) {
+        app.buttons["home.action.send"].tap()
+        XCTAssertTrue(app.staticTexts["Send USDC"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func type(_ digits: String, in app: XCUIApplication) {
+        for digit in digits { app.buttons[String(digit)].tap() }
+    }
+
+    @MainActor
+    private func walkToReview(in app: XCUIApplication) {
+        openSend(in: app)
+        type("250", in: app)
+        app.buttons["Continue"].tap()
+        let field =
+            app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(address + "\n")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func keepScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}
+
+extension XCUIElement {
+    /// Selects what the field holds and types over it.
+    @MainActor
+    fileprivate func clearAndType(_ text: String) {
+        let current = (value as? String) ?? ""
+        typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: current.count) + text)
+    }
+}

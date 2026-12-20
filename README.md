@@ -16,13 +16,15 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
 | Interface: Home (Default and Danger), the dock and the + button | **In progress** on `feat/home-ui`, with UI tests and simulator screenshots in CI |
-| Interface: Markets, Positions, Wallet, the trade ticket, Add funds, Send, Add margin | Not built yet. Their controls on Home open a placeholder that says the screen is next |
+| Interface: Send USDC (amount, address, review, Sent, Not sent, Rejected, Unknown) and the $0 rule (Add funds only) | **In progress** on `feat/home-ui`, with UI tests |
+| Interface: Markets, Positions, Wallet, the trade ticket, Add funds, Add margin | Not built yet. Their controls on Home open a placeholder that says the screen is next |
 
 The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|
-| `-home-state standard` or `-home-state danger` | Home in that state, prices held still |
+| `-home-state standard`, `danger` or `zeroBalance` | Home in that state, prices held still |
+| `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
 | `-reduce-transparency` | The Reduce Transparency treatment (opaque dock), on top of the system setting |
 
@@ -39,6 +41,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 ├── App/
 │   ├── PerpetualsApp.swift       Entry point
 │   ├── Shell/                    Root view, tabs, launch arguments, display preferences
+│   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
 │   ├── Home/                     Home screen, its sections, model, background and previews
 │   ├── Components/               Dock, Liquid Glass modifier, coin mark
 │   └── Assets.xcassets           Coin marks (copies of Resources/CoinIcons), Home images

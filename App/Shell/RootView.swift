@@ -47,6 +47,9 @@ struct RootView: View {
     @State private var model: HomeModel
     @State private var selection = AppTab.home
     @State private var pending: PendingDestination?
+    @State private var send: SendModel?
+    @State private var result: SendResult?
+    @State private var resultAfterSheet: SendResult?
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -65,7 +68,7 @@ struct RootView: View {
                 Color.bgCanvas.ignoresSafeArea()
                 switch selection {
                 case .home:
-                    HomeView(overview: model.overview, open: { pending = $0 })
+                    HomeView(overview: model.overview, perform: perform, open: { pending = $0 })
                 default:
                     PendingScreen(title: selection.title)
                 }
@@ -74,6 +77,17 @@ struct RootView: View {
                 Dock(selection: $selection) {
                     pending = PendingDestination(title: "New trade")
                 }
+            }
+            .sheet(item: $send, onDismiss: showResult) { send in
+                SendSheet(model: send, close: { self.send = nil }, finished: finish)
+            }
+            .fullScreenCover(item: $result) { result in
+                SendResultView(
+                    outcome: result.outcome,
+                    quote: result.quote,
+                    done: { self.result = nil },
+                    primary: { primary(for: result) }
+                )
             }
             .sheet(item: $pending) { destination in
                 PendingScreen(title: destination.title)
@@ -84,6 +98,47 @@ struct RootView: View {
         .preferredColorScheme(.dark)
         .task { await model.follow() }
     }
+
+    private func perform(_ action: HomeOverview.ActionKind) {
+        switch action {
+        case .send:
+            send = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+        case .addFunds, .trade:
+            pending = PendingDestination(title: action == .trade ? "New trade" : action.title)
+        }
+    }
+
+    private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
+        if outcome.movesFunds { model.apply(quote) }
+        resultAfterSheet = SendResult(outcome: outcome, quote: quote)
+        send = nil
+    }
+
+    private func showResult() {
+        result = resultAfterSheet
+        resultAfterSheet = nil
+    }
+
+    private func primary(for result: SendResult) {
+        self.result = nil
+        switch result.outcome {
+        case .sent:
+            selection = .positions
+        case .unknown:
+            selection = .wallet
+        case .notSent, .rejected:
+            let retry = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+            retry.restore(from: result.quote)
+            send = retry
+        }
+    }
+}
+
+/// A finished send, shown full screen once the sheet has gone.
+struct SendResult: Identifiable {
+    let outcome: SendOutcome
+    let quote: SendQuote
+    let id = UUID()
 }
 
 /// Placeholder for a screen that is built next in the build order.

@@ -11,13 +11,28 @@ final class HomeModel {
     private let session: DemoMarketData
     private let holdsPrices: Bool
     @ObservationIgnored private var markets: [LiveMarket]
+    @ObservationIgnored private var account: Account
+    private let positions: [Position]
+    /// Sends this session, newest first, for the activity lists.
+    private(set) var activity: [ActivityEntry] = []
 
     init(scenario: HomeOverview.Scenario?) {
         let markets = HomeOverview.demoMarkets(scenario ?? .standard)
+        let account = HomeOverview.demoAccount(scenario ?? .standard)
+        let positions = HomeOverview.demoPositions(scenario ?? .standard)
         self.markets = markets
+        self.account = account
+        self.positions = positions
         holdsPrices = scenario != nil
         session = DemoMarketData(seed: 20_261_216, markets: markets.map(\.market))
-        overview = Self.overview(markets)
+        overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
+    }
+
+    /// Applies a confirmed send: available drops by the amount and the fee, and history gains a row.
+    func apply(_ quote: SendQuote) {
+        account.available = quote.availableAfter
+        activity.insert(quote.activity, at: 0)
+        refresh()
     }
 
     /// Follows the session's prices until the view goes away.
@@ -33,11 +48,11 @@ final class HomeModel {
             default:
                 continue
             }
-            overview = Self.overview(markets)
+            refresh()
         }
     }
 
-    private static func overview(_ markets: [LiveMarket]) -> HomeOverview {
-        HomeOverview(account: DemoData.account, positions: DemoData.positions, markets: markets, rules: DemoData.rules)
+    private func refresh() {
+        overview = HomeOverview(account: account, positions: positions, markets: markets, rules: DemoData.rules)
     }
 }

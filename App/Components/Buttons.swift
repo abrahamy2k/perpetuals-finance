@@ -1,0 +1,106 @@
+import DesignSystem
+import SwiftUI
+
+/// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label.
+struct PrimaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .textStyle(.brandButton)
+            .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, Spacing.s16)
+            .background(
+                Capsule().fill(
+                    isEnabled
+                        ? (configuration.isPressed ? Color.fillPrimaryPressed : Color.fillPrimary)
+                        : Color.surfaceGlass
+                )
+            )
+            .contentShape(Capsule())
+    }
+}
+
+/// The quiet button beside a primary one, as Done on a result.
+struct SecondaryButtonStyle: ButtonStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        configuration.label
+            .textStyle(.brandButton)
+            .foregroundStyle(Color.textPrimary)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, Spacing.s16)
+            .background(
+                Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
+            )
+            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            .contentShape(Capsule())
+    }
+}
+
+/// The round close button at the leading edge of a sheet header.
+struct SheetCloseButton: View {
+    let close: () -> Void
+
+    var body: some View {
+        Button(action: close) {
+            Image(systemName: "xmark")
+                .font(.system(size: 16, weight: .semibold))
+                .foregroundStyle(Color.iconPrimary)
+                .frame(width: 44, height: 44)
+                .background(Color.fillSecondary, in: Circle())
+                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Close")
+    }
+}
+
+/// A sheet header: close at the leading edge, the title centred.
+struct SheetHeader: View {
+    let title: String
+    let close: () -> Void
+
+    var body: some View {
+        ZStack {
+            Text(title)
+                .textStyle(.brandSheetTitle)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .padding(.horizontal, 56)
+            HStack {
+                SheetCloseButton(close: close)
+                Spacer()
+            }
+        }
+    }
+}
+
+/// A label and value row, as on Review and Sent.
+struct FigureRow: View {
+    let label: String
+    let value: String
+
+    var body: some View {
+        ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                labelText
+                Spacer(minLength: Spacing.s12)
+                valueText
+            }
+            VStack(alignment: .leading, spacing: Spacing.s2) {
+                labelText
+                valueText
+            }
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var labelText: some View {
+        Text(label).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+    }
+
+    private var valueText: some View {
+        Text(value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+    }
+}

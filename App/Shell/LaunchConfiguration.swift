@@ -10,6 +10,8 @@ struct LaunchConfiguration: Equatable {
     var increaseContrast = false
     /// Forces the Reduce Transparency treatment on top of the system setting.
     var reduceTransparency = false
+    /// The outcome a send produces, the demo scenario setting of flows.md §6. Sent by default.
+    var sendOutcome = SendOutcome.sent
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -23,5 +25,8 @@ struct LaunchConfiguration: Equatable {
         }
         increaseContrast = arguments.contains("-increase-contrast")
         reduceTransparency = arguments.contains("-reduce-transparency")
+        if let index = arguments.firstIndex(of: "-send-outcome"), arguments.indices.contains(index + 1) {
+            sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
+        }
     }
 }

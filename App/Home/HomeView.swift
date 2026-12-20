@@ -6,6 +6,7 @@ import TradingCore
 /// only in Danger, rewards, top movers, the ETH banner and the market list.
 struct HomeView: View {
     let overview: HomeOverview
+    let perform: (HomeOverview.ActionKind) -> Void
     let open: (PendingDestination) -> Void
 
     @State private var isBalanceHidden = false
@@ -15,7 +16,7 @@ struct HomeView: View {
             VStack(alignment: .leading, spacing: Spacing.s32) {
                 VStack(alignment: .leading, spacing: 0) {
                     BalanceHeader(equityText: overview.equityText, isHidden: $isBalanceHidden)
-                    ActionRow(actions: overview.actions) { open(PendingDestination(title: $0.title)) }
+                    ActionRow(actions: overview.actions, perform: perform)
                     if let line = overview.safetyLine {
                         SafetyLineView(line: line) { open(PendingDestination(title: line.actionTitle)) }
                     }
