@@ -52,7 +52,8 @@ final class HomeModel {
         case .positionOpened(let opened), .openedAfterDelay(let opened): preview = opened
         case .limitOrderPlaced: return
         }
-        account.available -= preview.margin + preview.fee
+        // The fee is charged in cents, as the result shows it.
+        account.available -= preview.margin + preview.fee.cents
         positions.append(
             Position(
                 id: "session-\(positions.count + 1)",

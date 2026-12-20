@@ -89,7 +89,7 @@ struct AutoCloseSheet: View {
                     .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty)
                     .accessibilityIdentifier("autoClose.set")
             }
-            Keypad { key in
+            Keypad(identifier: "autoClose.key") { key in
                 var entry = inputs[active.side] ?? (.price, AmountInput())
                 if entry.source != active.source {
                     entry = (

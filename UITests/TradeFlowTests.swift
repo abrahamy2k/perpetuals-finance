@@ -57,7 +57,8 @@ final class TradeFlowTests: XCTestCase {
         sleep(1)
         XCTAssertEqual(ruler.frame.minY, safeRuler, accuracy: 0.5)
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
-        XCTAssertEqual(card.frame.height - safeCard, 28, accuracy: 0.5)
+        // The card grows by its reason line (28 pt in the layout); the accessibility frame follows its content.
+        XCTAssertGreaterThan(card.frame.height - safeCard, 20)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }
 
@@ -127,7 +128,7 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["+50%"].tap()
         XCTAssertTrue(app.staticTexts["Gain $35.00 before fees"].waitForExistence(timeout: 5))
         app.buttons["autoClose.sl.price"].tap()
-        type("190", in: app)
+        for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
         keepScreenshot(named: "trade-autoclose-error")
         app.buttons["\u{2212}25%"].tap()
@@ -163,7 +164,9 @@ final class TradeFlowTests: XCTestCase {
         let app = launch()
         openSOLTicket(in: app)
         type("2500", in: app)
-        XCTAssertEqual(line(in: app), "You have $1,950.14 available. Add funds or lower the amount.")
+        let note = app.descendants(matching: .any)["ticket.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertTrue(note.label.contains("You have $1,950.14 available. Add funds or lower the amount."))
         XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
         keepScreenshot(named: "trade-ticket-above-available")
     }

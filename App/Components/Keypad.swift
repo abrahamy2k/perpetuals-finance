@@ -5,6 +5,8 @@ import TradingCore
 /// The amount keypad of the Send and Trade sheets. It keeps its size under Dynamic Type, as the
 /// system keyboard does, and shows the Large Content Viewer on touch and hold.
 struct Keypad: View {
+    /// Prefix of the keys' identifiers, so two keypads on screen stay distinct in tests.
+    var identifier = "key"
     let press: (AmountInput.Key) -> Void
 
     private static let letters = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
@@ -47,6 +49,7 @@ struct Keypad: View {
         }
         .buttonStyle(KeyStyle(filled: filled))
         .accessibilityLabel(label)
+        .accessibilityIdentifier("\(identifier).\(label)")
         .accessibilityShowsLargeContentViewer()
     }
 }
