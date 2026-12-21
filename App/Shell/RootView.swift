@@ -69,25 +69,52 @@ struct RootView: View {
     }
 
     var body: some View {
+        tracked(withBanners(screens))
+            .preferredColorScheme(.dark)
+            .task { await model.follow() }
+            .task {
+                if let seconds = configuration.staleAfter {
+                    try? await Task.sleep(for: .seconds(seconds))
+                    model.goStale()
+                }
+            }
+            .task {
+                if let move = configuration.fixtureMove {
+                    try? await Task.sleep(for: .seconds(10))
+                    model.move(move.ticker, to: move.price)
+                }
+            }
+    }
+
+    private var screens: some View {
         DisplayPreferencesReader(
             forced: DisplayPreferences(
                 increaseContrast: configuration.increaseContrast,
                 reduceTransparency: configuration.reduceTransparency
             )
         ) {
-            NavigationStack(path: $path) {
-                tabContent
-                    .toolbar(.hidden, for: .navigationBar)
-                    .safeAreaInset(edge: .bottom, spacing: 0) {
-                        Dock(selection: $selection) { picking = true }
-                            .onGeometryChange(for: CGFloat.self) {
-                                $0.size.height
-                            } action: {
-                                dockHeight = $0
-                            }
-                    }
-                    .navigationDestination(for: TradeRoute.self, destination: destination)
-            }
+            withSheets(stack)
+        }
+    }
+
+    private var stack: some View {
+        NavigationStack(path: $path) {
+            tabContent
+                .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) {
+                    Dock(selection: $selection) { picking = true }
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            dockHeight = $0
+                        }
+                }
+                .navigationDestination(for: TradeRoute.self, destination: destination)
+        }
+    }
+
+    private func withSheets(_ content: some View) -> some View {
+        content
             .sheet(isPresented: $picking, onDismiss: openPicked) {
                 MarketPickerSheet(
                     markets: model.allMarkets,
@@ -122,39 +149,25 @@ struct RootView: View {
                     pending: { model.beginPending(.addFunds(amount: $0)) }
                 )
             }
-        }
-        // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
-        // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
-        .overlay(alignment: .bottom) { banners }
-        // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
-        .environment(\.dangerColor, overlayDanger)
-        .animation(.snappy, value: model.banner)
-        .animation(.snappy, value: model.eventBanner)
-        .environment(\.pricesStale, model.isStale)
-        .environment(\.bannerSpace, bannerSpaceHeight)
-        .onChange(of: selection, initial: true) { _, tab in model.isOnHome = tab == .home && path.isEmpty }
-        .onChange(of: path) { _, new in
-            model.isOnHome = selection == .home && new.isEmpty
-            if case .position(let id)? = new.last {
-                model.visiblePositionID = id
-            } else {
-                model.visiblePositionID = nil
-            }
-        }
-        .preferredColorScheme(.dark)
-        .task { await model.follow() }
-        .task {
-            if let seconds = configuration.staleAfter {
-                try? await Task.sleep(for: .seconds(seconds))
-                model.goStale()
-            }
-        }
-        .task {
-            if let move = configuration.fixtureMove {
-                try? await Task.sleep(for: .seconds(10))
-                model.move(move.ticker, to: move.price)
-            }
-        }
+    }
+
+    private func withBanners(_ content: some View) -> some View {
+        content
+            // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
+            // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
+            .overlay(alignment: .bottom) { banners }
+            // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
+            .environment(\.dangerColor, overlayDanger)
+            .animation(.snappy, value: model.banner)
+            .animation(.snappy, value: model.eventBanner)
+            .environment(\.pricesStale, model.isStale)
+            .environment(\.bannerSpace, bannerSpaceHeight)
+    }
+
+    private func tracked(_ content: some View) -> some View {
+        content
+            .onChange(of: selection, initial: true) { _, tab in tabChanged(tab) }
+            .onChange(of: path) { _, new in pathChanged(new) }
     }
 
     private func perform(_ action: HomeOverview.ActionKind) {
@@ -206,19 +219,9 @@ struct RootView: View {
             openPosition: { path.append(.position($0)) },
             slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
             lastUpdate: model.lastUpdate, retry: model.retry,
-            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
-            viewAway: { viewAway($0) }
+            viewAway: { viewAway($0) },
+            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway
         )
-    }
-
-    private func viewAway(_ slot: HomeSlot) {
-        if case .away(let event) = slot {
-            model.markSeen(event.id)
-            path.append(.position(event.id))
-        } else {
-            model.markSeen()
-            selection = .positions
-        }
     }
 
     @ViewBuilder private var banners: some View {
@@ -243,21 +246,6 @@ struct RootView: View {
                 .padding(.bottom, bannerBottom)
                 .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
         }
-    }
-
-    private var bannerBottom: CGFloat {
-        let clearance: CGFloat = bannerClearance ?? dockHeight
-        return clearance + Spacing.s8
-    }
-
-    private var overlayDanger: Color {
-        let increased: Bool = configuration.increaseContrast || contrast == .increased
-        return increased ? Color.riskDangerIncreasedContrast : Color.riskDanger
-    }
-
-    private var bannerSpaceHeight: CGFloat {
-        let showing: Bool = model.banner != nil || model.eventBanner != nil
-        return showing ? bannerHeight + Spacing.s8 : 0
     }
 
     /// The pinned bar under the top screen of the stack, or nil on a tab root where the dock is.
@@ -359,4 +347,45 @@ struct SendResult: Identifiable {
     let outcome: SendOutcome
     let quote: SendQuote
     let id = UUID()
+}
+
+/// Small reactions and measures of the root, kept apart so the view type stays short.
+extension RootView {
+    private func tabChanged(_ tab: AppTab) {
+        model.isOnHome = tab == .home && path.isEmpty
+    }
+
+    private func pathChanged(_ new: [TradeRoute]) {
+        model.isOnHome = selection == .home && new.isEmpty
+        if case .position(let id)? = new.last {
+            model.visiblePositionID = id
+        } else {
+            model.visiblePositionID = nil
+        }
+    }
+
+    private func viewAway(_ slot: HomeSlot) {
+        if case .away(let event) = slot {
+            model.markSeen(event.id)
+            path.append(.position(event.id))
+        } else {
+            model.markSeen()
+            selection = .positions
+        }
+    }
+
+    private var bannerBottom: CGFloat {
+        let clearance: CGFloat = bannerClearance ?? dockHeight
+        return clearance + Spacing.s8
+    }
+
+    private var overlayDanger: Color {
+        let increased: Bool = configuration.increaseContrast || contrast == .increased
+        return increased ? Color.riskDangerIncreasedContrast : Color.riskDanger
+    }
+
+    private var bannerSpaceHeight: CGFloat {
+        let showing: Bool = model.banner != nil || model.eventBanner != nil
+        return showing ? bannerHeight + Spacing.s8 : 0
+    }
 }
