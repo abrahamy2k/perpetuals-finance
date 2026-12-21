@@ -41,7 +41,7 @@ struct LaunchConfiguration {
     }
 
     init(arguments: [String]) {
-        if let index = arguments.firstIndex(of: "-home-state"), arguments.indices.contains(index + 1) {
+        if let index = arguments.lastIndex(of: "-home-state"), arguments.indices.contains(index + 1) {
             scenario = HomeOverview.Scenario(rawValue: arguments[index + 1])
         }
         increaseContrast = arguments.contains("-increase-contrast")

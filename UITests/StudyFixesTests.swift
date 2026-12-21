@@ -11,8 +11,9 @@ final class StudyFixesTests: XCTestCase {
         let line = app.descendants(matching: .any)["home.safetyLine"]
         XCTAssertTrue(line.exists)
         XCTAssertEqual(
-            app.descendants(matching: .any)["home.safetyLine.text"].label, "Caution. DOGE 4.3% to liquidation")
-        let view = line.buttons["View"]
+            app.descendants(matching: .any)["home.safetyLine.text"].label,
+            "Caution, under 5% to liquidation. DOGE long, 4.3% to liquidation.")
+        let view = line.buttons["View DOGE"]
         XCTAssertTrue(view.exists)
         keepScreenshot(named: "home-caution-line")
         view.tap()
@@ -67,12 +68,12 @@ final class StudyFixesTests: XCTestCase {
         app.buttons["Positions"].tap()
         app.buttons["positions.row.SOL"].tap()
         app.buttons["position.close"].tap()
-        let back = app.staticTexts["close.backToAvailable"]
+        // The amount group is combined for VoiceOver, so the line is found by its own text.
+        let back = app.staticTexts["Back to available $39.33"]
         XCTAssertTrue(back.waitForExistence(timeout: 5))
-        XCTAssertEqual(back.label, "Back to available $39.33")
         keepScreenshot(named: "positions-close-back-to-available")
         app.buttons["close.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["close.writeLine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["close.writeLine"].firstMatch.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-close-unknown")
         let banner = app.buttons["banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 10))
@@ -163,7 +164,7 @@ final class StudyFixesTests: XCTestCase {
         let app = launch()
         let line = app.descendants(matching: .any)["home.safetyLine"]
         XCTAssertTrue(line.waitForExistence(timeout: 5))
-        line.buttons["View"].tap()
+        line.buttons["View DOGE"].tap()
         XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.descendants(matching: .any)["home.safetyLine"].waitForExistence(timeout: 5))

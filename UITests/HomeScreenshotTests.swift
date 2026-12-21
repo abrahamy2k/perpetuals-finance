@@ -8,8 +8,8 @@ final class HomeScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         assertActions(in: app)
         // DOGE is in Caution: the grey line with View, never Add margin (flows.md v2.2).
-        XCTAssertTrue(app.buttons["View"].exists)
-        XCTAssertFalse(app.buttons["Add margin"].exists)
+        XCTAssertTrue(app.buttons["View DOGE"].exists)
+        XCTAssertFalse(app.buttons["Add margin to DOGE"].exists)
         XCTAssertTrue(app.staticTexts["home.available"].exists)
         XCTAssertTrue(app.buttons["New trade"].exists)
         keepScreenshot(named: "home-default")
@@ -20,9 +20,9 @@ final class HomeScreenshotTests: XCTestCase {
         let app = launch(state: "danger")
         XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
         assertActions(in: app)
-        XCTAssertTrue(app.buttons["Add margin"].exists)
+        XCTAssertTrue(app.buttons["Add margin to DOGE"].exists)
         XCTAssertEqual(
-            app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. DOGE 1.5% to liquidation")
+            app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. DOGE long, 1.5% to liquidation.")
         keepScreenshot(named: "home-danger")
     }
 
@@ -33,7 +33,7 @@ final class HomeScreenshotTests: XCTestCase {
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
         XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.buttons["Add margin"].exists)
+        XCTAssertTrue(app.buttons["Add margin to DOGE"].exists)
         keepScreenshot(named: "home-danger-ax5")
         app.swipeUp()
         keepScreenshot(named: "home-danger-ax5-scrolled")

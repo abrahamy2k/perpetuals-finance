@@ -88,8 +88,8 @@ struct OrderTicketView: View {
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(model.line)
                     .accessibilityIdentifier("ticket.line")
-                    // Before an amount, the line names what is available; Add funds sits under it.
-                    if model.state.preview == nil {
+                    // Before an amount, or when the amount is above available, Add funds sits under the line.
+                    if model.state.preview == nil || model.state.issues.contains(where: Self.isAboveAvailable) {
                         TextLink(title: "Add funds", identifier: "ticket.addFunds", action: addFunds)
                     }
                     if let note = model.note {
@@ -333,7 +333,7 @@ private struct TicketRows: View {
             }
 
             HStack {
-                Text("Auto close").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                Text("Auto close").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
                 Spacer()
                 if let summary = autoCloseSummary {
                     Button(summary) { showsAutoClose = true }
@@ -375,5 +375,12 @@ private struct TicketRows: View {
         .textStyle(.wideLabel)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
+    }
+}
+
+extension OrderTicketView {
+    fileprivate static func isAboveAvailable(_ issue: TicketIssue) -> Bool {
+        if case .aboveAvailable = issue { return true }
+        return false
     }
 }

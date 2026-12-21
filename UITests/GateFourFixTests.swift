@@ -15,8 +15,15 @@ final class GateFourFixTests: XCTestCase {
             app.staticTexts["You can close this. It stays in Positions as Pending until it clears."]
                 .waitForExistence(timeout: 5))
         app.swipeDown()
-        app.buttons["Back"].firstMatch.tap()
-        app.buttons["Positions"].tap()
+        // Leave the ticket and picker, however many screens deep the swipe left the stack.
+        let tab = app.buttons["Positions"]
+        var steps = 0
+        while !tab.waitForExistence(timeout: 2), steps < 4 {
+            let back = app.buttons["Back"].firstMatch
+            if back.exists { back.tap() } else { app.swipeDown() }
+            steps += 1
+        }
+        tab.tap()
         let pending = app.buttons["positions.pending"]
         XCTAssertTrue(pending.waitForExistence(timeout: 5))
         XCTAssertTrue(pending.label.contains("$70.18 held"))

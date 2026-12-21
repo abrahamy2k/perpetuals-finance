@@ -352,7 +352,7 @@ private struct ChartReferenceLayer: View {
                     // In the right gutter, where the price line never reaches.
                     Text(NumberFormat.price(price))
                         .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textMuted)
+                        .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
                         .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
@@ -361,7 +361,7 @@ private struct ChartReferenceLayer: View {
                 let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
                 Path { $0.addLines([CGPoint(x: 0, y: entry), CGPoint(x: plot, y: entry)]) }
                     .stroke(Color.textMuted, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                label("Entry \(NumberFormat.price(references.entry))", color: .textMuted)
+                label("Entry \(NumberFormat.price(references.entry))", color: .textSecondaryStrong)
                     .offset(x: 4, y: entry - 18)
                 liquidation(plot: plot, height: proxy.size.height)
             }
@@ -380,9 +380,9 @@ private struct ChartReferenceLayer: View {
 
     @ViewBuilder private func liquidation(plot: CGFloat, height: CGFloat) -> some View {
         // risk/danger (heat/500, heat/400 under Increase Contrast) only in Danger; grey otherwise.
-        let color = references.isDanger ? dangerColor : Color.textSecondary
+        let color = references.isDanger ? dangerColor : Color.textSecondaryStrong
         if let edge = references.scale.edgeLabel {
-            label(edge, color: .textMuted)
+            label(edge, color: .textSecondaryStrong)
                 .offset(x: 4, y: references.direction == .long ? height - 18 : 0)
         } else {
             let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)

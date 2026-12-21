@@ -260,6 +260,7 @@ private struct SafetyLineView: View {
         return layout {
             text(delayed: false)
                 .accessibilityElement(children: .ignore)
+                .frame(minHeight: 44)
                 .accessibilityLabel(line.accessibilityLabel())
                 .accessibilityIdentifier("home.safetyLine.text")
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
@@ -268,7 +269,8 @@ private struct SafetyLineView: View {
                 .foregroundStyle(Color.brandAccentSoft)
                 .buttonStyle(.plain)
                 .padding(.horizontal, Spacing.s12)
-                .frame(minHeight: 44)
+                .frame(minWidth: 44, minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityLabel(line.actionAccessibilityLabel)
         }
         .padding(.leading, Spacing.s16)

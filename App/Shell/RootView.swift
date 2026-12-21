@@ -381,7 +381,7 @@ extension RootView {
 
     private var overlayDanger: Color {
         let increased: Bool = configuration.increaseContrast || contrast == .increased
-        return increased ? Color.riskDangerIncreasedContrast : Color.riskDanger
+        return increased ? .riskDangerIncreasedContrast : .riskDanger
     }
 
     private var bannerSpaceHeight: CGFloat {

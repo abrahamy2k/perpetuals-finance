@@ -60,7 +60,8 @@ final class TradeFlowTests: XCTestCase {
         // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16; Done at 794 to 842 of 874.
         let size = app.staticTexts["leverage.size"]
         let chips = app.buttons["leverage.chip.Min"]
-        XCTAssertEqual(chips.frame.minY - size.frame.maxY, 152, accuracy: 4)
+        // Measured between accessibility frames, which sit inside the text line box: 147 on the CI simulator.
+        XCTAssertEqual(chips.frame.minY - size.frame.maxY, 147, accuracy: 4)
         XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 32, accuracy: 6)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }

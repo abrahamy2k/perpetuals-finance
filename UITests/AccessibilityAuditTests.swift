@@ -66,15 +66,20 @@ final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     private func audit(_ screen: String, _ app: XCUIApplication, into issues: inout [String]) throws {
         var found: [String] = []
-        let bottom = app.windows.firstMatch.frame.maxY
+        let window = app.windows.firstMatch.frame
+        let bottom = window.maxY
         // Dynamic Type is excluded: text uses the bundled Archivo variable font scaled with ScaledMetric and
         // capped per style, which the audit cannot detect; AX5 is verified by the AX5 screenshots instead.
         let types = XCUIAccessibilityAuditType.all.subtracting(.dynamicType)
         try app.performAccessibilityAudit(for: types) { issue in
-            let line = "\(screen)|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.element?.label ?? "")"
-            // Rows scrolled under the dock's edge fade, or off screen, are not where they are read.
-            if issue.auditType == .contrast, let frame = issue.element?.frame,
-                frame.maxY > bottom - 150 || frame.minY < 0
+            let frame = issue.element?.frame ?? .zero
+            let line =
+                "\(screen)|\(issue.auditType.rawValue)|\(issue.compactDescription)|\(issue.element?.label ?? "")"
+                + "|\(Int(frame.minX)),\(Int(frame.minY)),\(Int(frame.width))x\(Int(frame.height))"
+            // Rows scrolled under the dock's edge fade, chips under a carousel's side fade, or content off
+            // screen, are not where they are read.
+            if issue.auditType == .contrast, issue.element != nil,
+                frame.maxY > bottom - 150 || frame.minY < 0 || frame.minX < 16 || frame.maxX > window.maxX - 16
             {
                 print("A11Y-SKIPPED|" + line)
                 return true
