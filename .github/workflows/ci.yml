@@ -1,10 +1,13 @@
 name: CI
 
+# Lint and the core on Linux run on every push. The macOS job costs far more a minute, so it runs only when a pull
+# request opens or by hand (see the `apple` job).
 on:
-  # Every branch, so a feature branch gets CI without a pull request.
+  # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -56,7 +59,16 @@ jobs:
 
   apple:
     name: App and all tests on macOS
+    # Never on a push: not to a branch, not to a branch whose pull request is already open (`synchronize`), not on
+    # the merge into main. To check a later commit, run the workflow by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.action != 'synchronize')
+    # The cheap checks first: a lint or core failure never reaches the macOS runner.
+    needs: [lint, core-linux]
     runs-on: macos-26
+    # A full run takes about 20 minutes. A hung Simulator stops here.
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
