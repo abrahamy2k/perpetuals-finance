@@ -69,14 +69,14 @@ struct ConfirmationBannerView: View {
             } icon: {
                 Image(systemName: "checkmark.circle")
             }
-            .textStyle(.wideLabel)
+            // Figma 1741:3002: a capsule in Body/Default; opaque, as the Reduce Transparency variant 1746:28405.
+            .textStyle(.bodyDefault)
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-            .overlay(
-                RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(Color.borderGlass, lineWidth: 0.5))
+            .background(Color.bgRaised, in: Capsule())
+            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
         }
         .buttonStyle(.plain)
         .padding(.horizontal, Spacing.s16)
@@ -85,5 +85,22 @@ struct ConfirmationBannerView: View {
         .accessibilityIdentifier("banner")
         // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
         .onAppear { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+/// Notice / Inline, Neutral, no glyph (Figma 1737:11786): the second position notice on T1 and T4.
+struct InlineNotice: View {
+    let text: String
+    var identifier = "notice"
+
+    var body: some View {
+        Text(text)
+            .textStyle(.wideCaption)
+            .foregroundStyle(Color.textPrimary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Spacing.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .accessibilityIdentifier(identifier)
     }
 }

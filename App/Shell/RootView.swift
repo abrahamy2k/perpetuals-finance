@@ -92,7 +92,6 @@ struct RootView: View {
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     Dock(selection: $selection) { picking = true }
                         .onGeometryChange(for: CGFloat.self) {
@@ -141,17 +140,16 @@ struct RootView: View {
         .overlay(alignment: .bottom) {
             if let banner = model.banner {
                 ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.size.height
-                    } action: {
-                        bannerHeight = $0
-                    }
-                    .padding(.bottom, (path.isEmpty ? dockHeight : model.bannerClearance) + Spacing.s8)
+                    // A new identity per confirmation, so a replacing banner is announced again (M1).
+                    .id(model.bannerSerial)
+                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
+                    .padding(.bottom, (bannerClearance ?? dockHeight) + Spacing.s8)
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
             }
         }
         .animation(.snappy, value: model.banner)
         .environment(\.pricesStale, model.isStale)
+        .environment(\.bannerSpace, model.banner == nil ? 0 : bannerHeight + Spacing.s8)
         .preferredColorScheme(.dark)
         .task { await model.follow() }
         .task {
@@ -185,12 +183,14 @@ struct RootView: View {
         path.append(.market(ticker))
     }
 
-    /// Scroll space under the content while a banner shows, so the last row can scroll clear of it.
-    private var bannerSpace: some View {
-        Color.clear
-            .frame(height: model.banner == nil ? 0 : bannerHeight + Spacing.s8)
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+    /// The pinned bar under the top screen of the stack, or nil on a tab root where the dock is.
+    private var bannerClearance: CGFloat? {
+        switch path.last {
+        case nil: nil
+        case .market(let ticker)?: model.bannerClearances["market.\(ticker)"] ?? 0
+        case .ticket?: model.bannerClearances["ticket"] ?? 0
+        case .position(let id)?: model.bannerClearances["position.\(id)"] ?? 0
+        }
     }
 
     @ViewBuilder
@@ -205,9 +205,9 @@ struct RootView: View {
                     stale: model.isStale,
                     lastUpdate: model.lastUpdate,
                     back: { path.removeLast() },
-                    trade: { path.append(.ticket(ticker, $0)) }
+                    trade: { path.append(.ticket(ticker, $0)) },
+                    reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
                 )
-                .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
             }
         case .ticket(let ticker, let direction):
             if let market = model.market(ticker) {
@@ -234,7 +234,6 @@ struct RootView: View {
             PositionDetailView(
                 model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer
             )
-            .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
         }
     }
 

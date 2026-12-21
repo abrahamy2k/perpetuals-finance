@@ -134,6 +134,9 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     public let leverageRow: String
     /// `Danger → Caution · under 5%`: row labels, so Caution keeps its threshold; Safe is the plain word.
     public let stateRow: String
+    /// The two halves of the State row, each drawn in its own state's style (Danger keeps triangle and colour).
+    public let stateBefore: String
+    public let stateAfter: String
     /// Safe's rule, only with Reach Safe chosen.
     public let safeRule: String?
 
@@ -147,7 +150,9 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
         leverageRow =
             NumberFormat.effectiveLeverage(result.before.effectiveLeverage) + " \u{2192} "
             + NumberFormat.effectiveLeverage(after.effectiveLeverage)
-        stateRow = (result.before.assessment.rowLabel ?? "Safe") + " \u{2192} " + (after.assessment.rowLabel ?? "Safe")
+        stateBefore = result.before.assessment.rowLabel ?? "Safe"
+        stateAfter = after.assessment.rowLabel ?? "Safe"
+        stateRow = stateBefore + " \u{2192} " + stateAfter
         safeRule = reachSafeChosen ? TicketCopy.safeRule : nil
     }
 }

@@ -64,6 +64,7 @@ struct PositionDetailView: View {
                 .padding(.bottom, Spacing.s24)
             }
             .scrollIndicators(.hidden)
+            .bannerScrollSpace()
             if model.isStale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
             HStack(spacing: Spacing.s12) {
                 Button("Add margin") { sheet = .addMargin }
@@ -76,6 +77,10 @@ struct PositionDetailView: View {
             .disabled(model.isStale)
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
+            // A confirmation floats 8 pt above this pinned row; the row itself never moves (v2.4).
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+                model.bannerClearances["position.\(positionID)"] = $0
+            }
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)

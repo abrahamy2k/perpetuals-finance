@@ -15,7 +15,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Stack: Swift package, app target, tooling, CI | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: Home (Default, Danger, $0), Send USDC, New trade, market detail, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | Built on `feat/home-ui`, with UI tests and Simulator screenshots in CI |
+| Interface: Home (Default, Danger, $0), Send USDC, New trade, market detail, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | Written on `feat/home-ui`. The app was last built, tested and captured on macOS at commit 2dac490; the interface changes since then have not been compiled |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
 The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
@@ -35,9 +35,13 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 245 tests, 0 failures, including all 523 shared test vectors.
-* CI runs 40 UI tests on the iPhone 17 Pro Simulator, including the system accessibility audit on every main screen, and exports a screenshot of each state.
-* CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
+What runs at the head of `feat/home-ui`:
+* `TradingCore` and its tests, built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 246 tests, 0 failures. Every one of the 525 shared test vectors is asserted, and the coverage test fails if any case is skipped or mismatched.
+* swift-format and SwiftLint in strict mode, with no findings; the vectors and coin asset checks.
+
+What does not run at the moment:
+* The CI workflow below has not run since commit 2dac490, so nothing has been built on macOS since then. That covers the app target, the `DesignSystem` target in Swift 6 mode, the UI tests, the accessibility audit and the Simulator screenshots. The interface code written after 2dac490 has been reviewed by reading only.
+* At 2dac490 the macOS job built the app and ran the UI tests on the iPhone 17 Pro Simulator, including the system accessibility audit, and exported a screenshot of each state.
 
 ## Structure
 
@@ -121,7 +125,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-CI runs on every push to any branch and on every pull request, in three jobs:
+The workflow is set to run on every push to any branch and on every pull request, in three jobs (it has not run since 2dac490, see above):
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
@@ -133,7 +137,7 @@ CI runs on every push to any branch and on every pull request, in three jobs:
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 523 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 525 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.

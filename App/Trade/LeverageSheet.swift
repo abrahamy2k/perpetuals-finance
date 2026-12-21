@@ -181,6 +181,8 @@ struct DistanceMeter: View {
 struct MeterLine: View {
     let fraction: Decimal
     let state: RiskState
+    /// The reading before a change, drawn as a hollow 6 pt ring on the same track (Add margin preview).
+    var before: (fraction: Decimal, state: RiskState)?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -206,6 +208,13 @@ struct MeterLine: View {
                     .fill(danger ? Color.riskDanger : Color.textPrimary)
                     .frame(width: 2, height: danger ? 16 : 12)
                     .offset(y: mid - (danger ? 8 : 6))
+                if let before {
+                    let beforeX = max(3, width * CGFloat(NSDecimalNumber(decimal: before.fraction).doubleValue))
+                    Circle()
+                        .stroke(Self.color(before.state), lineWidth: 1.5)
+                        .frame(width: 6, height: 6)
+                        .offset(x: beforeX - 3, y: mid - 3)
+                }
                 Circle()
                     .fill(Color.textPrimary)
                     .frame(width: 6, height: 6)
@@ -214,6 +223,15 @@ struct MeterLine: View {
             }
         }
         .accessibilityHidden(true)
+    }
+
+    /// The before ring's colour follows its state: Danger in risk colour, Caution grey, Safe white.
+    static func color(_ state: RiskState) -> Color {
+        switch state {
+        case .danger: .riskDanger
+        case .caution: .textSecondary
+        case .safe: .textPrimary
+        }
     }
 }
 

@@ -178,10 +178,7 @@ struct ReviewSheet: View {
 
     @ViewBuilder private var secondPositionNotice: some View {
         if let secondPosition {
-            Text(secondPosition)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-                .frame(maxWidth: .infinity, alignment: .leading)
+            InlineNotice(text: secondPosition, identifier: "review.secondPosition")
         }
     }
 

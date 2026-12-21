@@ -89,13 +89,6 @@ struct OrderTicketView: View {
                     }
                     TicketRows(model: model, showsLeverage: $showsLeverage, showsAutoClose: $showsAutoClose)
                         .padding(.top, Spacing.s16)
-                    if let notice = model.secondPosition {
-                        Text(notice)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondaryStrong)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("ticket.secondPosition")
-                    }
                 }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, model.isLimit ? Spacing.s16 : Spacing.s24)
@@ -115,7 +108,7 @@ struct OrderTicketView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s12)
             .padding(.bottom, Spacing.s8)
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) { session.bannerClearance = $0 }
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { session.bannerClearances["ticket"] = $0 }
             .background(alignment: .top) {
                 LinearGradient(
                     colors: [Color.bgCanvas.opacity(0), Color.bgRaised], startPoint: .top, endPoint: .center
@@ -131,7 +124,7 @@ struct OrderTicketView: View {
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
-        .onDisappear { session.bannerClearance = 0 }
+        .onDisappear { session.bannerClearances["ticket"] = nil }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }
@@ -353,6 +346,11 @@ private struct TicketRows: View {
             .accessibilityValue(NumberFormat.dollars(other))
             .accessibilityHint("Type the \(model.mode == .margin ? "size" : "margin") instead")
             .accessibilityIdentifier("ticket.switch")
+
+            // The second position notice sits between Size and Auto close (Figma 1737:11786).
+            if let notice = model.secondPosition {
+                InlineNotice(text: notice, identifier: "ticket.secondPosition").padding(.vertical, Spacing.s8)
+            }
 
             HStack {
                 Text("Auto close").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)

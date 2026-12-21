@@ -97,6 +97,7 @@ struct PositionsView: View {
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
+        .bannerScrollSpace()
     }
 
     /// Two positions in one market and side read apart: `Entry $182.40 · 2h ago`.

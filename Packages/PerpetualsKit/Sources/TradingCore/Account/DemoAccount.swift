@@ -40,7 +40,10 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var positions: [Position]
     public private(set) var orders: [LimitOrder]
     /// Newest first.
-    public private(set) var history: [ActivityEntry]
+    /// Every event in recording order, oldest recorded first.
+    private var log: [ActivityEntry]
+    /// Newest first by event time; equal times put the later recorded event first (flows.md §7 v2.4).
+    public var history: [ActivityEntry] { Self.newestFirst(log) }
     /// How each position that is gone ended, by its identifier.
     public private(set) var closed: [String: ClosedSummary] = [:]
     /// When each position opened, for telling two positions in one market apart.
@@ -59,13 +62,14 @@ public struct DemoAccount: Hashable, Sendable {
         "demo-sol-long": 48 * 3_600, "demo-eth-short": 26 * 3_600, "demo-doge-long": 48 * 3_600,
     ]
 
-    /// Every activity list is newest first, sorted by event time; equal times keep the later recorded event first.
+    /// Every activity list is newest first, sorted by event time. `entries` is in recording order, so on equal
+    /// times the later index, the later recorded event, comes first, as the shared vector and web do.
     static func newestFirst(_ entries: [ActivityEntry]) -> [ActivityEntry] {
         entries.enumerated()
             .sorted { lhs, rhs in
                 let left = lhs.element.at ?? .distantPast
                 let right = rhs.element.at ?? .distantPast
-                return left == right ? lhs.offset < rhs.offset : left > right
+                return left == right ? lhs.offset > rhs.offset : left > right
             }
             .map(\.element)
     }
@@ -101,12 +105,11 @@ public struct DemoAccount: Hashable, Sendable {
         for position in positions {
             openedAt[position.id] = now.addingTimeInterval(-(Self.seededOpenAges[position.id] ?? 0))
         }
-        self.history = Self.newestFirst(
-            history.map { entry in
-                var dated = entry
-                if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
-                return dated
-            })
+        log = history.map { entry in
+            var dated = entry
+            if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
+            return dated
+        }
     }
 
     private mutating func record(
@@ -115,7 +118,7 @@ public struct DemoAccount: Hashable, Sendable {
         let entry = ActivityEntry(
             id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(), positionID: positionID
         )
-        history = Self.newestFirst([entry] + history)
+        log.append(entry)
     }
 
     public var account: Account { Account(available: available) }
@@ -315,7 +318,7 @@ public struct DemoAccount: Hashable, Sendable {
         available = quote.availableAfter
         var entry = quote.activity
         entry.at = Date()
-        history.insert(entry, at: 0)
+        log.append(entry)
     }
 }
 

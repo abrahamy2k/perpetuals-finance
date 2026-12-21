@@ -97,6 +97,7 @@ struct WalletView: View {
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
+        .bannerScrollSpace()
     }
 
     private func action(_ title: String, icon: String, enabled: Bool, run: @escaping () -> Void) -> some View {

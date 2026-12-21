@@ -194,6 +194,24 @@ final class StudyFixesTests: XCTestCase {
         keepScreenshot(named: "wallet-addfunds-banner")
     }
 
+    /// Brief 18 N3 on P2 (CTO H2): the banner floats above the pinned Add margin and Close row, which stays put.
+    @MainActor
+    func testBannerOnPositionKeepsTheActionsStill() {
+        let app = launch()
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        let close = app.buttons["position.close"]
+        XCTAssertTrue(close.waitForExistence(timeout: 5))
+        let before = close.frame
+        close.tap()
+        app.buttons["close.confirm"].tap()
+        let banner = app.buttons["banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        XCTAssertEqual(close.frame, before)
+        XCTAssertLessThan(banner.frame.maxY, close.frame.minY)
+        keepScreenshot(named: "position-closed-part-banner")
+    }
+
     /// Brief 18 item 4: two open SOL longs read the count.
     @MainActor
     func testThirdPositionNoticeCounts() {

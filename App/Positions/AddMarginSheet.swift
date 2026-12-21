@@ -98,6 +98,7 @@ struct AddMarginSheet: View {
     @ViewBuilder private var chips: some View {
         let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules)
         if !chips.isEmpty {
+            // Left aligned with an 8 pt gap (design-system.md §17.3).
             HStack(spacing: Spacing.s8) {
                 ForEach(chips, id: \.title) { chip in
                     let selected = chosenChip == chip.title
@@ -117,6 +118,7 @@ struct AddMarginSheet: View {
                     .accessibilityIdentifier("addMargin.chip.\(chip.title)")
                 }
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -190,7 +192,11 @@ private struct AfterCard: View {
                     }
                     .foregroundStyle(after.state == .danger ? Color.riskDanger : Color.textSecondary)
                 }
-                MeterLine(fraction: after.meter.fraction, state: after.state).frame(height: 12)
+                MeterLine(
+                    fraction: after.meter.fraction, state: after.state,
+                    before: (PositionReading(snapshot: result.before).meter.fraction, result.before.assessment.state)
+                )
+                .frame(height: 12)
                 Text(copy.liquidationLine).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
             }
             .padding(Spacing.s16)
@@ -211,7 +217,48 @@ private struct AfterCard: View {
                     .accessibilityIdentifier("addMargin.safeRule")
             }
             FigureRow(label: "Leverage", value: copy.leverageRow)
-            FigureRow(label: "State", value: copy.stateRow).accessibilityIdentifier("addMargin.stateRow")
+            StateChangeRow(
+                before: copy.stateBefore, beforeState: result.before.assessment.state,
+                after: copy.stateAfter, afterState: result.after.assessment.state
+            )
+            .accessibilityLabel("State, \(copy.stateRow)")
+            .accessibilityIdentifier("addMargin.stateRow")
         }
+    }
+}
+
+/// The State row (design-system.md §17.3): each side in its own style. Danger keeps its 12 pt triangle and
+/// risk colour; Caution is grey with its threshold; Safe is the plain word.
+private struct StateChangeRow: View {
+    let before: String
+    let beforeState: RiskState
+    let after: String
+    let afterState: RiskState
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline) {
+            Text("State").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
+            Spacer(minLength: Spacing.s12)
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
+                word(before, beforeState)
+                Text("\u{2192}").foregroundStyle(Color.textSecondary)
+                word(after, afterState)
+            }
+            .textStyle(.widePrice)
+            .lineLimit(1)
+        }
+        .accessibilityElement(children: .ignore)
+    }
+
+    @ViewBuilder private func word(_ text: String, _ state: RiskState) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
+            if state == .danger {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            Text(text)
+        }
+        .foregroundStyle(MeterLine.color(state))
     }
 }

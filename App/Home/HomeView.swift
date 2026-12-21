@@ -40,6 +40,7 @@ struct HomeView: View {
             .background(alignment: .top) { HomeBackground() }
         }
         .scrollIndicators(.hidden)
+        .bannerScrollSpace()
     }
 }
 
@@ -85,9 +86,10 @@ private struct BalanceHeader: View {
                 .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
             }
             if let availableText, !isHidden {
+                // Wide/Label in text/secondary (design-system.md §17).
                 Text(availableText)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondaryStrong)
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textSecondary)
                     .accessibilityIdentifier("home.available")
             }
         }
@@ -190,9 +192,9 @@ private struct SafetyLineView: View {
                         .foregroundStyle(Color.riskDanger)
                         .accessibilityHidden(true)
                 }
-                // Home v7 Danger (Figma 1473:5272): the ticker in SemiBold, then the distance, on one line.
+                // Danger (Figma 1473:5272): the ticker in SemiBold. Caution (1737:2541): one Wide/Label run.
                 Text(line.ticker)
-                    .textStyle(.wideCardTitle)
+                    .textStyle(line.state == .danger ? .wideCardTitle : .wideLabel)
                     .foregroundStyle(line.state == .danger ? Color.textPrimary : Color.textSecondary)
                 Text(line.distanceText)
                     .textStyle(.wideLabel)

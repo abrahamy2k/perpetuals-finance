@@ -133,12 +133,16 @@ final class HomeModel {
 
     /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
     private(set) var banner: ConfirmationBanner?
-    /// Height of a pinned bottom bar on a screen without the dock (the ticket's Review bar), so a confirmation
-    /// banner floats 8 pt above it (flows.md §6 v2.4).
-    var bannerClearance: CGFloat = 0
+    /// Heights of pinned bottom bars on screens without the dock (the ticket's Review bar, P2's Add margin and
+    /// Close, Market detail's Long and Short), by screen, so a confirmation floats 8 pt above them (v2.4).
+    var bannerClearances: [String: CGFloat] = [:]
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
 
+    /// Counts confirmations, so each one, even a repeat of the same text, gets its own banner identity.
+    private(set) var bannerSerial = 0
+
     func show(_ banner: ConfirmationBanner) {
+        bannerSerial += 1
         self.banner = banner
         bannerTask?.cancel()
         bannerTask = Task { [weak self] in

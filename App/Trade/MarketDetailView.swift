@@ -13,6 +13,8 @@ struct MarketDetailView: View {
     var lastUpdate = Date()
     let back: () -> Void
     let trade: (Direction) -> Void
+    /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
+    var reportClearance: (CGFloat) -> Void = { _ in }
 
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
@@ -42,6 +44,7 @@ struct MarketDetailView: View {
                 .padding(.bottom, Spacing.s24)
             }
             .scrollIndicators(.hidden)
+            .bannerScrollSpace()
 
             if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
             ViewThatFits(in: .horizontal) {
@@ -52,6 +55,7 @@ struct MarketDetailView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s8)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportClearance($0) }
         }
         .background(alignment: .top) {
             Image("Home/bg2")

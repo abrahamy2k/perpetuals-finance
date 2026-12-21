@@ -100,6 +100,12 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAmountInput() }
     }
 
+    /// Brief 18: chip order, the Add margin preview, activity order and ownership, Auto close on the margin now,
+    /// and the count aware and margin added copy.
+    func testRound2() throws {
+        try run { $0.runRound2() }
+    }
+
     func testFeed() throws {
         try run { $0.runFeed() }
     }
@@ -120,8 +126,10 @@ final class SharedVectorsTests: XCTestCase {
     }
 
     /// Every case in the file is run and compares at least one value, and the number of cases matches the file's count.
+    /// The pass asserts as it goes, so a section that is run but has no asserting test of its own still fails here
+    /// on any mismatch: no section can be covered without being asserted.
     func testEveryVectorIsCovered() throws {
-        let runner = try VectorRunner(asserting: false)
+        let runner = try VectorRunner(asserting: true)
         runner.runAll()
         let ids = runner.vectors.vectorIds
         XCTAssertEqual(ids.count, runner.vectors["count"].int)
