@@ -335,6 +335,8 @@ private struct ChartReferenceLayer: View {
     let references: ChartReferences
     let y: (Double) -> CGFloat
 
+    @Environment(\.displayPreferences) private var preferences
+
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
@@ -363,7 +365,9 @@ private struct ChartReferenceLayer: View {
     }
 
     @ViewBuilder private func liquidation(width: CGFloat, height: CGFloat) -> some View {
-        let color = references.isDanger ? Color.riskDanger : Color.textSecondary
+        // risk/danger is heat/500 #FF6A2B (heat/400 under Increase Contrast), only in Danger; grey otherwise.
+        let danger = preferences.increaseContrast ? Color.riskDangerIncreasedContrast : Color.riskDanger
+        let color = references.isDanger ? danger : Color.textSecondary
         if let edge = references.scale.edgeLabel {
             Text(edge)
                 .textStyle(.wideCaption)

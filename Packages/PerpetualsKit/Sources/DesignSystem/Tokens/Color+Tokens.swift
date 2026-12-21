@@ -135,6 +135,8 @@ extension Color {
     public static let riskSafe = Palette.whiteA64
     public static let riskCaution = Palette.whiteA64
     public static let riskDanger = Palette.heat500
+    /// risk/danger in the "Dark, Increase Contrast" mode: heat/400 (design-system.md, Increase Contrast).
+    public static let riskDangerIncreasedContrast = Palette.heat400
     /// The meter line and ticks.
     public static let riskTrack = Palette.whiteA14
     public static let riskTick = Palette.whiteA64
