@@ -160,6 +160,11 @@ public struct CloseEstimate: Hashable, Sendable {
         grossPnL.cents - fee.cents - openFee.cents
     }
 
+    /// The Close sheet's fees row, so the sheet adds up (gross − fees = result after fees): the close fee now plus
+    /// the closed share of the open fee, each in cents. SOL 50%: $0.09 + $0.09 = $0.18.
+    public var feesOpenAndClose: Decimal { fee.cents + openFee.cents }
+    public static let feesLabel = "Fees, open and close"
+
     /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
     public var confirmTitle: String {
         "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"

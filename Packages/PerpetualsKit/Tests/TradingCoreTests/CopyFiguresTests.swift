@@ -169,6 +169,10 @@ final class CopyFiguresTests: XCTestCase {
         XCTAssertEqual(
             NumberFormat.signedDollars(sol.closeEstimate(share: .exact("0.5"), rules: rules).resultAfterFees), "+$4.24")
         XCTAssertEqual(NumberFormat.signedDollars(sol.closeEstimate(share: 1, rules: rules).resultAfterFees), "+$8.49")
+        // The sheet adds up: gross +$4.42 − fees, open and close $0.18 = +$4.24.
+        let half = sol.closeEstimate(share: .exact("0.5"), rules: rules)
+        XCTAssertEqual(NumberFormat.dollars(half.feesOpenAndClose), "$0.18")
+        XCTAssertEqual(half.grossPnL.cents - half.feesOpenAndClose, half.resultAfterFees)
     }
 
     /// Account line: "available $1,950.14 · margin in positions $420.00 · unrealised PnL −$78.39 ·

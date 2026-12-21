@@ -38,6 +38,11 @@ extension VectorRunner {
             expectScaled(estimate.resultAfterFees, expected["result"], "\(id) result")
             expect(NumberFormat.signedDollars(estimate.resultAfterFees), expected["display"].text, "\(id) display")
             expect(estimate.confirmTitle, expected["button"].text, "\(id) button")
+            expectScaled(estimate.feesOpenAndClose, expected["fees"], "\(id) fees")
+            expect(
+                "\(CloseEstimate.feesLabel) \(NumberFormat.dollars(estimate.feesOpenAndClose))",
+                expected["feesRow"].text,
+                "\(id) feesRow")
             expectScaled(estimate.cashBack, expected["returned"], "\(id) returned")
             expect(NumberFormat.dollars(estimate.cashBack), expected["returnedDisplay"].text, "\(id) returnedDisplay")
             // The account's history row (and the summary, on a full close) carry the same result.

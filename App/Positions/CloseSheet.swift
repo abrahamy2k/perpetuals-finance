@@ -82,8 +82,10 @@ struct CloseSheet: View {
                         }
                     }
                     VStack(spacing: Spacing.s12) {
+                        // Fees first, then the result they leave, so the sheet adds up (flows.md §8).
+                        FigureRow(
+                            label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
                         FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(net))
-                        FigureRow(label: "Fee", value: NumberFormat.dollars(estimate.fee))
                         if share < 1 {
                             FigureRow(
                                 label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
