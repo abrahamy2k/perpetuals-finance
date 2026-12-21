@@ -76,53 +76,17 @@ struct RootView: View {
             )
         ) {
             NavigationStack(path: $path) {
-                ZStack {
-                    Color.bgCanvas.ignoresSafeArea()
-                    switch selection {
-                    case .home:
-                        HomeView(
-                            overview: model.overview, perform: perform,
-                            openPosition: { path.append(.position($0)) },
-                            slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
-                            lastUpdate: model.lastUpdate, retry: model.retry,
-                            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
-                            viewAway: { slot in
-                                if case .away(let event) = slot {
-                                    model.markSeen(event.id)
-                                    path.append(.position(event.id))
-                                } else {
-                                    model.markSeen()
-                                    selection = .positions
-                                }
+                tabContent
+                    .toolbar(.hidden, for: .navigationBar)
+                    .safeAreaInset(edge: .bottom, spacing: 0) {
+                        Dock(selection: $selection) { picking = true }
+                            .onGeometryChange(for: CGFloat.self) {
+                                $0.size.height
+                            } action: {
+                                dockHeight = $0
                             }
-                        )
-                    case .markets:
-                        MarketsView(
-                            markets: model.allMarkets,
-                            feed: model.feed,
-                            lastUpdate: model.lastUpdate,
-                            retry: model.retry,
-                            open: { path.append(.market($0)) }
-                        )
-                    case .positions:
-                        PositionsView(
-                            model: model, openPosition: { path.append(.position($0)) },
-                            openPending: { path.append(.pending($0)) }
-                        )
-                    case .wallet:
-                        WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
                     }
-                }
-                .toolbar(.hidden, for: .navigationBar)
-                .safeAreaInset(edge: .bottom, spacing: 0) {
-                    Dock(selection: $selection) { picking = true }
-                        .onGeometryChange(for: CGFloat.self) {
-                            $0.size.height
-                        } action: {
-                            dockHeight = $0
-                        }
-                }
-                .navigationDestination(for: TradeRoute.self, destination: destination)
+                    .navigationDestination(for: TradeRoute.self, destination: destination)
             }
             .sheet(isPresented: $picking, onDismiss: openPicked) {
                 MarketPickerSheet(
@@ -161,38 +125,13 @@ struct RootView: View {
         }
         // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
         // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
-        .overlay(alignment: .bottom) {
-            if let event = model.eventBanner {
-                EventBannerView(
-                    event: event,
-                    open: {
-                        model.markSeen(event.id)
-                        path.append(.position(event.id))
-                    },
-                    dismiss: model.dismissEvent
-                )
-                .id(event.id)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
-                .padding(.bottom, (bannerClearance ?? dockHeight) + Spacing.s8)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
-            } else if let banner = model.banner {
-                ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
-                    // A new identity per confirmation, so a replacing banner is announced again (M1).
-                    .id(model.bannerSerial)
-                    .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
-                    .padding(.bottom, (bannerClearance ?? dockHeight) + Spacing.s8)
-                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
-            }
-        }
+        .overlay(alignment: .bottom) { banners }
         // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
-        .environment(
-            \.dangerColor,
-            configuration.increaseContrast || contrast == .increased ? .riskDangerIncreasedContrast : .riskDanger
-        )
+        .environment(\.dangerColor, overlayDanger)
         .animation(.snappy, value: model.banner)
         .animation(.snappy, value: model.eventBanner)
         .environment(\.pricesStale, model.isStale)
-        .environment(\.bannerSpace, model.banner == nil && model.eventBanner == nil ? 0 : bannerHeight + Spacing.s8)
+        .environment(\.bannerSpace, bannerSpaceHeight)
         .onChange(of: selection, initial: true) { _, tab in model.isOnHome = tab == .home && path.isEmpty }
         .onChange(of: path) { _, new in
             model.isOnHome = selection == .home && new.isEmpty
@@ -234,6 +173,91 @@ struct RootView: View {
         pickedAfterSheet = nil
         // + and Home Trade go straight to the ticket, Long preselected and switchable (v2.5, Abraham).
         path.append(.ticket(ticker, .long))
+    }
+
+    private var tabContent: some View {
+        ZStack {
+            Color.bgCanvas.ignoresSafeArea()
+            switch selection {
+            case .home:
+                homeView
+            case .markets:
+                MarketsView(
+                    markets: model.allMarkets,
+                    feed: model.feed,
+                    lastUpdate: model.lastUpdate,
+                    retry: model.retry,
+                    open: { path.append(.market($0)) }
+                )
+            case .positions:
+                PositionsView(
+                    model: model, openPosition: { path.append(.position($0)) },
+                    openPending: { path.append(.pending($0)) }
+                )
+            case .wallet:
+                WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
+            }
+        }
+    }
+
+    private var homeView: some View {
+        HomeView(
+            overview: model.overview, perform: perform,
+            openPosition: { path.append(.position($0)) },
+            slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
+            lastUpdate: model.lastUpdate, retry: model.retry,
+            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
+            viewAway: { viewAway($0) }
+        )
+    }
+
+    private func viewAway(_ slot: HomeSlot) {
+        if case .away(let event) = slot {
+            model.markSeen(event.id)
+            path.append(.position(event.id))
+        } else {
+            model.markSeen()
+            selection = .positions
+        }
+    }
+
+    @ViewBuilder private var banners: some View {
+        if let event = model.eventBanner {
+            EventBannerView(
+                event: event,
+                open: {
+                    model.markSeen(event.id)
+                    path.append(.position(event.id))
+                },
+                dismiss: model.dismissEvent
+            )
+            .id(event.id)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
+            .padding(.bottom, bannerBottom)
+            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+        } else if let banner = model.banner {
+            ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
+                // A new identity per confirmation, so a replacing banner is announced again (M1).
+                .id(model.bannerSerial)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
+                .padding(.bottom, bannerBottom)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+        }
+    }
+
+    private var bannerBottom: CGFloat {
+        let clearance: CGFloat = bannerClearance ?? dockHeight
+        return clearance + Spacing.s8
+    }
+
+    private var overlayDanger: Color {
+        let increased: Bool = configuration.increaseContrast || contrast == .increased
+        return increased ? Color.riskDangerIncreasedContrast : Color.riskDanger
+    }
+
+    private var bannerSpaceHeight: CGFloat {
+        let showing: Bool = model.banner != nil || model.eventBanner != nil
+        return showing ? bannerHeight + Spacing.s8 : 0
     }
 
     /// The pinned bar under the top screen of the stack, or nil on a tab root where the dock is.
