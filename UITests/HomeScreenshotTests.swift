@@ -51,7 +51,16 @@ final class HomeScreenshotTests: XCTestCase {
         keepScreenshot(named: "home-caution-ax5")
         app.terminate()
         app = launch(state: "standard", extra: ax5 + ["-feed", "stale"])
-        XCTAssertTrue(app.descendants(matching: .any)["home.safetyLine"].waitForExistence(timeout: 10))
+        let delayed = app.descendants(matching: .any)["home.safetyLine"]
+        XCTAssertTrue(delayed.waitForExistence(timeout: 10))
+        // At AX5 the status banner and header push the line below the fold: scroll until it is fully on screen.
+        let fold = app.windows.firstMatch.frame.maxY - 120
+        var swipes = 0
+        while delayed.frame.maxY > fold, swipes < 4 {
+            app.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        XCTAssertLessThanOrEqual(delayed.frame.maxY, fold)
         keepScreenshot(named: "home-delayed-ax5")
         app.terminate()
         app = launch(state: "standard", extra: ax5 + ["-mark", "DOGE=0.2100"])

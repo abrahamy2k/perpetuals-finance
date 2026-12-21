@@ -50,7 +50,8 @@ struct ChartReferenceLayer: View {
                             Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                         )
                         .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
-                        .offset(x: plot, y: line - 16)
+                        // Centred on its gridline in the gutter, held inside the chart at the top and bottom.
+                        .offset(x: plot, y: min(max(line - 8, 0), proxy.size.height - 16))
                 }
                 let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
                 // Lines stop 8 pt before the price gutter (Figma 1770:12708).

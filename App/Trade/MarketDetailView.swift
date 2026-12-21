@@ -306,7 +306,8 @@ struct PriceChart: View {
 
     private func normalised(in size: CGSize) -> [CGPoint] {
         guard values.count > 1 else { return [] }
-        let width = references == nil ? size.width * 0.8 : max(0, size.width - Self.labelGutter - 4)
+        // The series and its dot end 12 pt before the price gutter, so no label sits on the line (as on web).
+        let width = references == nil ? size.width * 0.8 : max(0, size.width - Self.labelGutter - 12)
         return values.enumerated().map { index, value in
             CGPoint(x: width * CGFloat(index) / CGFloat(values.count - 1), y: y(value, in: size))
         }

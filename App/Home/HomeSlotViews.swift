@@ -22,7 +22,12 @@ struct AwayLineView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s8))
             : AnyLayout(HStackLayout(spacing: Spacing.s8))
         return layout {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            // At accessibility sizes the triangle sits above the text, so the text wraps across the full width.
+            let inner =
+                typeSize.isAccessibilitySize
+                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s4))
+                : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s8))
+            inner {
                 if isLiquidation {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 16, weight: .semibold))

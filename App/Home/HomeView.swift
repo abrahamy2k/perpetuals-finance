@@ -284,26 +284,39 @@ private struct SafetyLineView: View {
         .accessibilityIdentifier("home.safetyLine")
     }
 
-    private func text(delayed: Bool) -> some View {
+    @ViewBuilder private func text(delayed: Bool) -> some View {
         let danger = line.state == .danger
-        return HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            if danger {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(dangerColor)
-                    .accessibilityHidden(true)
+        let distance = line.distanceText + (delayed ? ", delayed" : "")
+        if typeSize.isAccessibilitySize {
+            // At accessibility sizes the triangle sits above, and the ticker and distance are one text that
+            // wraps only between words, across the full width.
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                if danger { triangle }
+                Text(line.ticker + " " + distance)
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
-            // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: one Wide/Label run.
-            Text(line.ticker)
-                .textStyle(danger ? .wideCardTitle : .wideLabel)
-                .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
-            // One line at standard sizes; at accessibility sizes it wraps and is never cut.
-            Text(line.distanceText + (delayed ? ", delayed" : ""))
-                .textStyle(.wideLabel)
-                .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
-                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.9)
-                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                if danger { triangle }
+                // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: Wide/Label.
+                Text(line.ticker)
+                    .textStyle(danger ? .wideCardTitle : .wideLabel)
+                    .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
+                Text(distance)
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+            }
         }
+    }
+
+    private var triangle: some View {
+        Image(systemName: "exclamationmark.triangle.fill")
+            .font(.system(size: 16, weight: .semibold))
+            .foregroundStyle(dangerColor)
+            .accessibilityHidden(true)
     }
 }
