@@ -64,7 +64,7 @@ public struct ClosedSummary: Hashable, Sendable {
                 + "Your other funds were not affected."
         default:
             let back = NumberFormat.dollars(returned)
-            return "Result \(NumberFormat.signedDollars(result)) after fees. \(back) returned to available."
+            return "Result \(NumberFormat.signedDollars(result)) after fees. \(back) back to available."
         }
     }
 }

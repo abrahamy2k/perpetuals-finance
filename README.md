@@ -135,6 +135,47 @@ The workflow is set to run on every push to any branch and on every pull request
   * the tests.
 * **macOS** (Xcode 26.6): the package tests, the app build and every test on an iOS Simulator (iPhone 17 Pro, 402 × 874 pt, the size of the Figma frames). The UI tests keep a screenshot of each Home state; CI exports them from the result bundle and uploads them as the `simulator-screenshots` artifact.
 
+## Running the iOS delta round on a Mac
+
+The app has not been built on macOS since commit 2dac490, so every interface change after it waits for one run on a
+Mac. `scripts/mac-delta-round.sh` runs the same steps as the CI macOS job, on Xcode 26.6 with XcodeGen 2.49.1, and
+writes everything to `delta-round/`:
+
+```sh
+brew install xcodegen swiftlint     # once; check xcodegen --version reads 2.49.1
+scripts/mac-delta-round.sh          # checks, project, core tests, build, unit and UI tests, audit, captures
+scripts/mac-delta-round.sh audit    # the accessibility audit only (AccessibilityAuditTests)
+```
+
+What it does, in order:
+1. The checks: vectors against their SHA-256, coin marks against their sources, one Danger colour, SwiftLint and
+   swift-format in strict mode.
+2. `xcodegen generate`, then `swift test` on the package.
+3. Picks the iPhone 17 Pro Simulator (402 × 874 pt, the Figma frame size) or the first iPhone, and sets the status
+   bar to 9:41 with full bars.
+4. `xcodebuild build`, then `xcodebuild test` with a result bundle: the unit tests, every UI test and the system
+   accessibility audit (`AccessibilityAuditTests.testAuditEveryMainScreen` and `testVoiceOverOrderOnHome`).
+5. Exports every kept screenshot from the result bundle to `delta-round/captures/` and lists them in
+   `captures.txt`.
+
+The same commands by hand:
+
+```sh
+xcodegen generate
+swift test --package-path Packages/PerpetualsKit --parallel
+xcodebuild build -project Perpetuals.xcodeproj -scheme Perpetuals \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -resultBundlePath delta-round/Tests.xcresult \
+  CODE_SIGNING_ALLOWED=NO
+xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
+  -only-testing:PerpetualsUITests/AccessibilityAuditTests CODE_SIGNING_ALLOWED=NO
+xcrun xcresulttool export attachments --path delta-round/Tests.xcresult --output-path delta-round/captures
+```
+
+The captures the UI tests keep (88): `home-away-liquidated`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `markets-1-list`, `markets-detail-stale`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `nav-home-to-position-back`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-closed-part-banner`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-cancel-dialog`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-pending-order`, `positions-row-short-label`, `positions-stale`, `positions-with-orders`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-amount-above-available`, `send-amount-max`, `send-result-rejected`, `send-result-unknown`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-price-moved`, `trade-review-rejected`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-limit`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-reserved-for-orders`.
+
 ## Shared test vectors
 
 The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 619 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
