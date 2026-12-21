@@ -207,6 +207,7 @@ struct AddMarginSheet: View {
 /// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
 /// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
+    @Environment(\.dangerColor) private var dangerColor
     /// The position now, shown before any amount is chosen.
     let now: PositionSnapshot
     /// The fresh recompute for a valid amount; nil while nothing valid is typed.
@@ -236,7 +237,7 @@ private struct AfterCard: View {
                         }
                         Text(label).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
                     }
-                    .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textSecondary)
+                    .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondary)
                 }
                 // The hollow marker keeps the position now once an after reading is shown.
                 MeterLine(
@@ -279,6 +280,7 @@ private struct AfterCard: View {
 /// The State row (design-system.md §17.3): each side in its own style. Danger keeps its 12 pt triangle and
 /// risk colour; Caution is grey with its threshold; Safe is the plain word.
 private struct StateChangeRow: View {
+    @Environment(\.dangerColor) private var dangerColor
     let before: String
     let beforeState: RiskState
     let after: String
@@ -308,7 +310,7 @@ private struct StateChangeRow: View {
             }
             Text(text)
         }
-        .foregroundStyle(MeterLine.color(state))
+        .foregroundStyle(MeterLine.color(state, danger: dangerColor))
     }
 }
 

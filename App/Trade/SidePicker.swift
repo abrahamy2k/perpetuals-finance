@@ -1,5 +1,6 @@
 /// The note under the figures: an error, an Auto close problem or the Caution and Danger notice.
 struct TicketNote: View {
+    @Environment(\.dangerColor) private var dangerColor
     let text: String
     let isDanger: Bool
 
@@ -8,7 +9,7 @@ struct TicketNote: View {
             Text(text).fixedSize(horizontal: false, vertical: true)
         } icon: {
             Image(systemName: isDanger ? "exclamationmark.triangle.fill" : "info.circle")
-                .foregroundStyle(isDanger ? Color.riskDanger : Color.textPrimary)
+                .foregroundStyle(isDanger ? dangerColor : Color.textPrimary)
         }
         .textStyle(.wideCaption)
         .foregroundStyle(Color.textPrimary)

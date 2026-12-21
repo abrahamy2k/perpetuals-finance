@@ -50,6 +50,7 @@ struct RootView: View {
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.colorSchemeContrast) private var contrast
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -183,6 +184,11 @@ struct RootView: View {
                     .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
             }
         }
+        // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
+        .environment(
+            \.dangerColor,
+            configuration.increaseContrast || contrast == .increased ? .riskDangerIncreasedContrast : .riskDanger
+        )
         .animation(.snappy, value: model.banner)
         .animation(.snappy, value: model.eventBanner)
         .environment(\.pricesStale, model.isStale)

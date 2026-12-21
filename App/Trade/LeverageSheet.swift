@@ -86,6 +86,7 @@ struct LeverageSheet: View {
 /// The live reading on an opaque card: state word, distance figure, meter and liquidation price,
 /// 104 pt at Safe; the reason line adds 28 pt at Caution and Danger.
 private struct ReadingCard: View {
+    @Environment(\.dangerColor) private var dangerColor
     let reading: LeverageReading
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -141,7 +142,7 @@ private struct ReadingCard: View {
             }
             Text(reading.stateWord).textStyle(.bodyStrong)
         }
-        .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textPrimary)
+        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
         .id(reading.state)
         .transition(.opacity)
     }
@@ -168,6 +169,7 @@ struct DistanceMeter: View {
 /// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
 /// (0 to 20% of the mark). Only Danger takes colour and the taller line; Caution fills grey.
 struct MeterLine: View {
+    @Environment(\.dangerColor) private var dangerColor
     let fraction: Decimal
     let state: RiskState
     /// The reading before a change, drawn as a hollow 6 pt ring on the same track (Add margin preview).
@@ -189,18 +191,18 @@ struct MeterLine: View {
                 }
                 if state != .safe {
                     Rectangle()
-                        .fill(danger ? Color.riskDanger : Color.riskTick)
+                        .fill(danger ? dangerColor : Color.riskTick)
                         .frame(width: x, height: 2)
                         .offset(y: mid - 1)
                 }
                 Rectangle()
-                    .fill(danger ? Color.riskDanger : Color.textPrimary)
+                    .fill(danger ? dangerColor : Color.textPrimary)
                     .frame(width: 2, height: danger ? 16 : 12)
                     .offset(y: mid - (danger ? 8 : 6))
                 if let before {
                     let beforeX = max(3, width * CGFloat(NSDecimalNumber(decimal: before.fraction).doubleValue))
                     Circle()
-                        .stroke(Self.color(before.state), lineWidth: 1.5)
+                        .stroke(Self.color(before.state, danger: dangerColor), lineWidth: 1.5)
                         .frame(width: 6, height: 6)
                         .offset(x: beforeX - 3, y: mid - 3)
                 }
@@ -215,9 +217,9 @@ struct MeterLine: View {
     }
 
     /// The before ring's colour follows its state: Danger in risk colour, Caution grey, Safe white.
-    static func color(_ state: RiskState) -> Color {
+    static func color(_ state: RiskState, danger: Color) -> Color {
         switch state {
-        case .danger: .riskDanger
+        case .danger: danger
         case .caution: .textSecondary
         case .safe: .textPrimary
         }

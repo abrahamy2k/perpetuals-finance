@@ -215,6 +215,7 @@ private struct ActionButton: View {
 /// Wide/Label; Danger adds the 16 pt triangle in risk colour and the ticker in Wide/Card Title. The label names
 /// the state; the line is not a live region. While prices are delayed it says so and the whole line opens P2.
 private struct SafetyLineView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let line: HomeOverview.SafetyLine
     /// Set while prices are delayed for the account.
     let delayedSince: Date?
@@ -284,7 +285,7 @@ private struct SafetyLineView: View {
             if danger {
                 Image(systemName: "exclamationmark.triangle.fill")
                     .font(.system(size: 16, weight: .semibold))
-                    .foregroundStyle(Color.riskDanger)
+                    .foregroundStyle(dangerColor)
                     .accessibilityHidden(true)
             }
             // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: one Wide/Label run.

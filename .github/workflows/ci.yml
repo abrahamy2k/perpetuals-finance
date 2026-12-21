@@ -45,6 +45,8 @@ jobs:
         run: scripts/sync-vectors.sh --check
       - name: Verify the coin marks in the asset catalog against their licensed sources
         run: scripts/check-coin-assets.sh
+      - name: One Danger colour (risk/danger through the environment)
+        run: scripts/check-danger-colour.sh
       - name: Check formatting of the UI tests
         run: swift format lint --strict --recursive UITests
       - name: Build, tests included

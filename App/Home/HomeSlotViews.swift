@@ -5,6 +5,7 @@ import TradingCore
 /// Home's away event line (design-system.md §18.5): liquidated keeps the Danger triangle in risk colour; take
 /// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
 struct AwayLineView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let slot: HomeSlot
     let view: () -> Void
 
@@ -19,7 +20,7 @@ struct AwayLineView: View {
                 if isLiquidation {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.riskDanger)
+                        .foregroundStyle(dangerColor)
                         .accessibilityHidden(true)
                 }
                 Text(slot.text)

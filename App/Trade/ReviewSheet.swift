@@ -314,6 +314,7 @@ struct ReviewSheet: View {
 
 /// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
 private struct ReviewDistanceCard: View {
+    @Environment(\.dangerColor) private var dangerColor
     let reading: LeverageReading
 
     var body: some View {
@@ -325,7 +326,7 @@ private struct ReviewDistanceCard: View {
                     }
                     Text(reading.stateWord).textStyle(.bodyStrong)
                 }
-                .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textPrimary)
+                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
                 Spacer(minLength: Spacing.s8)
                 DistanceFigure(text: reading.distanceText, state: reading.state)
                 Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)

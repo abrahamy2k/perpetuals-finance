@@ -332,10 +332,9 @@ struct ChartReferences: Equatable {
 /// Gridlines with their prices, the dashed entry and the liquidation line or its edge label (design-system.md §19.3).
 /// No new colour: only the liquidation in Danger takes risk/danger.
 private struct ChartReferenceLayer: View {
+    @Environment(\.dangerColor) private var dangerColor
     let references: ChartReferences
     let y: (Double) -> CGFloat
-
-    @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
         GeometryReader { proxy in
@@ -365,9 +364,8 @@ private struct ChartReferenceLayer: View {
     }
 
     @ViewBuilder private func liquidation(width: CGFloat, height: CGFloat) -> some View {
-        // risk/danger is heat/500 #FF6A2B (heat/400 under Increase Contrast), only in Danger; grey otherwise.
-        let danger = preferences.increaseContrast ? Color.riskDangerIncreasedContrast : Color.riskDanger
-        let color = references.isDanger ? danger : Color.textSecondary
+        // risk/danger (heat/500, heat/400 under Increase Contrast) only in Danger; grey otherwise.
+        let color = references.isDanger ? dangerColor : Color.textSecondary
         if let edge = references.scale.edgeLabel {
             Text(edge)
                 .textStyle(.wideCaption)

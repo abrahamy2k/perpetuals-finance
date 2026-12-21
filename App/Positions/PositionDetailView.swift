@@ -311,6 +311,7 @@ struct PositionReading {
 
 /// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
 struct PositionDistanceCard: View {
+    @Environment(\.dangerColor) private var dangerColor
     let reading: PositionReading
 
     var body: some View {
@@ -325,7 +326,7 @@ struct PositionDistanceCard: View {
                 }
                 Text(reading.stateWord).textStyle(.bodyStrong)
             }
-            .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
             if let reason = reading.reasonText {
                 Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
@@ -342,6 +343,7 @@ struct PositionDistanceCard: View {
 
 /// How a position ended: Liquidated (the margin lost, nothing else), or Closed by take profit or stop loss.
 struct ClosedSummaryView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let summary: ClosedSummary
 
     var body: some View {
@@ -349,14 +351,14 @@ struct ClosedSummaryView: View {
         VStack(spacing: Spacing.s8) {
             Image(systemName: liquidated ? "exclamationmark.triangle.fill" : "checkmark")
                 .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(liquidated ? Color.riskDanger : Color.brandAccentSoft)
+                .foregroundStyle(liquidated ? dangerColor : Color.brandAccentSoft)
                 .frame(width: 52, height: 52)
                 .background(Color.surfaceTintStrongOpaque, in: Circle())
                 .padding(.bottom, Spacing.s8)
                 .accessibilityHidden(true)
             Text(summary.title)
                 .textStyle(.brandButton)
-                .foregroundStyle(liquidated ? Color.riskDanger : Color.textPrimary)
+                .foregroundStyle(liquidated ? dangerColor : Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
             if !liquidated && summary.kind != .closed {
                 Text("At \(NumberFormat.price(summary.price))").textStyle(.wideCaption).foregroundStyle(

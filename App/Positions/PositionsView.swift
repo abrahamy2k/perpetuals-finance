@@ -5,6 +5,7 @@ import TradingCore
 /// P1 Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first as calm text
 /// rows, pending limit orders with Cancel, then history.
 struct PositionsView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let model: HomeModel
     let openPosition: (String) -> Void
     /// Opens P2 Pending order for an order whose outcome is being checked.
@@ -78,7 +79,7 @@ struct PositionsView: View {
                                     VStack(alignment: .leading, spacing: Spacing.s2) {
                                         Text(summary.title).textStyle(.wideCardTitle)
                                             .foregroundStyle(
-                                                summary.kind == .liquidated ? Color.riskDanger : Color.textPrimary)
+                                                summary.kind == .liquidated ? dangerColor : Color.textPrimary)
                                         Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(
                                             Color.textSecondary)
                                     }
@@ -140,6 +141,7 @@ func base(_ symbol: String) -> String {
 /// A calm text row: market, side and leverage, PnL and return, then the distance and liquidation price.
 /// Caution is a grey word; only Danger takes colour and the triangle.
 struct PositionRowView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let row: PositionRow
     /// A third line when another position shares the market and side.
     var entryLine: String?
@@ -202,7 +204,7 @@ struct PositionRowView: View {
     private var distance: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
             if row.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(Color.riskDanger)
+                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(dangerColor)
                     .font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
             }
             Text(row.distanceText).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
@@ -217,7 +219,7 @@ struct PositionRowView: View {
             if let word = row.rowLabel {
                 Text("\u{00B7} " + word)
                     .textStyle(.wideChange)
-                    .foregroundStyle(row.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+                    .foregroundStyle(row.state == .danger ? dangerColor : Color.textSecondaryStrong)
                     // The row shows the short label; VoiceOver keeps the full one.
                     .accessibilityLabel(row.stateWord ?? word)
             }

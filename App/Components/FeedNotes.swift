@@ -112,6 +112,7 @@ struct InlineNotice: View {
 /// Banner / Event (design-system.md §18.5): a position the system closed while the person was elsewhere. Held until
 /// tapped (opens the position's summary) or swiped away. Liquidated carries the Danger triangle, the only colour.
 struct EventBannerView: View {
+    @Environment(\.dangerColor) private var dangerColor
     let event: AwayEvent
     let open: () -> Void
     let dismiss: () -> Void
@@ -122,7 +123,7 @@ struct EventBannerView: View {
                 Text(event.bannerText).fixedSize(horizontal: false, vertical: true)
             } icon: {
                 if event.kind == .liquidated {
-                    TablerIcon(name: "alert-triangle").foregroundStyle(Color.riskDanger)
+                    TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
                 } else {
                     TablerIcon(name: "circle-check")
                 }
