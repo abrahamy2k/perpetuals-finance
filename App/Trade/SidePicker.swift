@@ -1,3 +1,58 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// Segmented / Side (design-system.md §18.3, Abraham): Long or Short at the top of the ticket, built from the
+/// Market or Limit control. Normal width, sentence case, the selected word in the brand teal; no direction
+/// colour and no glyph, the word carries the side.
+struct SidePicker: View {
+    let direction: Direction
+    let choose: (Direction) -> Void
+
+    @Environment(\.displayPreferences) private var preferences
+
+    var body: some View {
+        HStack(spacing: 0) {
+            side("Long", .long)
+            side("Short", .short)
+        }
+        .padding(Spacing.s4)
+        .frame(height: 40)
+        .background(SegmentPaint.track(preferences), in: Capsule())
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("Side")
+    }
+
+    private func side(_ title: String, _ value: Direction) -> some View {
+        let selected = direction == value
+        return Button {
+            choose(value)
+        } label: {
+            Text(title)
+                .textStyle(.bodyStrong)
+                .foregroundStyle(selected ? Color.brandAccentSoft : Color.textSecondary)
+                .frame(maxWidth: .infinity, minHeight: 32)
+                .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
+                .contentShape(Rectangle().inset(by: -6))
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+        .accessibilityIdentifier("ticket.side.\(title)")
+    }
+}
+
+/// The track and thumb paints shared by Market or Limit and Long or Short, so the two read as one family;
+/// under Reduce Transparency both become opaque (design-system.md §18.9).
+enum SegmentPaint {
+    static func track(_ preferences: DisplayPreferences) -> Color {
+        preferences.reduceTransparency ? .surfaceTintStrongOpaque : .surfaceGlass
+    }
+
+    static func thumb(_ preferences: DisplayPreferences) -> Color {
+        preferences.reduceTransparency ? .bgRaised : .surfaceGlassStrong
+    }
+}
+
 /// The note under the figures: an error, an Auto close problem or the Caution and Danger notice.
 struct TicketNote: View {
     @Environment(\.dangerColor) private var dangerColor
