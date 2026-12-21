@@ -171,3 +171,36 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
         safeRule = reachSafeChosen ? TicketCopy.safeRule : nil
     }
 }
+
+/// The Add margin result (flows.md §5 F; proposal A, approved 21 Dec 2026): the room coming back on one line,
+/// "4.3% → 6.9% to liquidation", each figure in its state's style, then the headline, the rows and the note.
+public struct AddMarginResultCopy: Hashable, Sendable {
+    public let beforeFigure: String
+    public let afterFigure: String
+    /// `4.3% → 6.9% to liquidation`.
+    public let changeLine: String
+    /// `$50.00 added. Liquidation now $0.2060.`
+    public let headline: String
+    /// `PnL in dollars stays the same. Return % now uses $250.00 of margin.`
+    public let note: String
+    public let marginRow: String
+    public let leverageRow: String
+    public let stateRow: String
+
+    public init(amount: Decimal, before: PositionSnapshot, after: PositionSnapshot) {
+        beforeFigure = NumberFormat.riskPercent(before.risk.distanceToLiquidation)
+        afterFigure = NumberFormat.riskPercent(after.risk.distanceToLiquidation)
+        changeLine = "\(beforeFigure) \u{2192} \(afterFigure) to liquidation"
+        headline =
+            "\(NumberFormat.dollars(amount)) added. Liquidation now "
+            + "\(NumberFormat.liquidationPrice(after.liquidationPrice, direction: after.position.direction))."
+        note =
+            "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(after.position.margin)) of margin."
+        marginRow =
+            NumberFormat.dollars(before.position.margin) + " \u{2192} " + NumberFormat.dollars(after.position.margin)
+        leverageRow =
+            NumberFormat.effectiveLeverage(before.effectiveLeverage) + " \u{2192} "
+            + NumberFormat.effectiveLeverage(after.effectiveLeverage)
+        stateRow = (before.assessment.rowLabel ?? "Safe") + " \u{2192} " + (after.assessment.rowLabel ?? "Safe")
+    }
+}

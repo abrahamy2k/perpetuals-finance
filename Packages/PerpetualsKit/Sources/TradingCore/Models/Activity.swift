@@ -35,10 +35,19 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
     /// The position the event belongs to, so a position's Recent activity lists only its own events
     /// (flows.md §5 J, v2.4). `nil` for cash and order events.
     public var positionID: String?
+    /// The change in available this event caused, as Wallet shows it (flows.md §8 v2.6); nil when none.
+    public var cashMove: CashMove?
 
     public init(
-        id: String, kind: Kind, marketSymbol: String?, amount: Decimal, at: Date? = nil, positionID: String? = nil
+        id: String,
+        kind: Kind,
+        marketSymbol: String?,
+        amount: Decimal,
+        at: Date? = nil,
+        positionID: String? = nil,
+        cashMove: CashMove? = nil
     ) {
+        self.cashMove = cashMove
         self.id = id
         self.kind = kind
         self.marketSymbol = marketSymbol
@@ -46,4 +55,26 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         self.at = at
         self.positionID = positionID
     }
+}
+
+/// A Wallet ledger row (flows.md §8 v2.6): the amount is the change in available, the note names what is inside.
+/// "Opened SOL long · −$70.18 · Incl. $0.18 fee".
+public struct CashMove: Hashable, Sendable {
+    public let title: String
+    public let amount: Decimal
+    public let note: String
+
+    public init(title: String, amount: Decimal, note: String) {
+        self.title = title
+        self.amount = amount
+        self.note = note
+    }
+
+    /// A reward credited to available: `Reward · +$5.00 · To available`.
+    public static func reward(_ amount: Decimal) -> CashMove {
+        CashMove(title: "Reward", amount: amount, note: "To available")
+    }
+
+    static func fee(_ fee: Decimal) -> String { "Incl. \(NumberFormat.dollars(fee)) fee" }
+    static func after(_ fee: Decimal) -> String { "After \(NumberFormat.dollars(fee)) fee" }
 }

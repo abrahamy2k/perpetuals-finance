@@ -193,6 +193,7 @@ final class VectorRunner {
         runCopy()
         runRound2()
         runCycle19()
+        runCycle20()
         runAutoClose()
         runPriceMoved()
         runOrderFlow()

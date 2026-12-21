@@ -14,7 +14,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["ticket.side.Long"].isSelected)
         XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
-        XCTAssertEqual(line(in: app), "Enter an amount to see the liquidation price.")
+        XCTAssertEqual(line(in: app), "$1,950.14 available")
         keepScreenshot(named: "trade-3-ticket-empty")
 
         type("70", in: app)

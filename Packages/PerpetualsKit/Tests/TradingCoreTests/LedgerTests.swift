@@ -3,13 +3,33 @@ import XCTest
 @testable import TradingCore
 
 final class LedgerTests: XCTestCase {
+    /// Every Wallet row is the change in available it caused, with what is inside (flows.md §8 v2.6).
     func testWalletListsCashMoves() {
         let rows = DemoAccount().history.compactMap(\.cash)
         XCTAssertEqual(
-            rows.map(\.title), ["Opened ETH short", "Opened SOL long", "Margin and result returned", "Add funds"])
-        XCTAssertEqual(rows.map(\.value), ["\u{2212}$150.00", "\u{2212}$70.00", "+$134.28", "+$500.00"])
-        XCTAssertEqual(rows[2].detail, "XRP-USD 10X")
-        XCTAssertEqual(rows[0].note, "From available")
+            rows.map(\.title),
+            ["Funding", "Opened ETH short", "Opened SOL long", "Margin and result back", "Stop loss", "Add funds"])
+        XCTAssertEqual(
+            rows.map(\.value),
+            ["\u{2212}$0.06", "\u{2212}$150.75", "\u{2212}$70.18", "+$134.77", "+$44.48", "+$500.00"])
+        XCTAssertEqual(rows[3].detail, "XRP-USD 10X")
+        XCTAssertEqual(rows[3].note, "After $0.52 fee")
+        XCTAssertEqual(rows[2].note, "Incl. $0.18 fee")
+        XCTAssertEqual(rows[0].note, "On $1,500.00")
+    }
+
+    /// A position's result after fees is the sum of its cash rows: open SOL, then close it at the same price.
+    func testResultIsTheSumOfCashRows() {
+        var account = DemoAccount(available: .exact("1950.14"), positions: [], history: [])
+        let market = Market(
+            symbol: "SOL-USD", baseAsset: "SOL", name: "Solana", price: .exact("187.01"), change24h: 0, maxLeverage: 25)
+        let position = account.open(
+            OrderPreview(
+                ticket: OrderTicket(market: market, direction: .long, leverage: 5), amount: 70, rules: DemoData.rules))
+        account.close(positionID: position.id, share: 1, markPrice: .exact("187.01"))
+        let cash = account.history.compactMap(\.cashMove).reduce(Decimal(0)) { $0 + $1.amount }
+        XCTAssertEqual(account.closed[position.id]?.result, cash)
+        XCTAssertEqual(NumberFormat.signedDollars(cash), "\u{2212}$0.36")
     }
 
     func testHistoryNotes() {

@@ -30,7 +30,7 @@ final class TriggerTests: XCTestCase {
         XCTAssertEqual(events.triggered, ["demo-sol-long"])
         let summary = try XCTUnwrap(account.closed["demo-sol-long"])
         XCTAssertEqual(summary.title, "Closed by take profit")
-        XCTAssertEqual(summary.body, "Result +$34.81 after fees. $104.81 returned to available.")
+        XCTAssertEqual(summary.body, "Result +$34.63 after fees. $104.81 returned to available.")
         XCTAssertEqual(NumberFormat.dollars(account.available), "$2,054.95")
 
         var liquidated = DemoAccount()

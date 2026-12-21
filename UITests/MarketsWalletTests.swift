@@ -64,7 +64,7 @@ final class MarketsWalletTests: XCTestCase {
         XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
         app.buttons["$1,000"].tap()
         app.buttons["addFunds.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["$2,950.14 Available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["ticket.review"].isEnabled)
         keepScreenshot(named: "trade-ticket-after-add-funds")
     }

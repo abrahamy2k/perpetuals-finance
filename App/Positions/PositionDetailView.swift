@@ -44,6 +44,57 @@ struct PositionDetailView: View {
         }
     }
 
+    /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
+    private var actionBar: some View {
+        // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
+        // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
+        VStack(spacing: 0) {
+            if model.isStale {
+                Text("Prices delayed. Trading resumes when prices update.")
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+                    .lineLimit(2)
+                    .frame(maxWidth: .infinity)
+                    .padding(.top, Spacing.s12)
+                    .padding(.bottom, Spacing.s8)
+                    .padding(.horizontal, Spacing.s16)
+                    .accessibilityIdentifier("position.pausedBand")
+            }
+            HStack(spacing: Spacing.s12) {
+                Button("Add margin") { sheet = .addMargin }
+                    .buttonStyle(PrimaryButtonStyle(hollowWhenDisabled: true))
+                    .accessibilityIdentifier("position.addMargin")
+                Button("Close") { sheet = .close }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("position.close")
+            }
+            .disabled(paused)
+            .accessibilityHint(model.isStale ? "Prices delayed. Trading resumes when prices update." : "")
+            .padding(.horizontal, Spacing.s16)
+            .padding(.vertical, Spacing.s8)
+        }
+        .background(Color.bgCanvas)
+        // 24 pt scroll edge fade above the bar.
+        .background(alignment: .top) {
+            LinearGradient(
+                colors: [Color.bgCanvas.opacity(0), Color.bgCanvas], startPoint: .top, endPoint: .bottom
+            )
+            .frame(height: 24)
+            .offset(y: -24)
+            .allowsHitTesting(false)
+        }
+        // A confirmation floats 8 pt above this pinned bar; the bar itself never moves (v2.4).
+        .onGeometryChange(for: CGFloat.self, of: \.size.height) {
+            model.bannerClearances["position.\(positionID)"] = $0
+        }
+    }
+
+    /// Writes pause while prices are delayed or a close or margin write on this position is being checked.
+    private var paused: Bool {
+        model.isStale || model.pendingWrite(onPosition: positionID) != nil
+    }
+
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
         let position = snapshot.position
         let reading = PositionReading(snapshot: snapshot)
@@ -60,8 +111,7 @@ struct PositionDetailView: View {
                     }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
-                    PriceChart(values: TradeDemo.chart(for: market.market)).frame(height: 160)
-                        .accessibilityHidden(true)
+                    chart(snapshot, market: market)
                     figures(snapshot, market: market)
                     autoClose(position)
                     recent(position)
@@ -71,26 +121,28 @@ struct PositionDetailView: View {
             }
             .scrollIndicators(.hidden)
             .bannerScrollSpace()
-            if model.isStale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
-            HStack(spacing: Spacing.s12) {
-                Button("Add margin") { sheet = .addMargin }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("position.addMargin")
-                Button("Close") { sheet = .close }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("position.close")
-            }
-            .disabled(model.isStale || model.pendingWrite(onPosition: positionID) != nil)
-            .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s8)
-            // A confirmation floats 8 pt above this pinned row; the row itself never moves (v2.4).
-            .onGeometryChange(for: CGFloat.self, of: \.size.height) {
-                model.bannerClearances["position.\(positionID)"] = $0
-            }
+            actionBar
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
+    }
+
+    /// The chart reads against the position: gridlines, entry and liquidation (flows.md §5 N, v2.6).
+    private func chart(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
+        let values = TradeDemo.chart(for: market.market)
+        let position = snapshot.position
+        let references = ChartReferences(
+            scale: ChartScale(
+                low: Decimal(values.min() ?? 0), high: Decimal(values.max() ?? 0), entry: position.entryPrice,
+                liquidation: snapshot.liquidationPrice, mark: market.markPrice, direction: position.direction),
+            entry: position.entryPrice, liquidation: snapshot.liquidationPrice, direction: position.direction,
+            isDanger: snapshot.assessment.state == .danger)
+        return PriceChart(values: values, references: references)
+            .frame(height: 160)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "Price chart, last 24 hours. " + references.accessibilitySummary(mark: market.markPrice))
     }
 
     @ViewBuilder
@@ -113,10 +165,7 @@ struct PositionDetailView: View {
                 position: position,
                 markPrice: market.markPrice,
                 available: model.account.available,
-                confirm: { amount in
-                    model.addMargin(positionID: positionID, amount: amount)
-                    self.sheet = nil
-                },
+                confirm: { amount in model.addMargin(positionID: positionID, amount: amount, announce: false) },
                 cancel: { self.sheet = nil },
                 answer: answer,
                 session: model

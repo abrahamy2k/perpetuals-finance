@@ -110,7 +110,11 @@ public struct PositionSnapshot: Hashable, Sendable {
         let share = min(max(share, 0), 1)
         let keep = 1 - share
         let gross = unrealisedPnL * share
-        let fee = TradingMath.fee(notional: quantity * share * markPrice, rate: rules.feeRate)
+        // The closed notional from the size, multiplying before dividing so exact results stay exact:
+        // S × c × K ÷ P equals Q × c × K without the repeating quantity (an open and a close at one price pay
+        // equal fees).
+        let notional = position.entryPrice > 0 ? position.size * share * markPrice / position.entryPrice : 0
+        let fee = TradingMath.fee(notional: notional, rate: rules.feeRate)
         let net = gross - fee
         return CloseEstimate(
             share: share,
@@ -142,6 +146,15 @@ public struct CloseEstimate: Hashable, Sendable {
     }
 
     public let share: Decimal
+    /// What a close puts back in available, each leg in cents (flows.md §7 v2.6 cash ledger): the closed margin,
+    /// plus the gross result, minus the close fee. `+$134.77` for XRP ($100.00 + $35.29 − $0.52).
+    public var cashBack: Decimal {
+        (returnedToAvailable - netPnL).cents + grossPnL.cents - fee.cents
+    }
+
+    /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.
+    public var feeCents: Decimal { fee.cents }
+
     /// `c × PnL`, before the closing fee.
     public let grossPnL: Decimal
     /// `f × c × Q × K`: the fee on the closed quantity at the exit price.

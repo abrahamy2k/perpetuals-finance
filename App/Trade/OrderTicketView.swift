@@ -54,21 +54,23 @@ struct OrderTicketView: View {
                 model.secondPosition = session.secondPositionNotice(model.market, side)
             }
             .padding(.horizontal, Spacing.s16)
-            .padding(.top, Spacing.s12)
+            .padding(.top, Spacing.s8)
             ScrollView {
-                VStack(spacing: Spacing.s8) {
-                    if model.isLimit { LimitPriceField(model: model) }
+                // Rhythm at 390 (v2.6): side 40, 16, "Margin" 16, 4, amount 62, 8, line 20, 16, card; 16 at the end.
+                VStack(spacing: 0) {
+                    if model.isLimit { LimitPriceField(model: model).padding(.bottom, Spacing.s24) }
                     Text("Margin")
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondaryStrong)
+                        .textStyle(.wideLabel)
+                        .foregroundStyle(Color.textSecondary)
                         .opacity(model.mode == .margin ? 1 : 0)
                         .overlay {
                             if model.mode == .size {
-                                Text("Size").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                                Text("Size").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                             }
                         }
                         .accessibilityHidden(true)
-                    amountField
+                        .padding(.bottom, Spacing.s4)
+                    amountField.padding(.bottom, Spacing.s8)
                     // One line when it fits; otherwise it breaks at the dot, never inside the price.
                     ViewThatFits(in: .horizontal) {
                         Text(model.line).lineLimit(1)
@@ -86,18 +88,19 @@ struct OrderTicketView: View {
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(model.line)
                     .accessibilityIdentifier("ticket.line")
-                    Text("\(NumberFormat.dollars(model.available)) Available")
-                        .textStyle(.wideLabel)
-                        .foregroundStyle(Color.textSecondary)
-                    TextLink(title: "Add funds", identifier: "ticket.addFunds", action: addFunds)
+                    // Before an amount, the line names what is available; Add funds sits under it.
+                    if model.state.preview == nil {
+                        TextLink(title: "Add funds", identifier: "ticket.addFunds", action: addFunds)
+                    }
                     if let note = model.note {
-                        TicketNote(text: note.text, isDanger: note.isDanger)
+                        TicketNote(text: note.text, isDanger: note.isDanger).padding(.top, Spacing.s16)
                     }
                     TicketRows(model: model, showsLeverage: $showsLeverage, showsAutoClose: $showsAutoClose)
                         .padding(.top, Spacing.s16)
                 }
                 .padding(.horizontal, Spacing.s16)
-                .padding(.top, model.isLimit ? Spacing.s16 : Spacing.s24)
+                .padding(.top, model.isLimit ? Spacing.s12 : Spacing.s16)
+                .padding(.bottom, Spacing.s16)
             }
             .scrollIndicators(.hidden)
 
@@ -211,54 +214,34 @@ struct OutcomeItem: Identifiable {
     let id = UUID()
 }
 
-/// Back, the market with its side and price, and Market or Limit.
+/// Back, and the coin with its ticker and the mark under it, "SOL / $187.01", the same two line title as P2
+/// (flows.md §4 T1 layout, v2.6). Market or Limit lives in the rows card as Order type.
 private struct TicketToolbar: View {
     let model: TicketModel
     let back: () -> Void
-
-    @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
             BackButton(action: back)
             VStack(spacing: 0) {
-                Text(model.market.baseAsset).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                Text(TicketCopy.subtitle(direction: model.direction, price: model.market.price))
+                HStack(spacing: Spacing.s8) {
+                    CoinMark(ticker: model.market.baseAsset, size: 24)
+                    Text(model.market.baseAsset).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                }
+                Text(NumberFormat.price(model.market.price))
                     .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondaryStrong)
+                    .foregroundStyle(Color.textSecondary)
                     .lineLimit(1)
-                    .minimumScaleFactor(0.7)
+                    .contentTransition(.numericText())
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
-            HStack(spacing: 0) {
-                kindButton("Market", limit: false)
-                kindButton("Limit", limit: true)
-            }
-            .padding(Spacing.s2)
-            .background(SegmentPaint.track(preferences), in: Capsule())
+            Color.clear.frame(width: 44, height: 44)
         }
+        .frame(height: 44)
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s8)
-    }
-
-    private func kindButton(_ title: String, limit: Bool) -> some View {
-        let selected = model.isLimit == limit
-        return Button {
-            model.choose(limit: limit)
-        } label: {
-            Text(title)
-                .textStyle(.labelChip)
-                .foregroundStyle(selected ? Color.brandAccentSoft : Color.textSecondaryStrong)
-                .padding(.horizontal, Spacing.s16)
-                .frame(minHeight: 44)
-                .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
-                .contentShape(Capsule())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(selected ? .isSelected : [])
-        .accessibilityIdentifier("ticket.kind.\(title)")
     }
 }
 
@@ -315,7 +298,13 @@ private struct TicketRows: View {
     }
 
     var body: some View {
-        VStack(spacing: Spacing.s4) {
+        VStack(spacing: 0) {
+            HStack {
+                Text("Order type").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                Spacer()
+                OrderTypeControl(isLimit: model.isLimit, choose: model.choose(limit:))
+            }
+            .frame(minHeight: 44)
             Button {
                 showsLeverage = true
             } label: {
@@ -368,6 +357,10 @@ private struct TicketRows: View {
             }
             .frame(minHeight: 44)
         }
+        // The rows card (design-system.md §19.4): opaque glass, radius 20, 16 sides.
+        .padding(.horizontal, Spacing.s16)
+        .padding(.vertical, Spacing.s4)
+        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
     private func row(_ label: String, _ value: String, symbol: String) -> some View {

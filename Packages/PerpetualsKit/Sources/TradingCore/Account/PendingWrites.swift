@@ -141,12 +141,10 @@ extension DemoAccount {
             case .open(let preview):
                 if case .limit = preview.kind { resultID = place(preview).id } else { resultID = open(preview).id }
             case .close(let positionID, let share):
-                let position = positions.first { $0.id == positionID }
-                if let mark = markPrice, let position,
+                if let mark = markPrice,
                     let estimate = close(positionID: positionID, share: share, markPrice: mark, rules: rules)
                 {
-                    let returned = (position.margin * estimate.share + estimate.netPnL).cents
-                    text = PendingCopy.closedAfterDelay(share: estimate.share, returned: returned)
+                    text = PendingCopy.closedAfterDelay(share: estimate.share, returned: estimate.cashBack)
                 }
             case .addMargin(let positionID, let amount):
                 addMargin(positionID: positionID, amount: amount)

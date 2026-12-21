@@ -112,8 +112,8 @@ final class DemoDataTests: XCTestCase {
         XCTAssertEqual(history.count, 6)
         XCTAssertEqual(history[0].amount, DemoData.positions[0].margin)
         XCTAssertEqual(history[1].amount, DemoData.positions[1].margin)
-        XCTAssertEqual(NumberFormat.signedDollars(history[2].amount), "+$34.28")
-        XCTAssertEqual(NumberFormat.signedDollars(history[3].amount), "\(minus)$5.64")
+        XCTAssertEqual(NumberFormat.signedDollars(history[2].amount), "+$34.27")
+        XCTAssertEqual(NumberFormat.signedDollars(history[3].amount), "\(minus)$5.65")
         XCTAssertEqual(NumberFormat.signedDollars(history[4].amount), "\(minus)$0.06")
         XCTAssertEqual(NumberFormat.signedDollars(history[5].amount), "+$500.00")
     }

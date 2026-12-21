@@ -35,14 +35,16 @@ final class StudyFixesTests: XCTestCase {
             app.staticTexts["addMargin.safeRule"].label, "Safe needs at least 5.5% to liquidation and under 45% lost")
         keepScreenshot(named: "positions-add-margin-reach-safe")
         app.buttons["addMargin.confirm"].tap()
-        let banner = app.buttons["banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 5))
-        XCTAssertEqual(
-            banner.label,
-            "$50.00 added. Liquidation now $0.2060. PnL in dollars stays the same. Return % now uses $250.00 of margin."
-        )
-        XCTAssertTrue(element(containing: "Long 8X", in: app).exists)
-        keepScreenshot(named: "positions-after-add-margin-banner")
+        // Proposal A: the sheet shows the Added result with the room coming back.
+        let result = app.staticTexts["addMargin.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertEqual(result.label, "$50.00 added. Liquidation now $0.2060.")
+        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation")
+        XCTAssertTrue(
+            app.staticTexts["PnL in dollars stays the same. Return % now uses $250.00 of margin."].exists)
+        keepScreenshot(named: "positions-add-margin-added-result")
+        app.buttons["addMargin.done"].tap()
+        XCTAssertTrue(element(containing: "Long 8X", in: app).waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -56,7 +58,7 @@ final class StudyFixesTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["addMargin.writeLine"].label, "Not added. Nothing was charged. Try again.")
         keepScreenshot(named: "positions-add-margin-rejected")
         app.buttons["addMargin.confirm"].tap()
-        XCTAssertTrue(app.buttons["banner"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -148,12 +150,10 @@ final class StudyFixesTests: XCTestCase {
         XCTAssertTrue(app.buttons["addMargin.confirm"].isHittable)
         keepScreenshot(named: "position-add-margin-leave-danger")
         app.buttons["addMargin.confirm"].tap()
-        let banner = app.buttons["banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 5))
-        XCTAssertEqual(
-            banner.label,
-            "$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same. Return % now uses $227.00 of margin."
-        )
+        let result = app.staticTexts["addMargin.result"]
+        XCTAssertTrue(result.waitForExistence(timeout: 5))
+        XCTAssertEqual(result.label, "$27.00 added. Liquidation now $0.2087.")
+        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 2.9% to liquidation")
         keepScreenshot(named: "position-add-margin-added")
     }
 

@@ -248,17 +248,22 @@ struct BackButton: View {
 /// The 24 hour price line with a soft fill, ending on a dot at the mark.
 struct PriceChart: View {
     let values: [Double]
+    /// P2 only: gridlines, entry and liquidation (flows.md §5 N). Without it the chart keeps its own fit.
+    var references: ChartReferences?
 
     var body: some View {
         GeometryReader { proxy in
             let points = normalised(in: proxy.size)
             ZStack(alignment: .topLeading) {
+                if let references { ChartReferenceLayer(references: references, y: { y($0, in: proxy.size) }) }
                 if let last = points.last {
-                    Path { path in
-                        path.move(to: CGPoint(x: 0, y: last.y))
-                        path.addLine(to: CGPoint(x: proxy.size.width, y: last.y))
+                    if references == nil {
+                        Path { path in
+                            path.move(to: CGPoint(x: 0, y: last.y))
+                            path.addLine(to: CGPoint(x: proxy.size.width, y: last.y))
+                        }
+                        .stroke(Color.borderGlass, lineWidth: 1)
                     }
-                    .stroke(Color.borderGlass, lineWidth: 1)
                     Path { path in
                         path.addLines(points)
                         path.addLine(to: CGPoint(x: last.x, y: proxy.size.height))
@@ -283,15 +288,97 @@ struct PriceChart: View {
         }
     }
 
-    private func normalised(in size: CGSize) -> [CGPoint] {
-        guard let low = values.min(), let high = values.max(), values.count > 1 else { return [] }
+    /// The vertical position of a price: on the references' domain when set, else the line's own fit.
+    private func y(_ value: Double, in size: CGSize) -> CGFloat {
+        if let references {
+            let low = references.domainLow
+            let span = max(references.domainHigh - low, .ulpOfOne)
+            return size.height * CGFloat(1 - (value - low) / span)
+        }
+        guard let low = values.min(), let high = values.max() else { return size.height / 2 }
         let span = max(high - low, .ulpOfOne)
+        return size.height * 0.15 + size.height * 0.5 * CGFloat(1 - (value - low) / span)
+    }
+
+    private func normalised(in size: CGSize) -> [CGPoint] {
+        guard values.count > 1 else { return [] }
         let width = size.width * 0.8
         return values.enumerated().map { index, value in
-            CGPoint(
-                x: width * CGFloat(index) / CGFloat(values.count - 1),
-                y: size.height * 0.15 + size.height * 0.5 * CGFloat(1 - (value - low) / span)
+            CGPoint(x: width * CGFloat(index) / CGFloat(values.count - 1), y: y(value, in: size))
+        }
+    }
+}
+
+/// What the P2 chart reads against: the core's scale, the entry and the liquidation price.
+struct ChartReferences: Equatable {
+    let scale: ChartScale
+    let entry: Decimal
+    let liquidation: Decimal
+    let direction: Direction
+    let isDanger: Bool
+
+    var domainLow: Double { NSDecimalNumber(decimal: scale.domainLow).doubleValue }
+    var domainHigh: Double { NSDecimalNumber(decimal: scale.domainHigh).doubleValue }
+
+    /// Added to the chart's summary: `Entry $0.2340. Liquidation $0.2118, 4.3% below the mark.`
+    func accessibilitySummary(mark: Decimal) -> String {
+        let distance = mark > 0 ? abs(mark - liquidation) / mark : 0
+        return "Entry \(NumberFormat.price(entry)). Liquidation "
+            + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)), "
+            + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above") the mark."
+    }
+}
+
+/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label (design-system.md §19.3).
+/// No new colour: only the liquidation in Danger takes risk/danger.
+private struct ChartReferenceLayer: View {
+    let references: ChartReferences
+    let y: (Double) -> CGFloat
+
+    var body: some View {
+        GeometryReader { proxy in
+            let width = proxy.size.width
+            ZStack(alignment: .topLeading) {
+                ForEach(references.scale.gridlines, id: \.self) { price in
+                    let line = y(NSDecimalNumber(decimal: price).doubleValue)
+                    Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: width, y: line)]) }
+                        .stroke(Color.borderSubtle, lineWidth: 1)
+                    Text(NumberFormat.price(price))
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textMuted)
+                        .frame(width: width - 4, alignment: .trailing)
+                        .offset(y: line - 16)
+                }
+                let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
+                Path { $0.addLines([CGPoint(x: 0, y: entry), CGPoint(x: width, y: entry)]) }
+                    .stroke(Color.textMuted, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
+                Text("Entry \(NumberFormat.price(references.entry))")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textMuted)
+                    .offset(x: 4, y: entry - 16)
+                liquidation(width: width, height: proxy.size.height)
+            }
+        }
+        .accessibilityHidden(true)
+    }
+
+    @ViewBuilder private func liquidation(width: CGFloat, height: CGFloat) -> some View {
+        let color = references.isDanger ? Color.riskDanger : Color.textSecondary
+        if let edge = references.scale.edgeLabel {
+            Text(edge)
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textMuted)
+                .offset(x: 4, y: references.direction == .long ? height - 16 : 0)
+        } else {
+            let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
+            Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: width, y: line)]) }
+                .stroke(color, lineWidth: 1)
+            Text(
+                "Liquidation \(NumberFormat.liquidationPrice(references.liquidation, direction: references.direction))"
             )
+            .textStyle(.wideCaption)
+            .foregroundStyle(color)
+            .offset(x: 4, y: line - 16)
         }
     }
 }

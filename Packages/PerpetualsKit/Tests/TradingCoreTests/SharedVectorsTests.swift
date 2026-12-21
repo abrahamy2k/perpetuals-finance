@@ -111,6 +111,11 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runCycle19() }
     }
 
+    /// Brief 20: the cash ledger, history results, the P2 chart scale and the context panel.
+    func testCycle20() throws {
+        try run { $0.runCycle20() }
+    }
+
     func testFeed() throws {
         try run { $0.runFeed() }
     }

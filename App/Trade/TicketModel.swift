@@ -80,7 +80,8 @@ final class TicketModel {
 
     /// The line under the amount: the prompt until an amount exists, then the liquidation line.
     var line: String {
-        if case .empty = state { return TicketCopy.enterAmount }
+        // Before an amount: what is available (web reference, flows.md §4 T1).
+        if case .empty = state { return NumberFormat.dollars(available) + " available" }
         return reading.ticketLine
     }
 

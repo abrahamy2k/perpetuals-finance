@@ -233,8 +233,9 @@ extension VectorRunner {
         expect(
             event.kind == .liquidated ? nil : NumberFormat.signedDollars(gross.cents), expected["grossPnL"].string,
             "\(id) gross")
+        // The close fee: margin + gross − what came back, each in cents.
         expect(
-            event.kind == .liquidated ? nil : NumberFormat.dollars((gross - summary.result).cents),
+            event.kind == .liquidated ? nil : NumberFormat.dollars(position.margin + gross.cents - summary.returned),
             expected["fee"].string, "\(id) fee")
         expectScaled(summary.returned, expected["returned"], "\(id) returned")
         expectScaled(account.available, expected["available"], "\(id) available")

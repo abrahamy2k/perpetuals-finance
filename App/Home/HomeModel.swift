@@ -309,15 +309,18 @@ final class HomeModel {
         refresh()
         if let estimate, estimate.share < 1 {
             show(
-                .closedPart(share: estimate.share, returned: (position.margin * estimate.share + estimate.netPnL).cents)
+                .closedPart(share: estimate.share, returned: estimate.cashBack)
             )
         }
         return estimate
     }
 
-    func addMargin(positionID: String, amount: Decimal) {
+    /// Adds margin. The Add margin sheet shows its own result (proposal A), so it asks for no banner.
+    @discardableResult
+    func addMargin(positionID: String, amount: Decimal, announce: Bool = true) -> PositionSnapshot? {
         account.addMargin(positionID: positionID, amount: amount)
         refresh()
+        guard announce else { return snapshot(positionID) }
         if let snapshot = snapshot(positionID) {
             show(
                 .marginAdded(
@@ -328,6 +331,7 @@ final class HomeModel {
                 )
             )
         }
+        return snapshot(positionID)
     }
 
     func setAutoClose(_ autoClose: AutoClose, positionID: String) {

@@ -107,6 +107,27 @@ public enum DemoData {
     static let xrpClosedMargin: Decimal = 100
     static let trxStoppedMargin: Decimal = 50
 
+    static let xrpTrade = ClosedTrade(
+        direction: .long, margin: xrpClosedMargin, leverage: 10, entryPrice: .exact("3.40"), exitPrice: .exact("3.52"))
+    static let trxTrade = ClosedTrade(
+        direction: .short, margin: trxStoppedMargin, leverage: 5, entryPrice: .exact("0.3340"),
+        exitPrice: .exact("0.3412"))
+
+    /// `Opened SOL long · −$70.18 · Incl. $0.18 fee`: margin plus the open fee in cents.
+    static func openCash(
+        _ base: String, margin: Decimal, size: Decimal, fee rate: Decimal, direction: Direction = .long
+    ) -> CashMove {
+        let fee = TradingMath.fee(notional: size, rate: rate).cents
+        return CashMove(title: "Opened \(base) \(direction.rawValue)", amount: -(margin + fee), note: CashMove.fee(fee))
+    }
+
+    /// `Margin and result back · +$134.77 · After $0.52 fee`: margin + gross − close fee, each in cents.
+    static func closeCash(_ title: String, _ trade: ClosedTrade, fee rate: Decimal) -> CashMove {
+        let legs = TradingMath.cashLegs(trade, feeRate: rate)
+        return CashMove(
+            title: title, amount: trade.margin + legs.gross - legs.closeFee, note: CashMove.after(legs.closeFee))
+    }
+
     public static var history: [ActivityEntry] {
         let fee = rules.feeRate
         return [
@@ -115,14 +136,16 @@ public enum DemoData {
                 kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")),
                 marketSymbol: "SOL-USD",
                 amount: 70,
-                positionID: "demo-sol-long"
+                positionID: "demo-sol-long",
+                cashMove: openCash("SOL", margin: 70, size: 350, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-2",
                 kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50")),
                 marketSymbol: "ETH-USD",
                 amount: 150,
-                positionID: "demo-eth-short"
+                positionID: "demo-eth-short",
+                cashMove: openCash("ETH", margin: 150, size: 1500, fee: fee, direction: .short)
             ),
             ActivityEntry(
                 id: "demo-activity-3",
@@ -131,13 +154,8 @@ public enum DemoData {
                     entryPrice: .exact("3.40"), exitPrice: .exact("3.52")
                 ),
                 marketSymbol: "XRP-USD",
-                amount: TradingMath.realisedPnL(
-                    ClosedTrade(
-                        direction: .long, margin: xrpClosedMargin, leverage: 10,
-                        entryPrice: .exact("3.40"), exitPrice: .exact("3.52")
-                    ),
-                    feeRate: fee
-                ).cents
+                amount: TradingMath.realisedResult(xrpTrade, feeRate: fee),
+                cashMove: closeCash("Margin and result back", xrpTrade, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-4",
@@ -146,13 +164,8 @@ public enum DemoData {
                     entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412")
                 ),
                 marketSymbol: "TRX-USD",
-                amount: TradingMath.realisedPnL(
-                    ClosedTrade(
-                        direction: .short, margin: trxStoppedMargin, leverage: 5,
-                        entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412")
-                    ),
-                    feeRate: fee
-                ).cents
+                amount: TradingMath.realisedResult(trxTrade, feeRate: fee),
+                cashMove: closeCash("Stop loss", trxTrade, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-5",
@@ -160,7 +173,13 @@ public enum DemoData {
                 marketSymbol: "ETH-USD",
                 amount: TradingMath.fundingPerHour(
                     direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
-                ).cents
+                ).cents,
+                cashMove: CashMove(
+                    title: "Funding",
+                    amount: TradingMath.fundingPerHour(
+                        direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
+                    ).cents,
+                    note: "On $1,500.00")
             ),
             ActivityEntry(
                 id: "demo-activity-6",

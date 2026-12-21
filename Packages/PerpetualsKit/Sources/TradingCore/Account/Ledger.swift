@@ -34,42 +34,42 @@ extension ActivityEntry {
         }
     }
 
-    /// The row as Wallet's USDC activity shows it, or `nil` when it did not move available.
+    /// The row as Wallet's USDC activity shows it, or `nil` when it did not move available. The amount is the
+    /// change in available (flows.md §8 v2.6), so the rows add up to available.
     public var cash: LedgerRow? {
-        let symbol = marketSymbol ?? ""
+        let detail: String =
+            if case .sent(let address) = kind {
+                "To " + (ArbitrumAddress(address)?.short ?? address)
+            } else {
+                ActivityEntry.placeText(self)
+            }
+        if let move = cashMove {
+            return LedgerRow(
+                title: move.title, detail: detail, value: NumberFormat.signedDollars(move.amount), note: move.note)
+        }
         switch kind {
-        case .opened(let direction, let leverage, _, _):
-            return LedgerRow(
-                title: "Opened \(base) \(direction.rawValue)", detail: "\(symbol) \(leverage)X",
-                value: NumberFormat.signedDollars(-amount), note: "From available"
-            )
-        case .closed(_, let leverage, let margin, _, _):
-            return LedgerRow(
-                title: "Margin and result returned", detail: "\(symbol) \(leverage)X",
-                value: NumberFormat.signedDollars(margin + amount), note: "After fees"
-            )
-        case .autoClosed(_, _, let leverage, let margin):
-            return LedgerRow(
-                title: "Margin and result returned", detail: "\(symbol) \(leverage)X",
-                value: NumberFormat.signedDollars((margin + amount).cents), note: "After fees"
-            )
         case .deposit:
             return LedgerRow(
-                title: "Add funds", detail: "USDC", value: NumberFormat.signedDollars(amount), note: "To available"
-            )
-        case .sent(let address):
+                title: "Add funds", detail: "USDC", value: NumberFormat.signedDollars(amount), note: "To available")
+        case .sent:
             return LedgerRow(
-                title: "Sent USDC", detail: "To " + (ArbitrumAddress(address)?.short ?? address),
-                value: NumberFormat.signedDollars(amount),
-                note: "Incl. \(NumberFormat.dollars(SendRules.networkFee)) fee"
-            )
-        case .marginAdded(_, let leverage):
-            return LedgerRow(
-                title: "Margin added", detail: "\(symbol) \(leverage)X",
-                value: NumberFormat.signedDollars(-amount), note: "From available"
-            )
-        case .limitPlaced, .orderCancelled, .stopLoss, .funding, .liquidated, .notCompleted:
+                title: "Sent USDC", detail: detail, value: NumberFormat.signedDollars(amount),
+                note: CashMove.fee(SendRules.networkFee))
+        default:
             return nil
         }
+    }
+
+    /// `SOL-USD 5X`, `ETH-USD`, `USDC`: the market and leverage of the row.
+    static func placeText(_ entry: ActivityEntry) -> String {
+        let leverage: Int? =
+            switch entry.kind {
+            case .opened(_, let leverage, _, _), .closed(_, let leverage, _, _, _), .stopLoss(_, let leverage, _, _, _),
+                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage, _),
+                .limitPlaced(_, let leverage), .orderCancelled(_, let leverage):
+                leverage
+            default: nil
+            }
+        return (entry.marketSymbol ?? "USDC") + (leverage.map { " \($0)X" } ?? "")
     }
 }

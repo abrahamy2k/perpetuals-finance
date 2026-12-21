@@ -46,7 +46,7 @@ public struct DemoAccount: Hashable, Sendable {
     /// Newest first by event time; equal times put the later recorded event first (flows.md §7 v2.4).
     public var history: [ActivityEntry] { Self.newestFirst(log) }
     /// How each position that is gone ended, by its identifier.
-    public private(set) var closed: [String: ClosedSummary] = [:]
+    public internal(set) var closed: [String: ClosedSummary] = [:]
     /// When each position opened, for telling two positions in one market apart.
     public private(set) var openedAt: [String: Date] = [:]
     private var sequence = 0
@@ -114,10 +114,16 @@ public struct DemoAccount: Hashable, Sendable {
     }
 
     mutating func record(
-        _ kind: ActivityEntry.Kind, symbol: String?, amount: Decimal, positionID: String? = nil
+        _ kind: ActivityEntry.Kind,
+        symbol: String?,
+        amount: Decimal,
+        positionID: String? = nil,
+        cash: CashMove? = nil
     ) {
         let entry = ActivityEntry(
-            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(), positionID: positionID
+            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(),
+            positionID: positionID,
+            cashMove: cash
         )
         log.append(entry)
     }
@@ -136,7 +142,7 @@ public struct DemoAccount: Hashable, Sendable {
 
     /// An opened position: margin and fee (in cents) leave available.
     @discardableResult
-    public mutating func open(_ preview: OrderPreview, id: String? = nil) -> Position {
+    public mutating func open(_ preview: OrderPreview, id: String? = nil, fromLimit: Bool = false) -> Position {
         let position = Position(
             id: id ?? nextID("position"),
             marketSymbol: preview.marketSymbol,
@@ -157,7 +163,14 @@ public struct DemoAccount: Hashable, Sendable {
             ),
             symbol: preview.marketSymbol,
             amount: preview.margin,
-            positionID: position.id
+            positionID: position.id,
+            cash: fromLimit
+                ? CashMove(
+                    title: "Limit \(preview.direction.rawValue) filled", amount: -preview.fee.cents, note: "Fee at fill"
+                )
+                : CashMove(
+                    title: "Opened \(Self.base(preview.marketSymbol)) \(preview.direction.rawValue)",
+                    amount: -(preview.margin + preview.fee.cents), note: CashMove.fee(preview.fee.cents))
         )
         return position
     }
@@ -170,7 +183,8 @@ public struct DemoAccount: Hashable, Sendable {
         orders.append(order)
         record(
             .limitPlaced(direction: order.direction, leverage: order.leverage), symbol: order.marketSymbol,
-            amount: order.margin)
+            amount: order.margin,
+            cash: CashMove(title: "Limit \(order.direction.rawValue) placed", amount: -order.margin, note: "Reserved"))
         return order
     }
 
@@ -182,7 +196,9 @@ public struct DemoAccount: Hashable, Sendable {
         orders.remove(at: index)
         record(
             .orderCancelled(direction: order.direction, leverage: order.leverage), symbol: order.marketSymbol,
-            amount: order.margin)
+            amount: order.margin,
+            cash: CashMove(
+                title: "Limit \(order.direction.rawValue) cancelled", amount: order.margin, note: "To available"))
     }
 
     /// Closes a share at the mark. Margin share plus the net result (in cents) return to available;
@@ -195,13 +211,16 @@ public struct DemoAccount: Hashable, Sendable {
         let position = positions[index]
         let estimate = position.snapshot(markPrice: markPrice, rules: rules).closeEstimate(share: share, rules: rules)
         guard CloseEstimate.canClose(margin: position.margin, share: estimate.share, rules: rules) else { return nil }
-        let returned = (position.margin * estimate.share + estimate.netPnL).cents
+        // Each leg in cents (flows.md §7 v2.6): back = closed margin + gross − close fee; the result after fees also
+        // takes the open fee of the closed share, so it is the sum of the position's cash rows.
+        let returned = estimate.cashBack
+        let result = Self.result(estimate, position: position, rules: rules)
         available += returned
         if estimate.share >= 1 {
             positions.remove(at: index)
             closed[positionID] = ClosedSummary(
                 kind: .closed, marketSymbol: position.marketSymbol, direction: position.direction,
-                result: estimate.netPnL.cents, returned: returned, price: markPrice, margin: position.margin
+                result: result, returned: returned, price: markPrice, margin: position.margin
             )
         } else {
             positions[index].margin = estimate.remaining.margin
@@ -213,8 +232,11 @@ public struct DemoAccount: Hashable, Sendable {
                 entryPrice: position.entryPrice, exitPrice: markPrice
             ),
             symbol: position.marketSymbol,
-            amount: estimate.netPnL.cents,
-            positionID: positionID
+            amount: result,
+            positionID: positionID,
+            cash: CashMove(
+                title: estimate.share >= 1 ? "Margin and result back" : "Closed \(PendingCopy.percent(estimate.share))",
+                amount: returned, note: CashMove.after(estimate.feeCents))
         )
         return estimate
     }
@@ -229,7 +251,8 @@ public struct DemoAccount: Hashable, Sendable {
         let position = positions[index]
         record(
             .marginAdded(direction: position.direction, leverage: position.leverage),
-            symbol: position.marketSymbol, amount: amount, positionID: positionID
+            symbol: position.marketSymbol, amount: amount, positionID: positionID,
+            cash: CashMove(title: "Margin added", amount: -amount, note: "To position")
         )
     }
 
@@ -263,7 +286,7 @@ public struct DemoAccount: Hashable, Sendable {
                 leverage: order.leverage, autoClose: order.autoClose
             )
             let id = fillIDs.isEmpty ? nil : fillIDs.removeFirst()
-            open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules), id: id)
+            open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules), id: id, fromLimit: true)
             events.filled.append(order.id)
         }
         for position in positions {
@@ -272,33 +295,7 @@ public struct DemoAccount: Hashable, Sendable {
             else { continue }
             positions.removeAll { $0.id == position.id }
             events.triggered.append(position.id)
-            switch trigger {
-            case .liquidated(let price):
-                closed[position.id] = ClosedSummary(
-                    kind: .liquidated, marketSymbol: position.marketSymbol, direction: position.direction,
-                    result: -position.margin, returned: 0, price: price, margin: position.margin
-                )
-                record(
-                    .liquidated(direction: position.direction, leverage: position.leverage),
-                    symbol: position.marketSymbol, amount: -position.margin, positionID: position.id
-                )
-            case .stopLoss(let price, let estimate), .takeProfit(let price, let estimate):
-                let takeProfit: Bool = if case .takeProfit = trigger { true } else { false }
-                let returned = estimate.returnedToAvailable.cents
-                available += returned
-                closed[position.id] = ClosedSummary(
-                    kind: takeProfit ? .takeProfit : .stopLoss, marketSymbol: position.marketSymbol,
-                    direction: position.direction, result: estimate.netPnL.cents, returned: returned, price: price,
-                    margin: position.margin
-                )
-                record(
-                    .autoClosed(
-                        takeProfit: takeProfit, direction: position.direction, leverage: position.leverage,
-                        margin: position.margin
-                    ),
-                    symbol: position.marketSymbol, amount: estimate.netPnL.cents, positionID: position.id
-                )
-            }
+            applyTrigger(trigger, to: position, rules: rules)
         }
         return events
     }

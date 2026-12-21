@@ -35,6 +35,8 @@ final class PositionsFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add $50")
         keepScreenshot(named: "positions-add-margin-50")
         app.buttons["addMargin.confirm"].tap()
+        XCTAssertTrue(app.buttons["addMargin.done"].waitForExistence(timeout: 5))
+        app.buttons["addMargin.done"].tap()
         XCTAssertTrue(element(containing: "$250.00", in: app).waitForExistence(timeout: 5))
     }
 

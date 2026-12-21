@@ -3,9 +3,19 @@ import SwiftUI
 
 /// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label.
 struct PrimaryButtonStyle: ButtonStyle {
+    /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
+    var hollowWhenDisabled = false
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
+        if hollowWhenDisabled && !isEnabled {
+            HollowDisabledLabel(label: configuration.label)
+        } else {
+            filled(configuration)
+        }
+    }
+
+    private func filled(_ configuration: Configuration) -> some View {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
@@ -24,7 +34,17 @@ struct PrimaryButtonStyle: ButtonStyle {
 
 /// The quiet button beside a primary one, as Done on a result.
 struct SecondaryButtonStyle: ButtonStyle {
+    @Environment(\.isEnabled) private var isEnabled
+
     func makeBody(configuration: Configuration) -> some View {
+        if isEnabled {
+            filled(configuration)
+        } else {
+            HollowDisabledLabel(label: configuration.label)
+        }
+    }
+
+    private func filled(_ configuration: Configuration) -> some View {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textPrimary)
@@ -34,6 +54,22 @@ struct SecondaryButtonStyle: ButtonStyle {
                 Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
             )
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            .contentShape(Capsule())
+    }
+}
+
+/// Button / Secondary, State=Disabled (design-system.md §19.2): no glass fill and no glass effect, a 1 pt
+/// border/subtle outline, the label in text/muted (5.3:1 on canvas). The same under Reduce Transparency.
+private struct HollowDisabledLabel<Label: View>: View {
+    let label: Label
+
+    var body: some View {
+        label
+            .textStyle(.brandButton)
+            .foregroundStyle(Color.textMuted)
+            .frame(maxWidth: .infinity, minHeight: 48)
+            .padding(.horizontal, Spacing.s16)
+            .overlay(Capsule().stroke(Color.borderSubtle, lineWidth: 1))
             .contentShape(Capsule())
     }
 }

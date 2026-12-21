@@ -49,7 +49,8 @@ extension VectorRunner {
             let margin = DemoData.positions.first { $0.id == step["positionId"].text }?.margin ?? 0
             expectScaled(
                 estimate.map { (margin * $0.share + $0.netPnL).cents }, expected["returned"], "\(label) returned")
-            expectScaled(estimate?.netPnL.cents, expected["netPnL"], "\(label) net")
+            // The result after fees (v2.6): gross − close fee − the open fee of the closed share, each in cents.
+            expectScaled(account.history.first?.amount, expected["netPnL"], "\(label) net")
         case "addMargin":
             account.addMargin(positionID: step["positionId"].text, amount: decimal(step["amount"]))
             let margin = account.positions.first { $0.id == step["positionId"].text }?.margin

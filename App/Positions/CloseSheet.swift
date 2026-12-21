@@ -68,7 +68,7 @@ struct CloseSheet: View {
                         // The money back, directly under the amount closed (flows.md §8).
                         Text(
                             "Back to available "
-                                + NumberFormat.dollars((position.margin * estimate.share + estimate.netPnL).cents)
+                                + NumberFormat.dollars(estimate.cashBack)
                         )
                         .textStyle(.bodyStrong)
                         .foregroundStyle(Color.textPrimary)

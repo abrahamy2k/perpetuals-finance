@@ -8,7 +8,8 @@ struct AddMarginSheet: View {
     let position: Position
     let markPrice: Decimal
     let available: Decimal
-    let confirm: (Decimal) -> Void
+    /// Adds the margin and returns the position after it, for the Added result.
+    let confirm: (Decimal) -> PositionSnapshot?
     let cancel: () -> Void
     var answer = OrderAnswer.filled
     /// The account an unknown write is handed to (flows.md §6 v2.5).
@@ -16,6 +17,8 @@ struct AddMarginSheet: View {
 
     @State private var input = AmountInput()
     @State private var write: WriteFlow?
+    /// Set once the margin is added: the sheet shows the Added result instead of the form.
+    @State private var added: AddedMargin?
     /// The chip that filled the amount; typing clears it.
     @State private var chosenChip: String?
     @State private var contentHeight: CGFloat = 640
@@ -29,6 +32,25 @@ struct AddMarginSheet: View {
     }
 
     var body: some View {
+        if let added {
+            AddedMarginResult(added: added, done: cancel)
+                .padding(.horizontal, Spacing.s16)
+                .padding(.top, Spacing.s24)
+                .padding(.bottom, Spacing.s8)
+                .presentationDetents([.medium, .large])
+                .sheetMaterial()
+                .presentationCornerRadius(Radius.sheet)
+        } else {
+            form
+        }
+    }
+
+    private func apply(_ amount: Decimal) {
+        let before = position.snapshot(markPrice: markPrice, rules: DemoData.rules)
+        if let after = confirm(amount) { added = AddedMargin(amount: amount, before: before, after: after) }
+    }
+
+    private var form: some View {
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Add margin", close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
@@ -74,7 +96,7 @@ struct AddMarginSheet: View {
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 flow.submit(pending: .addMargin(positionID: position.id, amount: amount), closeSheet: cancel) {
-                    confirm(amount)
+                    apply(amount)
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
@@ -287,5 +309,65 @@ private struct StateChangeRow: View {
             Text(text)
         }
         .foregroundStyle(MeterLine.color(state))
+    }
+}
+
+struct AddedMargin: Equatable {
+    let amount: Decimal
+    let before: PositionSnapshot
+    let after: PositionSnapshot
+}
+
+/// P4 Added (Figma 1737:11650, proposal A): the room coming back, confirmed in the type. "4.3% → 6.9% to
+/// liquidation": the before figure in its state style and text/secondary (the past), the after figure in
+/// text/primary stepping once from the before style to its own on arrival. Then the headline, the rows and the note.
+private struct AddedMarginResult: View {
+    let added: AddedMargin
+    let done: () -> Void
+
+    @State private var arrived = false
+
+    var body: some View {
+        let copy = AddMarginResultCopy(amount: added.amount, before: added.before, after: added.after)
+        VStack(spacing: Spacing.s16) {
+            Image(systemName: "checkmark")
+                .font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Color.brandAccentSoft)
+                .frame(width: 52, height: 52)
+                .background(Color.surfaceGlass, in: Circle())
+                .accessibilityHidden(true)
+            Text(copy.headline)
+                .textStyle(.brandButton)
+                .foregroundStyle(Color.textPrimary)
+                .multilineTextAlignment(.center)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("addMargin.result")
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state)
+                    .foregroundStyle(Color.textSecondary)
+                Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                DistanceFigure(
+                    text: copy.afterFigure,
+                    state: arrived ? added.after.assessment.state : added.before.assessment.state)
+                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            }
+            .lineLimit(1)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
+            .accessibilityIdentifier("addMargin.change")
+            VStack(spacing: Spacing.s12) {
+                FigureRow(label: "Margin", value: copy.marginRow)
+                FigureRow(label: "Leverage", value: copy.leverageRow)
+                FigureRow(label: "State", value: copy.stateRow)
+            }
+            Text(copy.note)
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+            Button("Done", action: done)
+                .buttonStyle(PrimaryButtonStyle())
+                .accessibilityIdentifier("addMargin.done")
+        }
+        .onAppear { arrived = true }
     }
 }
