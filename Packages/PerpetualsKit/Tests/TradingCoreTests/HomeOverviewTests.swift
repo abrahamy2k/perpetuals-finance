@@ -11,14 +11,15 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertEqual(home.safetyLine?.state, .caution)
     }
 
-    func testDangerAddsOneSafetyLineForSOL() throws {
+    /// Danger moves DOGE to $0.2150 and keeps SOL's stop loss (flows.md §7, brief 18 item 14).
+    func testDangerAddsOneSafetyLineForDOGE() throws {
         let home = HomeOverview.demo(.danger)
-        XCTAssertEqual(home.equityText, "$2,222.26")
+        XCTAssertEqual(home.equityText, "$2,237.05")
         XCTAssertEqual(home.actions.map(\.title), ["Add funds", "Send", "Trade"])
         let line = try XCTUnwrap(home.safetyLine)
-        XCTAssertEqual(line.ticker, "SOL")
-        XCTAssertEqual(line.positionID, "demo-sol-long")
-        XCTAssertEqual(line.distanceText, "2.6% to liquidation")
+        XCTAssertEqual(line.ticker, "DOGE")
+        XCTAssertEqual(line.positionID, "demo-doge-long")
+        XCTAssertEqual(line.distanceText, "1.5% to liquidation")
         XCTAssertEqual(line.actionTitle, "Add margin")
     }
 
@@ -47,11 +48,15 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertTrue(standard.process(marks: marks(.standard)).isEmpty)
     }
 
-    func testDangerMovesSOLChangeWithItsMark() throws {
-        let sol = try XCTUnwrap(HomeOverview.demo(.danger).markets.first { $0.ticker == "SOL" })
-        XCTAssertEqual(sol.priceText, "$150.80")
-        XCTAssertEqual(sol.changeText, "\u{2212}19.97%")
-        XCTAssertEqual(sol.isGain, false)
+    func testDangerMovesDOGEAndKeepsSOLStopLoss() throws {
+        let doge = try XCTUnwrap(HomeOverview.demo(.danger).markets.first { $0.ticker == "DOGE" })
+        XCTAssertEqual(doge.priceText, "$0.2150")
+        XCTAssertEqual(doge.isGain, false)
+        XCTAssertEqual(HomeOverview.demoPositions(.danger), DemoData.positions)
+        let doge2 = try XCTUnwrap(HomeOverview.demoPositions(.danger).first { $0.id == "demo-doge-long" })
+        let chips = AddMarginChips.chips(doge2, markPrice: HomeOverview.dangerDOGEMark, rules: DemoData.rules)
+        XCTAssertEqual(chips.map(\.title), ["Reach Safe", "Leave Danger"])
+        XCTAssertEqual(chips.map(\.amount), [171, 27])
     }
 
     func testMoversComeFromTheTwentyTwoMarkets() {

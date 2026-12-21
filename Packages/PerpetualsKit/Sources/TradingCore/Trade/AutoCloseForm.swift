@@ -11,6 +11,12 @@ public struct AutoCloseBasis: Hashable, Sendable {
     /// Unknown until an amount is typed; the dollar results wait for it.
     public let size: Decimal?
     public let isLimit: Bool
+    /// An open position's entry: returns and results are measured from it, while the rules check the mark.
+    /// A ticket leaves it out, since its entry is the reference price.
+    public let entryPrice: Decimal?
+    /// An open position's margin now. Returns use it (S ÷ M, flows.md §7 v2.4), so a topped up position
+    /// reads its return on the margin it has, not on the margin it opened with.
+    public let margin: Decimal?
 
     public init(
         direction: Direction,
@@ -18,7 +24,9 @@ public struct AutoCloseBasis: Hashable, Sendable {
         leverage: Int,
         liquidationPrice: Decimal,
         size: Decimal?,
-        isLimit: Bool = false
+        isLimit: Bool = false,
+        entryPrice: Decimal? = nil,
+        margin: Decimal? = nil
     ) {
         self.direction = direction
         self.referencePrice = referencePrice
@@ -26,6 +34,17 @@ public struct AutoCloseBasis: Hashable, Sendable {
         self.liquidationPrice = liquidationPrice
         self.size = size
         self.isLimit = isLimit
+        self.entryPrice = entryPrice
+        self.margin = margin
+    }
+
+    /// Where returns are measured from: the entry for an open position, the reference price for a ticket.
+    var returnBase: Decimal { entryPrice ?? referencePrice }
+
+    /// S ÷ M with the margin now; at open it equals the leverage.
+    var returnLeverage: Decimal {
+        if let margin, let size, margin > 0, size > 0 { return size / margin }
+        return Decimal(leverage)
     }
 }
 
@@ -34,27 +53,37 @@ public enum AutoCloseForm {
     public static let stopLossChips: [Decimal] = [.exact("-0.1"), .exact("-0.25"), .exact("-0.5")]
 
     /// The price for a return, at the decimals the price shows: +50% at 5X on $187.01 is $205.71.
+    /// Long `P × (1 + r × M/S)`, short `P × (1 − r × M/S)`, with P the entry of an open position.
     public static func price(forReturn target: Decimal, _ basis: AutoCloseBasis) -> Decimal {
-        let exact = TradingMath.price(
-            forReturnOnMargin: target, direction: basis.direction, entryPrice: basis.referencePrice,
-            leverage: basis.leverage
-        )
+        let exact = exactPrice(forReturn: target, basis)
         return exact.rounded(scale: NumberFormat.priceScale(for: exact))
     }
 
+    /// The return at a price: PnL at that price ÷ the margin now.
     public static func returnOnMargin(atPrice price: Decimal, _ basis: AutoCloseBasis) -> Decimal {
-        TradingMath.returnOnMargin(
-            atPrice: price, direction: basis.direction, entryPrice: basis.referencePrice, leverage: basis.leverage
-        )
+        guard basis.returnBase > 0 else { return 0 }
+        let move = price / basis.returnBase - 1
+        return (basis.direction == .long ? move : -move) * basis.returnLeverage
     }
 
     /// `Gain $35.00 before fees` or `Lose $17.50 before fees` at a price, once the size is known.
     public static func result(at price: Decimal, _ basis: AutoCloseBasis) -> String? {
-        guard let size = basis.size, size > 0 else { return nil }
-        let pnl = TradingMath.unrealisedPnL(
-            direction: basis.direction, size: size, entryPrice: basis.referencePrice, markPrice: price
-        )
+        guard let pnl = resultValue(at: price, basis) else { return nil }
         return (pnl < 0 ? "Lose " : "Gain ") + NumberFormat.dollars(abs(pnl)) + " before fees"
+    }
+
+    /// The PnL before fees at a price, measured from the return base; `nil` until the size is known.
+    public static func resultValue(at price: Decimal, _ basis: AutoCloseBasis) -> Decimal? {
+        guard let size = basis.size, size > 0 else { return nil }
+        return TradingMath.unrealisedPnL(
+            direction: basis.direction, size: size, entryPrice: basis.returnBase, markPrice: price
+        )
+    }
+
+    /// The exact price for a return, before rounding to the price's decimals.
+    public static func exactPrice(forReturn target: Decimal, _ basis: AutoCloseBasis) -> Decimal {
+        let move = target / basis.returnLeverage
+        return basis.returnBase * (basis.direction == .long ? 1 + move : 1 - move)
     }
 
     /// The issues of a take profit and stop loss against the reference and liquidation prices.

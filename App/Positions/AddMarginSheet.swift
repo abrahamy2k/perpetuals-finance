@@ -53,7 +53,7 @@ struct AddMarginSheet: View {
                             )
                             .accessibilityIdentifier("addMargin.message")
                     } else if case .valid(let result) = state {
-                        AfterCard(result: result)
+                        AfterCard(result: result, reachSafeChosen: chosenChip == "Reach Safe")
                     }
                 }
             }
@@ -93,7 +93,8 @@ struct AddMarginSheet: View {
         .presentationCornerRadius(Radius.sheet)
     }
 
-    /// Leave Danger (Danger only) and Reach Safe (Caution and Danger), computed by the core.
+    /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,
+    /// none selected on open: order is the only emphasis (v2.4).
     @ViewBuilder private var chips: some View {
         let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules)
         if !chips.isEmpty {
@@ -160,61 +161,57 @@ struct AddMarginSheet: View {
     }
 }
 
+/// The preview (flows.md §5 F v2.4, DistanceMeter Full): line 1 the after figure and "to liquidation", never
+/// broken inside the phrase; line 2 the full after label on its own line; the track; the liquidation price.
+/// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
+/// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
     let result: AddMarginResult
+    /// Safe's rule shows under the card when Reach Safe is chosen (Abraham, 21 Dec 2026).
+    var reachSafeChosen = false
 
     var body: some View {
-        let before = PositionReading(snapshot: result.before)
         let after = PositionReading(snapshot: result.after)
-        let direction = result.position.direction
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: Spacing.s8) {
-                    if after.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(after.stateWord).textStyle(.bodyStrong)
+        let copy = AddMarginPreviewCopy(result, reachSafeChosen: reachSafeChosen)
+        VStack(alignment: .leading, spacing: Spacing.s8) {
+            VStack(alignment: .leading, spacing: Spacing.s8) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                    Text(after.distanceText).textStyle(.distanceFullSafe).foregroundStyle(Color.textPrimary)
+                    Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
                 }
-                .foregroundStyle(after.state == .danger ? Color.riskDanger : Color.textPrimary)
-                Spacer()
-                Text(after.distanceText).textStyle(.distanceFullSafe).foregroundStyle(Color.textPrimary)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                .lineLimit(1)
+                .fixedSize(horizontal: true, vertical: false)
+                if let stateLine = copy.stateLine {
+                    HStack(spacing: Spacing.s8) {
+                        if after.state == .danger {
+                            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+                        }
+                        Text(stateLine).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
+                    }
+                    .foregroundStyle(after.state == .danger ? Color.riskDanger : Color.textSecondary)
+                }
+                MeterLine(fraction: after.meter.fraction, state: after.state).frame(height: 12)
+                Text(copy.liquidationLine).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
             }
-            MeterLine(fraction: after.meter.fraction, state: after.state).frame(height: 12)
-            Text("After: liquidation at " + price(result.after.liquidationPrice, direction))
-                .textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-            Text("Before: \(before.distanceText) to liquidation at " + price(result.before.liquidationPrice, direction))
-                .textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            FigureRow(
-                label: "Liquidation price",
-                value: arrow(
-                    price(result.before.liquidationPrice, direction), price(result.after.liquidationPrice, direction)
-                )
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(
+                "\(copy.distanceLine). "
+                    + (copy.stateLine.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? "")
+                    + copy.liquidationLine.replacingOccurrences(of: "Liquidation at", with: "Liquidation price") + "."
             )
-            FigureRow(label: "State", value: "\(before.stateWord) \u{2192} \(after.stateWord)")
-            FigureRow(
-                label: "Margin",
-                value: arrow(
-                    NumberFormat.dollars(result.before.position.margin), NumberFormat.dollars(result.position.margin)
-                )
-            )
-            FigureRow(
-                label: "Leverage",
-                value: "\(NumberFormat.effectiveLeverage(result.before.effectiveLeverage)) \u{2192} "
-                    + NumberFormat.effectiveLeverage(result.after.effectiveLeverage)
-            )
+            .accessibilityIdentifier("addMargin.card")
+            if let rule = copy.safeRule {
+                Text(rule)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("addMargin.safeRule")
+            }
+            FigureRow(label: "Leverage", value: copy.leverageRow)
+            FigureRow(label: "State", value: copy.stateRow).accessibilityIdentifier("addMargin.stateRow")
         }
-        .padding(Spacing.s16)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("addMargin.card")
-    }
-
-    private func arrow(_ before: String, _ after: String) -> String {
-        "\(before) \u{2192} \(after)"
-    }
-
-    private func price(_ value: Decimal, _ direction: Direction) -> String {
-        NumberFormat.liquidationPrice(value, direction: direction)
     }
 }

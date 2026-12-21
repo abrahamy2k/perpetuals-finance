@@ -47,6 +47,9 @@ struct RootView: View {
     @State private var picking = false
     @State private var pickedAfterSheet: String?
     @State private var addingFunds = false
+    @State private var dockHeight: CGFloat = 0
+    @State private var bannerHeight: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
@@ -89,8 +92,14 @@ struct RootView: View {
                     }
                 }
                 .toolbar(.hidden, for: .navigationBar)
+                .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     Dock(selection: $selection) { picking = true }
+                        .onGeometryChange(for: CGFloat.self) {
+                            $0.size.height
+                        } action: {
+                            dockHeight = $0
+                        }
                 }
                 .navigationDestination(for: TradeRoute.self, destination: destination)
             }
@@ -127,11 +136,18 @@ struct RootView: View {
                 )
             }
         }
-        .overlay(alignment: .top) {
+        // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
+        // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
+        .overlay(alignment: .bottom) {
             if let banner = model.banner {
                 ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner)
-                    .padding(.top, Spacing.s8)
-                    .transition(.move(edge: .top).combined(with: .opacity))
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        bannerHeight = $0
+                    }
+                    .padding(.bottom, (path.isEmpty ? dockHeight : model.bannerClearance) + Spacing.s8)
+                    .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
             }
         }
         .animation(.snappy, value: model.banner)
@@ -169,6 +185,14 @@ struct RootView: View {
         path.append(.market(ticker))
     }
 
+    /// Scroll space under the content while a banner shows, so the last row can scroll clear of it.
+    private var bannerSpace: some View {
+        Color.clear
+            .frame(height: model.banner == nil ? 0 : bannerHeight + Spacing.s8)
+            .allowsHitTesting(false)
+            .accessibilityHidden(true)
+    }
+
     @ViewBuilder
     private func destination(_ route: TradeRoute) -> some View {
         switch route {
@@ -183,6 +207,7 @@ struct RootView: View {
                     back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) }
                 )
+                .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
             }
         case .ticket(let ticker, let direction):
             if let market = model.market(ticker) {
@@ -209,6 +234,7 @@ struct RootView: View {
             PositionDetailView(
                 model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer
             )
+            .safeAreaInset(edge: .bottom, spacing: 0) { bannerSpace }
         }
     }
 

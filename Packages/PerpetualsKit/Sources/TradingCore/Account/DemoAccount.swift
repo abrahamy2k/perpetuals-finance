@@ -47,16 +47,38 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var openedAt: [String: Date] = [:]
     private var sequence = 0
 
-    /// Ages of the seeded history, so its rows read "2h ago", "1d ago" and so on from the visit.
+    /// Offsets of the seeded ledger from the visit (flows.md §7, v2.4): funding 1h, ETH open 26h, SOL open 48h,
+    /// XRP close 54h, TRX stop loss 72h, Add funds 96h.
     static let seededAges: [String: TimeInterval] = [
-        "demo-activity-1": 2 * 3_600, "demo-activity-5": 3 * 3_600, "demo-activity-2": 26 * 3_600,
-        "demo-activity-3": 2 * 86_400, "demo-activity-4": 3 * 86_400, "demo-activity-6": 4 * 86_400,
+        "demo-activity-5": 1 * 3_600, "demo-activity-2": 26 * 3_600, "demo-activity-1": 48 * 3_600,
+        "demo-activity-3": 54 * 3_600, "demo-activity-4": 72 * 3_600, "demo-activity-6": 96 * 3_600,
     ]
 
-    /// Ages of the seeded positions: SOL 2h, ETH yesterday, DOGE 2 days.
+    /// Ages of the seeded positions, matching their open rows: SOL 2d, ETH 1d, DOGE 2d.
     static let seededOpenAges: [String: TimeInterval] = [
-        "demo-sol-long": 2 * 3_600, "demo-eth-short": 26 * 3_600, "demo-doge-long": 2 * 86_400,
+        "demo-sol-long": 48 * 3_600, "demo-eth-short": 26 * 3_600, "demo-doge-long": 48 * 3_600,
     ]
+
+    /// Every activity list is newest first, sorted by event time; equal times keep the later recorded event first.
+    static func newestFirst(_ entries: [ActivityEntry]) -> [ActivityEntry] {
+        entries.enumerated()
+            .sorted { lhs, rhs in
+                let left = lhs.element.at ?? .distantPast
+                let right = rhs.element.at ?? .distantPast
+                return left == right ? lhs.offset < rhs.offset : left > right
+            }
+            .map(\.element)
+    }
+
+    /// A position's Recent activity: only its own events, by position id, newest first.
+    public func activity(positionID: String) -> [ActivityEntry] {
+        history.filter { $0.positionID == positionID }
+    }
+
+    /// How many open positions share a market and side, for the count aware second position notice.
+    public func openCount(symbol: String, direction: Direction) -> Int {
+        positions.filter { $0.marketSymbol == symbol && $0.direction == direction }.count
+    }
 
     /// Margin of resting limit orders, moved out of available. Equity keeps it (flows.md §7).
     public var reserved: Decimal { orders.reduce(0) { $0 + $1.margin } }
@@ -79,18 +101,21 @@ public struct DemoAccount: Hashable, Sendable {
         for position in positions {
             openedAt[position.id] = now.addingTimeInterval(-(Self.seededOpenAges[position.id] ?? 0))
         }
-        self.history = history.map { entry in
-            var dated = entry
-            if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
-            return dated
-        }
-        .sorted { ($0.at ?? .distantPast) > ($1.at ?? .distantPast) }
+        self.history = Self.newestFirst(
+            history.map { entry in
+                var dated = entry
+                if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
+                return dated
+            })
     }
 
-    private mutating func record(_ kind: ActivityEntry.Kind, symbol: String?, amount: Decimal) {
-        history.insert(
-            ActivityEntry(id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date()), at: 0
+    private mutating func record(
+        _ kind: ActivityEntry.Kind, symbol: String?, amount: Decimal, positionID: String? = nil
+    ) {
+        let entry = ActivityEntry(
+            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(), positionID: positionID
         )
+        history = Self.newestFirst([entry] + history)
     }
 
     public var account: Account { Account(available: available) }
@@ -122,7 +147,8 @@ public struct DemoAccount: Hashable, Sendable {
                 entryPrice: preview.entryPrice
             ),
             symbol: preview.marketSymbol,
-            amount: preview.margin
+            amount: preview.margin,
+            positionID: position.id
         )
         return position
     }
@@ -178,7 +204,8 @@ public struct DemoAccount: Hashable, Sendable {
                 entryPrice: position.entryPrice, exitPrice: markPrice
             ),
             symbol: position.marketSymbol,
-            amount: estimate.netPnL.cents
+            amount: estimate.netPnL.cents,
+            positionID: positionID
         )
         return estimate
     }
@@ -193,7 +220,7 @@ public struct DemoAccount: Hashable, Sendable {
         let position = positions[index]
         record(
             .marginAdded(direction: position.direction, leverage: position.leverage),
-            symbol: position.marketSymbol, amount: amount
+            symbol: position.marketSymbol, amount: amount, positionID: positionID
         )
     }
 
@@ -244,7 +271,7 @@ public struct DemoAccount: Hashable, Sendable {
                 )
                 record(
                     .liquidated(direction: position.direction, leverage: position.leverage),
-                    symbol: position.marketSymbol, amount: -position.margin
+                    symbol: position.marketSymbol, amount: -position.margin, positionID: position.id
                 )
             case .stopLoss(let price, let estimate), .takeProfit(let price, let estimate):
                 let takeProfit: Bool = if case .takeProfit = trigger { true } else { false }
@@ -260,7 +287,7 @@ public struct DemoAccount: Hashable, Sendable {
                         takeProfit: takeProfit, direction: position.direction, leverage: position.leverage,
                         margin: position.margin
                     ),
-                    symbol: position.marketSymbol, amount: estimate.netPnL.cents
+                    symbol: position.marketSymbol, amount: estimate.netPnL.cents, positionID: position.id
                 )
             }
         }

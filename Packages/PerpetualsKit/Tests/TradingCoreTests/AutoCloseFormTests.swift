@@ -18,6 +18,19 @@ final class AutoCloseFormTests: XCTestCase {
         )
     }
 
+    /// DOGE after + $50 (M' $250.00, flows.md §7 v2.4): returns use the margin now, from the entry.
+    func testReturnUsesTheMarginNow() {
+        let basis = AutoCloseBasis(
+            direction: .long, referencePrice: .exact("0.2214"), leverage: 10, liquidationPrice: .exact("0.2060"),
+            size: 2000, entryPrice: .exact("0.2340"), margin: 250
+        )
+        XCTAssertEqual(AutoCloseForm.price(forReturn: .exact("0.5"), basis), .exact("0.2486"))
+        XCTAssertEqual(AutoCloseForm.price(forReturn: .exact("-0.5"), basis), .exact("0.2194"))
+        XCTAssertEqual(
+            NumberFormat.signedPercent(AutoCloseForm.returnOnMargin(atPrice: .exact("0.25"), basis)), "+54.70%")
+        XCTAssertEqual(AutoCloseForm.result(at: .exact("0.25"), basis), "Gain $136.75 before fees")
+    }
+
     func testResultWaitsForTheSize() {
         XCTAssertEqual(AutoCloseForm.result(at: .exact("205.71"), solBasis()), "Gain $35.00 before fees")
         XCTAssertEqual(AutoCloseForm.result(at: .exact("177.66"), solBasis()), "Lose $17.50 before fees")

@@ -133,6 +133,9 @@ final class HomeModel {
 
     /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
     private(set) var banner: ConfirmationBanner?
+    /// Height of a pinned bottom bar on a screen without the dock (the ticket's Review bar), so a confirmation
+    /// banner floats 8 pt above it (flows.md §6 v2.4).
+    var bannerClearance: CGFloat = 0
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
 
     func show(_ banner: ConfirmationBanner) {
@@ -157,8 +160,15 @@ final class HomeModel {
     }
 
     /// Whether a market and side already has an open position (the second position notice).
+    /// The count aware notice for a ticket (v2.4): one open reads "a second position", two or more
+    /// "You already have 2 SOL longs. This opens another position."; nothing when none is open.
+    func secondPositionNotice(_ market: Market, _ direction: Direction) -> String? {
+        let open = account.openCount(symbol: market.symbol, direction: direction)
+        return open == 0 ? nil : TicketCopy.secondPosition(base: market.baseAsset, direction: direction, count: open)
+    }
+
     func hasPosition(symbol: String, direction: Direction) -> Bool {
-        account.positions.contains { $0.marketSymbol == symbol && $0.direction == direction }
+        account.openCount(symbol: symbol, direction: direction) > 0
     }
 
     /// Positions that share a market and side with another, which their rows tell apart by entry and time.

@@ -30,12 +30,18 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
     public let amount: Decimal
     /// When it happened. Shown as relative time ("2h ago", "1d ago"), never as a date.
     public var at: Date?
+    /// The position the event belongs to, so a position's Recent activity lists only its own events
+    /// (flows.md §5 J, v2.4). `nil` for cash and order events.
+    public var positionID: String?
 
-    public init(id: String, kind: Kind, marketSymbol: String?, amount: Decimal, at: Date? = nil) {
+    public init(
+        id: String, kind: Kind, marketSymbol: String?, amount: Decimal, at: Date? = nil, positionID: String? = nil
+    ) {
         self.id = id
         self.kind = kind
         self.marketSymbol = marketSymbol
         self.amount = amount
         self.at = at
+        self.positionID = positionID
     }
 }

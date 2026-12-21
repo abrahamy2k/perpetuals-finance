@@ -176,8 +176,8 @@ public struct HomeOverview: Hashable, Sendable {
 // MARK: - Demo
 
 extension HomeOverview {
-    /// SOL's mark in the Danger state: the long opened at $182.40 is 2.6% from liquidation.
-    public static let dangerSOLMark = Decimal.exact("150.80")
+    /// DOGE's mark in the Danger state: the long opened at $0.2340 is 1.5% from liquidation ($0.2118).
+    public static let dangerDOGEMark = Decimal.exact("0.2150")
 
     /// Home for a scenario, on the demo account, positions and the 22 demo markets at their opening prices.
     public static func demo(_ scenario: Scenario) -> HomeOverview {
@@ -193,32 +193,21 @@ extension HomeOverview {
         scenario == .zeroBalance ? Account(available: 0) : DemoData.account
     }
 
-    /// The demo positions for a scenario. In Danger, SOL has no auto close: its $173.28 stop loss would
-    /// already have closed it at $150.80, and the scenario shows the position still open.
+    /// The demo positions for a scenario. Danger keeps every seeded position as it is, SOL's $173.28 stop
+    /// loss included (flows.md §7): the scenario moves DOGE instead.
     public static func demoPositions(_ scenario: Scenario) -> [Position] {
-        switch scenario {
-        case .zeroBalance:
-            return []
-        case .danger:
-            return DemoData.positions.map { position in
-                var open = position
-                if open.marketSymbol == "SOL-USD" { open.autoClose = .none }
-                return open
-            }
-        case .standard:
-            return DemoData.positions
-        }
+        scenario == .zeroBalance ? [] : DemoData.positions
     }
 
-    /// The demo markets for a scenario. Danger moves SOL to `dangerSOLMark`, keeping the same previous day
-    /// price, so its 24 hour change follows the move.
+    /// The demo markets for a scenario. Danger moves DOGE to `dangerDOGEMark`, as web's fixture
+    /// `move=DOGE-USD:0.2150` does, keeping the same previous day price, so its 24 hour change follows the move.
     public static func demoMarkets(_ scenario: Scenario) -> [LiveMarket] {
         DemoData.specMarkets.map { market in
-            guard scenario == .danger, market.baseAsset == "SOL" else { return LiveMarket(demo: market) }
+            guard scenario == .danger, market.baseAsset == "DOGE" else { return LiveMarket(demo: market) }
             var moved = market
             let previousDay = market.price / (1 + market.change24h)
-            moved.price = dangerSOLMark
-            moved.change24h = LiveMarkets.change24h(mark: dangerSOLMark, previousDay: previousDay) ?? 0
+            moved.price = dangerDOGEMark
+            moved.change24h = LiveMarkets.change24h(mark: dangerDOGEMark, previousDay: previousDay) ?? 0
             return LiveMarket(demo: moved)
         }
     }

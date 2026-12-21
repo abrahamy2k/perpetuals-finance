@@ -114,13 +114,15 @@ public enum DemoData {
                 id: "demo-activity-1",
                 kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")),
                 marketSymbol: "SOL-USD",
-                amount: 70
+                amount: 70,
+                positionID: "demo-sol-long"
             ),
             ActivityEntry(
                 id: "demo-activity-2",
                 kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50")),
                 marketSymbol: "ETH-USD",
-                amount: 150
+                amount: 150,
+                positionID: "demo-eth-short"
             ),
             ActivityEntry(
                 id: "demo-activity-3",

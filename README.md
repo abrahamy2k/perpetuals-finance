@@ -35,7 +35,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 
 ### What has been verified
 
-* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 242 tests, 0 failures, including all 501 shared test vectors.
+* `TradingCore` and its tests were built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 245 tests, 0 failures, including all 523 shared test vectors.
 * CI runs 40 UI tests on the iPhone 17 Pro Simulator, including the system accessibility audit on every main screen, and exports a screenshot of each state.
 * CI builds the package in Swift 6 language mode on Linux (Swift 6.2) and on macOS with Xcode 26.6. There it also builds the `DesignSystem` target, the app target and every test, then runs them on an iOS Simulator.
 
@@ -133,7 +133,7 @@ CI runs on every push to any branch and on every pull request, in three jobs:
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 501 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 523 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.

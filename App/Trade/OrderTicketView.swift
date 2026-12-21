@@ -115,6 +115,7 @@ struct OrderTicketView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s12)
             .padding(.bottom, Spacing.s8)
+            .onGeometryChange(for: CGFloat.self, of: \.size.height) { session.bannerClearance = $0 }
             .background(alignment: .top) {
                 LinearGradient(
                     colors: [Color.bgCanvas.opacity(0), Color.bgRaised], startPoint: .top, endPoint: .center
@@ -129,12 +130,8 @@ struct OrderTicketView: View {
             if let new { model.market = new }
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
-        .onAppear {
-            if session.hasPosition(symbol: model.market.symbol, direction: model.direction) {
-                model.secondPosition = TicketCopy.secondPosition(
-                    base: model.market.baseAsset, direction: model.direction)
-            }
-        }
+        .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
+        .onDisappear { session.bannerClearance = 0 }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }

@@ -83,6 +83,7 @@ struct ConfirmationBannerView: View {
         .accessibilityLabel(text)
         .accessibilityHint("Dismisses")
         .accessibilityIdentifier("banner")
+        // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
         .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }

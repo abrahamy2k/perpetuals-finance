@@ -30,10 +30,10 @@ final class StudyRulesTests: XCTestCase {
         XCTAssertEqual(caution.map(\.amount), [50])
         let sol = try position("demo-sol-long")
         let danger = AddMarginChips.chips(sol, markPrice: .exact("150.80"), rules: DemoData.rules)
-        XCTAssertEqual(danger.map(\.title), ["Leave Danger", "Reach Safe"])
-        XCTAssertEqual(danger.map(\.amount), [13, 67])
+        XCTAssertEqual(danger.map(\.title), ["Reach Safe", "Leave Danger"])
+        XCTAssertEqual(danger.map(\.amount), [67, 13])
         let dogeDanger = AddMarginChips.chips(doge, markPrice: .exact("0.2150"), rules: DemoData.rules)
-        XCTAssertEqual(dogeDanger.map(\.amount), [27, 171])
+        XCTAssertEqual(dogeDanger.map(\.amount), [171, 27])
         XCTAssertTrue(AddMarginChips.chips(sol, markPrice: .exact("187.01"), rules: DemoData.rules).isEmpty)
     }
 
@@ -48,7 +48,7 @@ final class StudyRulesTests: XCTestCase {
         XCTAssertEqual(
             TicketCopy.marginAdded(
                 amount: 50, liquidation: snapshot.liquidationPrice, direction: .long, margin: doge.margin),
-            "$50.00 added. Liquidation now $0.2060. Return is now measured on $250.00 of margin."
+            "$50.00 added. Liquidation now $0.2060. PnL in dollars stays the same. Return % now uses $250.00 of margin."
         )
     }
 

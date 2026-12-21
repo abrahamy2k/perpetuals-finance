@@ -70,6 +70,6 @@ final class TriggerTests: XCTestCase {
         XCTAssertEqual(RelativeTime.text(now.addingTimeInterval(-259_200), now: now), "3d ago")
         XCTAssertEqual(RelativeTime.lastUpdated(now.addingTimeInterval(-360), now: now), "Last updated 6 min ago.")
         let account = DemoAccount(now: now)
-        XCTAssertEqual(account.history.first.flatMap { $0.at }.map { RelativeTime.text($0, now: now) }, "2h ago")
+        XCTAssertEqual(account.history.first.flatMap { $0.at }.map { RelativeTime.text($0, now: now) }, "1h ago")
     }
 }

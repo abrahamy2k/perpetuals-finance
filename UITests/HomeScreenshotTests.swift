@@ -18,10 +18,11 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDanger() {
         let app = launch(state: "danger")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,222.26"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
         assertActions(in: app)
         XCTAssertTrue(app.buttons["Add margin"].exists)
-        XCTAssertEqual(app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. SOL 2.6% to liquidation")
+        XCTAssertEqual(
+            app.descendants(matching: .any)["home.safetyLine.text"].label, "Danger. DOGE 1.5% to liquidation")
         keepScreenshot(named: "home-danger")
     }
 
@@ -31,7 +32,7 @@ final class HomeScreenshotTests: XCTestCase {
             state: "danger",
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        XCTAssertTrue(app.staticTexts["Total equity, $2,222.26"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["Add margin"].exists)
         keepScreenshot(named: "home-danger-ax5")
         app.swipeUp()

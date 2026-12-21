@@ -31,12 +31,16 @@ final class StudyFixesTests: XCTestCase {
         XCTAssertEqual(chip.label, "Reach Safe $50")
         chip.tap()
         XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add $50")
+        XCTAssertEqual(
+            app.staticTexts["addMargin.safeRule"].label, "Safe needs at least 5.5% to liquidation and under 45% lost")
         keepScreenshot(named: "positions-add-margin-reach-safe")
         app.buttons["addMargin.confirm"].tap()
         let banner = app.buttons["banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 5))
         XCTAssertEqual(
-            banner.label, "$50.00 added. Liquidation now $0.2060. Return is now measured on $250.00 of margin.")
+            banner.label,
+            "$50.00 added. Liquidation now $0.2060. PnL in dollars stays the same. Return % now uses $250.00 of margin."
+        )
         XCTAssertTrue(element(containing: "Long 8X", in: app).exists)
         keepScreenshot(named: "positions-after-add-margin-banner")
     }
@@ -116,6 +120,99 @@ final class StudyFixesTests: XCTestCase {
         app.buttons["Wallet"].tap()
         XCTAssertTrue(element(containing: "Reserved for orders", in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "wallet-reserved-for-orders")
+    }
+
+    /// Brief 18 N1, N7, N8: Danger DOGE at $0.2150. Reach Safe first, Leave Danger second, none selected on open;
+    /// the card keeps the phrase whole and the State row keeps Caution's threshold.
+    @MainActor
+    func testDangerChipsOrderAndPreview() {
+        let app = launch(["-home-state", "danger"])
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.DOGE"].tap()
+        XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
+        app.buttons["position.addMargin"].tap()
+        let reachSafe = app.buttons["addMargin.chip.Reach Safe"]
+        let leaveDanger = app.buttons["addMargin.chip.Leave Danger"]
+        XCTAssertTrue(reachSafe.waitForExistence(timeout: 5))
+        XCTAssertEqual(reachSafe.label, "Reach Safe $171")
+        XCTAssertEqual(leaveDanger.label, "Leave Danger $27")
+        XCTAssertLessThan(reachSafe.frame.minX, leaveDanger.frame.minX)
+        XCTAssertFalse(reachSafe.isSelected)
+        XCTAssertFalse(leaveDanger.isSelected)
+        keepScreenshot(named: "position-add-margin-danger-chips")
+        leaveDanger.tap()
+        let card = app.descendants(matching: .any)["addMargin.card"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            card.label, "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087.")
+        XCTAssertTrue(element(containing: "Danger \u{2192} Caution \u{00B7} under 5%", in: app).exists)
+        XCTAssertFalse(app.staticTexts["addMargin.safeRule"].exists)
+        XCTAssertTrue(app.buttons["addMargin.confirm"].isHittable)
+        keepScreenshot(named: "position-add-margin-leave-danger")
+        app.buttons["addMargin.confirm"].tap()
+        let banner = app.buttons["banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 5))
+        XCTAssertEqual(
+            banner.label,
+            "$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same. Return % now uses $227.00 of margin."
+        )
+        keepScreenshot(named: "position-add-margin-added")
+    }
+
+    /// Brief 18 N2: Back returns to the screen the person came from.
+    @MainActor
+    func testBackReturnsToWhereThePersonCameFrom() {
+        let app = launch()
+        let line = app.descendants(matching: .any)["home.safetyLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        line.buttons["View"].tap()
+        XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["home.safetyLine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["home.available"].exists)
+        keepScreenshot(named: "nav-home-to-position-back")
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.DOGE"].tap()
+        XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
+    }
+
+    /// Brief 18 N3: the confirmation sits at the bottom, above the dock, and covers no heading.
+    @MainActor
+    func testBannerSitsAboveTheDock() {
+        let app = launch()
+        app.buttons["Wallet"].tap()
+        app.buttons["wallet.addFunds"].tap()
+        app.buttons["$500"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        let banner = app.buttons["banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        let dock = app.buttons["Wallet"]
+        XCTAssertLessThan(banner.frame.maxY, dock.frame.minY)
+        XCTAssertGreaterThan(banner.frame.minY, app.windows.firstMatch.frame.midY)
+        keepScreenshot(named: "wallet-addfunds-banner")
+    }
+
+    /// Brief 18 item 4: two open SOL longs read the count.
+    @MainActor
+    func testThirdPositionNoticeCounts() {
+        let app = launch()
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["market.long"].tap()
+        for digit in "50" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["market.long"].tap()
+        let notice = app.staticTexts["ticket.secondPosition"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 5))
+        XCTAssertEqual(notice.label, "You already have 2 SOL longs. This opens another position.")
+        keepScreenshot(named: "trade-ticket-third-position")
     }
 
     // MARK: Helpers

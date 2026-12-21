@@ -115,7 +115,9 @@ struct PositionDetailView: View {
                     referencePrice: market.markPrice,
                     leverage: position.leverage,
                     liquidationPrice: snapshot.liquidationPrice,
-                    size: position.size
+                    size: position.size,
+                    entryPrice: position.entryPrice,
+                    margin: position.margin
                 ),
                 current: position.autoClose
             ) { set in
@@ -208,7 +210,8 @@ struct PositionDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(model.history.filter { $0.marketSymbol == position.marketSymbol }) { HistoryRowView(entry: $0) }
+            // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
+            ForEach(model.account.activity(positionID: position.id)) { HistoryRowView(entry: $0) }
         }
     }
 }

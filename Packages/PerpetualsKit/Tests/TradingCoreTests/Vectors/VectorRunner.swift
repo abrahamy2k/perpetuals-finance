@@ -191,6 +191,7 @@ final class VectorRunner {
         runAddMarginChips()
         runReserve()
         runCopy()
+        runRound2()
         runAutoClose()
         runPriceMoved()
         runOrderFlow()
