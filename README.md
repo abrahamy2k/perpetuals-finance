@@ -36,7 +36,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 ### What has been verified
 
 What runs at the head of `feat/home-ui`:
-* `TradingCore` and its tests, built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 253 tests, 0 failures. Every one of the 588 shared test vectors is asserted, and the coverage test fails if any case is skipped or mismatched.
+* `TradingCore` and its tests, built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 255 tests, 0 failures. Every one of the 588 shared test vectors is asserted, and the coverage test fails if any case is skipped or mismatched.
 * swift-format and SwiftLint in strict mode, with no findings; the vectors and coin asset checks.
 
 What does not run at the moment:

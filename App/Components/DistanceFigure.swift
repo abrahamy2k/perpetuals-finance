@@ -19,12 +19,23 @@ struct DistanceFigure: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
+        let axes = MeterStyle.axes(state)
         Text(text)
-            .textStyle(Self.style(state, size))
+            // The wdth and wght axes themselves animate, as web's font-variation-settings transition does; whole
+            // font styles would only snap (design-system.md §18.1). Reduce Motion snaps.
+            .modifier(AxisFont(token: Self.style(.safe, size), width: Double(axes.width), weight: Double(axes.weight)))
             .foregroundStyle(Color.textPrimary)
-            .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: state)
+            .animation(reduceMotion ? nil : Self.step, value: state)
     }
 
+    /// 240 ms on ease out quart, web's curve for the same step.
+    private static var step: Animation {
+        let curve = MeterStyle.stepCurve
+        return .timingCurve(
+            curve.x1, curve.y1, curve.x2, curve.y2, duration: Double(MeterStyle.stepMilliseconds) / 1_000)
+    }
+
+    /// The size, line height and Dynamic Type curve of the figure; the axes come from the state.
     static func style(_ state: RiskState, _ size: Size) -> TextStyleToken {
         switch (size, state) {
         case (.full, .safe): .distanceFullSafe
@@ -34,5 +45,42 @@ struct DistanceFigure: View {
         case (.display, .caution): .distanceDisplayCaution
         case (.display, .danger): .distanceDisplayDanger
         }
+    }
+}
+
+/// Archivo at given wdth and wght, animatable: SwiftUI interpolates both axes between two states and the font is
+/// rebuilt on every frame of the step. Size, line height and figures follow the token.
+private struct AxisFont: ViewModifier, Animatable {
+    let token: TextStyleToken
+    var width: Double
+    var weight: Double
+    @ScaledMetric private var scale: CGFloat
+
+    init(token: TextStyleToken, width: Double, weight: Double) {
+        self.token = token
+        self.width = width
+        self.weight = weight
+        _scale = ScaledMetric(wrappedValue: 1, relativeTo: token.relativeTo)
+    }
+
+    nonisolated var animatableData: AnimatablePair<Double, Double> {
+        get { AnimatablePair(width, weight) }
+        set {
+            width = newValue.first
+            weight = newValue.second
+        }
+    }
+
+    func body(content: Content) -> some View {
+        let size = min(token.size * scale, token.maximumSize)
+        let font = Archivo.font(
+            size: size, width: CGFloat(width), weight: CGFloat(weight), tabularFigures: token.usesTabularFigures)
+        let target = token.lineHeight * (size / token.size)
+        let natural = CTFontGetAscent(font) + CTFontGetDescent(font) + CTFontGetLeading(font)
+        let extra = max(0, target - natural)
+        content
+            .font(Font(font))
+            .lineSpacing(extra)
+            .padding(.vertical, extra / 2)
     }
 }

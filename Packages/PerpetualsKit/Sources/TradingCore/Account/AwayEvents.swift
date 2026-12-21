@@ -146,6 +146,39 @@ public enum TicketSide {
 public enum MeterStyle {
     public static let stepMilliseconds = 240
 
+    /// The axes part way through a step from one state to another, `fraction` 0 to 1 after easing: both axes move
+    /// together, linearly in the eased fraction, as SwiftUI interpolates the figure's animatable axes.
+    public static func interpolated(from: RiskState, to: RiskState, fraction: Double) -> (width: Double, weight: Double)
+    {
+        let start = axes(from)
+        let end = axes(to)
+        let clamped = min(max(fraction, 0), 1)
+        return (
+            Double(start.width) + (Double(end.width) - Double(start.width)) * clamped,
+            Double(start.weight) + (Double(end.weight) - Double(start.weight)) * clamped
+        )
+    }
+
+    /// The step's curve, ease out quart, the same cubic bezier as web's figure transition.
+    public static let stepCurve = (x1: 0.165, y1: 0.84, x2: 0.44, y2: 1.0)
+
+    /// The eased fraction at time fraction `t` (0 to 1) of the step, on `stepCurve`.
+    public static func easedFraction(_ t: Double) -> Double {
+        let x = min(max(t, 0), 1)
+        let curve = stepCurve
+        func bezier(_ p: Double, _ q: Double, _ u: Double) -> Double {
+            3 * p * u * (1 - u) * (1 - u) + 3 * q * u * u * (1 - u) + u * u * u
+        }
+        // Solve the curve's x(u) = x by bisection, then read y(u).
+        var low = 0.0
+        var high = 1.0
+        for _ in 0..<40 {
+            let mid = (low + high) / 2
+            if bezier(curve.x1, curve.x2, mid) < x { low = mid } else { high = mid }
+        }
+        return bezier(curve.y1, curve.y2, (low + high) / 2)
+    }
+
     public static func axes(_ state: RiskState) -> (width: Int, weight: Int) {
         switch state {
         case .safe: (125, 400)
