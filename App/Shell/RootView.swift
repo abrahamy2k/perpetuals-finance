@@ -24,7 +24,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         switch self {
         case .home: "UI/home"
         case .markets: "UI/markets"
-        case .positions: "UI/positions"
+        case .positions: "UI/stack-2"
         case .wallet: "UI/wallet"
         }
     }

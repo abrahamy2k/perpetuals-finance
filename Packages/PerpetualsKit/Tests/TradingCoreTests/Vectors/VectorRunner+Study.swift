@@ -78,6 +78,11 @@ extension VectorRunner {
                 }
             expect(banner?.text, item["expected"].string, id)
         }
+        runStateLabels()
+    }
+
+    /// State labels: the full label, the row's short label and the row's line two (flows.md v2.3).
+    func runStateLabels() {
         for item in vectors["copy"]["stateLabel"].array {
             let id = item["id"].text
             visit(id)
@@ -89,6 +94,14 @@ extension VectorRunner {
             expect(name(assessment.state), item["expected"]["state"].text, "\(id) state")
             expect(assessment.reason?.rawValue, item["expected"]["reason"].string, "\(id) reason")
             expect(assessment.label, item["expected"]["label"].string, "\(id) label")
+            if item["expected"].has("rowLabel") {
+                expect(assessment.rowLabel, item["expected"]["rowLabel"].string, "\(id) rowLabel")
+            }
+            if item["expected"].has("rowLine") {
+                let snapshot = position.snapshot(markPrice: decimal(item["markPrice"]), rules: rules)
+                let row = PositionRow(snapshot: snapshot, baseAsset: String(position.marketSymbol.prefix { $0 != "-" }))
+                expect(row.rowLine, item["expected"]["rowLine"].string, "\(id) rowLine")
+            }
         }
     }
 }

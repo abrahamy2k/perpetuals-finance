@@ -47,9 +47,10 @@ public struct LeverageReading: Hashable, Sendable {
         "Liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
     }
 
-    /// The ticket's line: `19.5% to liquidation · Liquidation at $150.55`.
+    /// The ticket's line, one phrase so it stays one line at every demo price (flows.md v2.3):
+    /// `19.5% to liquidation at $150.55`.
     public var ticketLine: String {
-        "\(distanceText) to liquidation \u{00B7} \(liquidationText)"
+        "\(distanceText) to liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
     }
 
     /// `Safe`, `Caution` or `Danger`.

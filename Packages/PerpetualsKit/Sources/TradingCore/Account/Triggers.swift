@@ -69,7 +69,7 @@ public struct ClosedSummary: Hashable, Sendable {
     }
 }
 
-/// Relative times for history rows: `Just now`, `12 min ago`, `2h ago`, `Yesterday`, `3 days ago`.
+/// Relative times for history rows, compact (flows.md v2.3): `Just now`, `12 min ago`, `2h ago`, `1d ago`, `3d ago`.
 public enum RelativeTime {
     public static func text(_ at: Date, now: Date) -> String {
         let elapsed = max(0, now.timeIntervalSince(at))
@@ -78,8 +78,7 @@ public enum RelativeTime {
         if elapsed < 60 { return "Just now" }
         if elapsed < hour { return "\(Int(elapsed / 60)) min ago" }
         if elapsed < day { return "\(Int(elapsed / hour))h ago" }
-        if elapsed < 2 * day { return "Yesterday" }
-        return "\(Int(elapsed / day)) days ago"
+        return "\(Int(elapsed / day))d ago"
     }
 
     /// `Last updated 6 min ago.`: seconds under a minute, minutes after.

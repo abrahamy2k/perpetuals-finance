@@ -74,6 +74,20 @@ final class StudyFixesTests: XCTestCase {
     }
 
     @MainActor
+    func testPositionRowShortLabelAndStackIcon() {
+        let app = launch()
+        XCTAssertTrue(app.buttons["Positions"].exists)
+        app.buttons["Positions"].tap()
+        let row = app.buttons["positions.row.DOGE"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        // The row shows the short label; VoiceOver reads the full one.
+        XCTAssertTrue(row.label.contains("4.3%"))
+        XCTAssertTrue(row.label.contains("at $0.2118"))
+        XCTAssertTrue(row.label.contains("Caution \u{00B7} under 5% to liquidation"))
+        keepScreenshot(named: "positions-row-short-label")
+    }
+
+    @MainActor
     func testSecondPositionNotice() {
         let app = launch()
         app.buttons["home.action.trade"].tap()

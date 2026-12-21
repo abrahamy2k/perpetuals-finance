@@ -20,7 +20,7 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-3-ticket-empty")
 
         type("70", in: app)
-        XCTAssertEqual(line(in: app), "19.5% to liquidation \u{00B7} Liquidation at $150.55")
+        XCTAssertEqual(line(in: app), "19.5% to liquidation at $150.55")
         XCTAssertTrue(app.buttons["ticket.review"].isEnabled)
         keepScreenshot(named: "trade-4-ticket-amount")
 
@@ -34,7 +34,7 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-6-leverage-25x-caution")
 
         app.buttons["leverage.done"].tap()
-        XCTAssertEqual(line(in: app), "3.5% to liquidation \u{00B7} Liquidation at $180.47")
+        XCTAssertEqual(line(in: app), "3.5% to liquidation at $180.47")
         keepScreenshot(named: "trade-7-ticket-25x")
     }
 
@@ -111,7 +111,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
         app.buttons["ticket.amount"].tap()
         type("70", in: app)
-        XCTAssertEqual(line(in: app), "19.5% to liquidation \u{00B7} Liquidation at $144.90")
+        XCTAssertEqual(line(in: app), "19.5% to liquidation at $144.90")
         keepScreenshot(named: "trade-ticket-limit")
         app.buttons["ticket.switch"].tap()
         XCTAssertEqual(app.buttons["ticket.amount"].label, "Size, $350")

@@ -47,7 +47,7 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var openedAt: [String: Date] = [:]
     private var sequence = 0
 
-    /// Ages of the seeded history, so its rows read "2h ago", "Yesterday" and so on from the visit.
+    /// Ages of the seeded history, so its rows read "2h ago", "1d ago" and so on from the visit.
     static let seededAges: [String: TimeInterval] = [
         "demo-activity-1": 2 * 3_600, "demo-activity-5": 3 * 3_600, "demo-activity-2": 26 * 3_600,
         "demo-activity-3": 2 * 86_400, "demo-activity-4": 3 * 86_400, "demo-activity-6": 4 * 86_400,
@@ -304,6 +304,8 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
     public let isGain: Bool?
     public let distanceText: String
     public let liquidationText: String
+    /// `at $0.2118`, the price half of line two (flows.md v2.3).
+    public let priceText: String
     public let state: RiskState
 
     public init(snapshot: PositionSnapshot, baseAsset: String) {
@@ -321,12 +323,21 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
         liquidationText =
             "Liquidation at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+        priceText = "at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
         state = snapshot.assessment.state
         stateWord = snapshot.assessment.label
+        rowLabel = snapshot.assessment.rowLabel
     }
 
-    /// `Caution · under 5% to liquidation` or `Danger`; nothing at Safe.
+    /// The full label, `Caution · under 5% to liquidation` or `Danger`, nothing at Safe. VoiceOver reads this one.
     public let stateWord: String?
+    /// The short label the row shows: `Caution · under 5%`, `Caution · over half lost` or `Danger`.
+    public let rowLabel: String?
+
+    /// Line two as one string: `4.3% to liquidation at $0.2118 · Caution · under 5%`.
+    public var rowLine: String {
+        "\(distanceText) to liquidation \(priceText)" + (rowLabel.map { " \u{00B7} \($0)" } ?? "")
+    }
 
     /// The list's summary line: `3 open · Unrealised −$78.39, before fees`.
     public static func summary(_ snapshots: [PositionSnapshot]) -> String {

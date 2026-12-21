@@ -154,17 +154,23 @@ enum ActivityText {
         case .funding: "Funding"
         case .deposit: "Add funds"
         case .sent: "Sent USDC"
-        case .marginAdded(let direction, _): "Margin added \u{00B7} \(direction.rawValue)"
+        case .marginAdded: "Margin added"
         case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"
         case .limitPlaced(let direction, _): "Limit \(direction.rawValue) placed"
-        case .orderCancelled: "Order cancelled"
+        case .orderCancelled(let direction, _): "Limit \(direction.rawValue) cancelled"
         case .autoClosed(let takeProfit, let direction, _, _):
             "\(takeProfit ? "Take profit" : "Stop loss") \u{00B7} \(direction.rawValue)"
         }
     }
 
-    /// `SOL-USD 5X · 2h ago`, `To 0x8f3C…A91e · Just now`, `USDC · 4 days ago`.
+    /// `SOL-USD 5X · 2h ago`, `To 0x8f3C…A91e · Just now`, `USDC · 4d ago`.
     static func detail(_ entry: ActivityEntry, now: Date) -> String {
+        guard let at = entry.at else { return place(entry) }
+        return place(entry) + " \u{00B7} " + RelativeTime.text(at, now: now)
+    }
+
+    /// The detail without its time: `SOL-USD 5X`, `To 0x8f3C…A91e`, `USDC`.
+    static func place(_ entry: ActivityEntry) -> String {
         let leverage: Int? =
             switch entry.kind {
             case .opened(_, let leverage, _, _), .closed(_, let leverage, _, _, _), .stopLoss(_, let leverage, _, _, _),
@@ -173,17 +179,14 @@ enum ActivityText {
                 leverage
             default: nil
             }
-        var place: String
+        var text: String
         if case .sent(let address) = entry.kind {
-            place = "To " + (ArbitrumAddress(address)?.short ?? address)
-        } else if case .orderCancelled(let direction, _) = entry.kind {
-            place = "Limit \(direction.rawValue) " + (entry.marketSymbol ?? "")
+            text = "To " + (ArbitrumAddress(address)?.short ?? address)
         } else {
-            place = entry.marketSymbol ?? "USDC"
+            text = entry.marketSymbol ?? "USDC"
         }
-        if let leverage { place += " \(leverage)X" }
-        guard let at = entry.at else { return place }
-        return place + " \u{00B7} " + RelativeTime.text(at, now: now)
+        if let leverage { text += " \(leverage)X" }
+        return text
     }
 
     /// The row's figure: the size for an open, the margin moved, or the signed result.

@@ -28,7 +28,7 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
     /// Dollar effect on the account. For an opened position this is the margin committed;
     /// for a closed position it is the result after fees.
     public let amount: Decimal
-    /// When it happened. Shown as relative time ("2h ago", "Yesterday"), never as a date.
+    /// When it happened. Shown as relative time ("2h ago", "1d ago"), never as a date.
     public var at: Date?
 
     public init(id: String, kind: Kind, marketSymbol: String?, amount: Decimal, at: Date? = nil) {

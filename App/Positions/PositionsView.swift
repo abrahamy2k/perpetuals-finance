@@ -188,12 +188,15 @@ struct PositionRowView: View {
     }
 
     private var caption: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            Text(row.liquidationText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
-            if let word = row.stateWord {
-                Text(word)
+        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
+            // Line two reads "4.3% to liquidation at $0.2118 · Caution · under 5%" (flows.md v2.3).
+            Text(row.priceText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
+            if let word = row.rowLabel {
+                Text("\u{00B7} " + word)
                     .textStyle(.wideChange)
                     .foregroundStyle(row.state == .danger ? Color.riskDanger : Color.textSecondaryStrong)
+                    // The row shows the short label; VoiceOver keeps the full one.
+                    .accessibilityLabel(row.stateWord ?? word)
             }
         }
     }
@@ -260,21 +263,23 @@ struct LedgerRowView: View {
             if let symbol {
                 CoinMark(ticker: base(symbol))
             } else {
-                Image(systemName: "dollarsign")
-                    .foregroundStyle(Color.iconPrimary)
-                    .frame(width: 36, height: 36)
-                    .background(Color.surfaceTintStrongOpaque, in: Circle())
-                    .accessibilityHidden(true)
+                // Cash rows lead with the USDC mark, the only collateral (brief 17 item 19).
+                CoinMark(ticker: "USDC")
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
+                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    Text(detail(now: context.date))
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
+                    HStack(spacing: 0) {
+                        Text(place).lineLimit(1).truncationMode(.tail)
+                        if let time = time(now: context.date) {
+                            Text(" \u{00B7} " + time).lineLimit(1).fixedSize().layoutPriority(1)
+                        }
+                    }
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
                 }
             }
             .layoutPriority(1)
@@ -290,9 +295,11 @@ struct LedgerRowView: View {
         .accessibilityElement(children: .combine)
     }
 
-    private func detail(now: Date) -> String {
-        guard usesRowDetail else { return ActivityText.detail(entry, now: now) }
-        guard let at = entry.at else { return row.detail }
-        return row.detail + " \u{00B7} " + RelativeTime.text(at, now: now)
+    private var place: String {
+        usesRowDetail ? row.detail : ActivityText.place(entry)
+    }
+
+    private func time(now: Date) -> String? {
+        entry.at.map { RelativeTime.text($0, now: now) }
     }
 }

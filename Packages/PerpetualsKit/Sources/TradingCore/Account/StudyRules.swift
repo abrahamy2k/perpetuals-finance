@@ -12,6 +12,16 @@ extension RiskAssessment {
         case .danger: "Danger"
         }
     }
+
+    /// The short label for position rows (flows.md v2.3), which already say "to liquidation" on the same line:
+    /// `Caution · under 5%` or `Caution · over half lost`. VoiceOver keeps the full `label`.
+    public var rowLabel: String? {
+        switch state {
+        case .safe: nil
+        case .caution: reason == .bufferUnder50 ? "Caution \u{00B7} over half lost" : "Caution \u{00B7} under 5%"
+        case .danger: "Danger"
+        }
+    }
 }
 
 /// Add margin chips (flows.md §7): the smallest whole dollar amount whose fresh recompute clears the band of

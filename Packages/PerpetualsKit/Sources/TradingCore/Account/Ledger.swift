@@ -38,9 +38,9 @@ extension ActivityEntry {
     public var cash: LedgerRow? {
         let symbol = marketSymbol ?? ""
         switch kind {
-        case .opened(let direction, _, _, _):
+        case .opened(let direction, let leverage, _, _):
             return LedgerRow(
-                title: "Opened \(base) \(direction.rawValue)", detail: "Margin to position",
+                title: "Opened \(base) \(direction.rawValue)", detail: "\(symbol) \(leverage)X",
                 value: NumberFormat.signedDollars(-amount), note: "From available"
             )
         case .closed(_, let leverage, let margin, _, _):

@@ -11,7 +11,7 @@ final class LeverageReadingTests: XCTestCase {
         let reading = LeverageReading(
             market: try market("SOL-USD"), direction: .long, leverage: 5, margin: 70, rules: DemoData.rules
         )
-        XCTAssertEqual(reading.ticketLine, "19.5% to liquidation \u{00B7} Liquidation at $150.55")
+        XCTAssertEqual(reading.ticketLine, "19.5% to liquidation at $150.55")
         XCTAssertEqual(reading.stateWord, "Safe")
         XCTAssertNil(reading.reasonText)
         XCTAssertEqual(reading.sizeText, "Size $350.00")
@@ -34,7 +34,7 @@ final class LeverageReadingTests: XCTestCase {
         let reading = LeverageReading(
             market: try market("BTC-USD"), direction: .long, leverage: 80, margin: 70, rules: DemoData.rules
         )
-        XCTAssertEqual(reading.ticketLine, "0.75% to liquidation \u{00B7} Liquidation at $117,256.65")
+        XCTAssertEqual(reading.ticketLine, "0.75% to liquidation at $117,256.65")
         XCTAssertEqual(reading.state, .danger)
         XCTAssertEqual(reading.reasonText, "Under 2% from liquidation.")
         XCTAssertEqual(reading.sizeText, "Size $5,600.00")
