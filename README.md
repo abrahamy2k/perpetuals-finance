@@ -41,6 +41,7 @@ What runs at the head of `feat/home-ui`:
 
 What does not run at the moment:
 * CI runs again on macOS from 21 Dec 2026: it builds the app, runs the package tests and the UI tests on the iPhone 17 Pro Simulator, and exports a screenshot of each state with the status bar at 9:41.
+* iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
 * The accessibility audit fails CI on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed. See out/qa/ios.md.
 
 ## Structure

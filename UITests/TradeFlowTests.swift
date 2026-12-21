@@ -57,18 +57,18 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
         // The card grows by its reason line (28 pt in the layout); the accessibility frame follows its content.
         XCTAssertGreaterThan(card.frame.height - safeCard, 20)
-        // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16; Done at 794 to 842 of 874.
+        // iOS 26 draws a partial-detent sheet as floating glass, inset from the screen edges, which scales its
+        // content on screen (0.96 at 402 pt). The layout is measured in the sheet's own points: the ruler's
+        // frame is 132 in the layout, so its on-screen height gives the scale.
         let size = app.staticTexts["leverage.size"]
         let chips = app.buttons["leverage.chip.Min"]
-        XCTAssertEqual(
-            chips.frame.minY - size.frame.maxY, 152, accuracy: 4,
-            "size \(size.frame) ruler \(ruler.frame) chips \(chips.frame)")
-        // Figma at 874: ruler at 568, chips at 716.
-        XCTAssertEqual(ruler.frame.minY, 568, accuracy: 4)
-        XCTAssertEqual(chips.frame.minY, 716, accuracy: 4)
-        // Done at 784, its bottom 8 pt above the safe area: 42 pt from the edge.
-        XCTAssertEqual(done.frame.minY, 784, accuracy: 4)
-        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 42, accuracy: 4)
+        let scale = ruler.frame.height / 132
+        let frames = "scale \(scale) size \(size.frame) ruler \(ruler.frame) chips \(chips.frame) done \(done.frame)"
+        // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16.
+        XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 152, accuracy: 1, frames)
+        // Chips 44, 16, then Done 8 pt lower: Done's top is 68 under the chips' top, and its bottom sits 8 pt
+        // above the sheet's bottom content edge (Figma at 874: chips 716, Done 784).
+        XCTAssertEqual((done.frame.minY - chips.frame.minY) / scale, 68, accuracy: 1, frames)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }
 

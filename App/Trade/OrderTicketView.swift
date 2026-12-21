@@ -128,9 +128,9 @@ struct OrderTicketView: View {
             }
         }
         .background(Color.bgCanvas.ignoresSafeArea())
-        // While Leverage is open the ticket dims, so the glass sheet does not carry the teal Review button.
+        // Behind Leverage the ticket takes the dialog scrim, 64% black, so the glass barely carries Review.
         .overlay {
-            Color.bgCanvas.opacity(showsLeverage ? 0.6 : 0).ignoresSafeArea().allowsHitTesting(false)
+            Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)
                 .animation(.easeOut(duration: 0.2), value: showsLeverage)
         }
         .toolbar(.hidden, for: .navigationBar)
