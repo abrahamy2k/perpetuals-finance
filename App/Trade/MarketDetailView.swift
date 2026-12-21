@@ -300,9 +300,13 @@ struct PriceChart: View {
         return size.height * 0.15 + size.height * 0.5 * CGFloat(1 - (value - low) / span)
     }
 
+    /// With references, a right gutter holds the gridline prices, so the line and its dot stay clear of them and
+    /// the dot ends whole inside the plot.
+    static let labelGutter: CGFloat = 64
+
     private func normalised(in size: CGSize) -> [CGPoint] {
         guard values.count > 1 else { return [] }
-        let width = size.width * 0.8
+        let width = references == nil ? size.width * 0.8 : max(0, size.width - Self.labelGutter - 4)
         return values.enumerated().map { index, value in
             CGPoint(x: width * CGFloat(index) / CGFloat(values.count - 1), y: y(value, in: size))
         }
@@ -339,48 +343,56 @@ private struct ChartReferenceLayer: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
+            let plot = max(0, width - PriceChart.labelGutter)
             ZStack(alignment: .topLeading) {
                 ForEach(references.scale.gridlines, id: \.self) { price in
                     let line = y(NSDecimalNumber(decimal: price).doubleValue)
                     Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: width, y: line)]) }
                         .stroke(Color.borderSubtle, lineWidth: 1)
+                    // In the right gutter, where the price line never reaches.
                     Text(NumberFormat.price(price))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textMuted)
-                        .frame(width: width - 4, alignment: .trailing)
-                        .offset(y: line - 16)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.8)
+                        .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
+                        .offset(x: plot, y: line - 16)
                 }
                 let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
-                Path { $0.addLines([CGPoint(x: 0, y: entry), CGPoint(x: width, y: entry)]) }
+                Path { $0.addLines([CGPoint(x: 0, y: entry), CGPoint(x: plot, y: entry)]) }
                     .stroke(Color.textMuted, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                Text("Entry \(NumberFormat.price(references.entry))")
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textMuted)
-                    .offset(x: 4, y: entry - 16)
-                liquidation(width: width, height: proxy.size.height)
+                label("Entry \(NumberFormat.price(references.entry))", color: .textMuted)
+                    .offset(x: 4, y: entry - 18)
+                liquidation(plot: plot, height: proxy.size.height)
             }
         }
         .accessibilityHidden(true)
     }
 
-    @ViewBuilder private func liquidation(width: CGFloat, height: CGFloat) -> some View {
+    /// A reference label on a canvas backing, so no line runs through its words.
+    private func label(_ text: String, color: Color) -> some View {
+        Text(text)
+            .textStyle(.wideCaption)
+            .foregroundStyle(color)
+            .padding(.horizontal, Spacing.s4)
+            .background(Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
+    }
+
+    @ViewBuilder private func liquidation(plot: CGFloat, height: CGFloat) -> some View {
         // risk/danger (heat/500, heat/400 under Increase Contrast) only in Danger; grey otherwise.
         let color = references.isDanger ? dangerColor : Color.textSecondary
         if let edge = references.scale.edgeLabel {
-            Text(edge)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textMuted)
-                .offset(x: 4, y: references.direction == .long ? height - 16 : 0)
+            label(edge, color: .textMuted)
+                .offset(x: 4, y: references.direction == .long ? height - 18 : 0)
         } else {
             let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
-            Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: width, y: line)]) }
+            Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: plot, y: line)]) }
                 .stroke(color, lineWidth: 1)
-            Text(
+            // Below a long's line (the price sits above it), above a short's.
+            let text =
                 "Liquidation \(NumberFormat.liquidationPrice(references.liquidation, direction: references.direction))"
-            )
-            .textStyle(.wideCaption)
-            .foregroundStyle(color)
-            .offset(x: 4, y: line - 16)
+            label(text, color: color)
+                .offset(x: 4, y: references.direction == .long ? line + 3 : line - 18)
         }
     }
 }

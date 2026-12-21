@@ -49,8 +49,8 @@ struct CloseSheet: View {
     var body: some View {
         let position = snapshot.position
         let estimate = snapshot.closeEstimate(share: share, rules: DemoData.rules)
-        let net = estimate.netPnL.cents
-        let percent = NSDecimalNumber(decimal: (share * 100).rounded(scale: 0)).intValue
+        // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
+        let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Close", close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
@@ -105,7 +105,7 @@ struct CloseSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("close.writeLine")
             }
-            Button(writeTitle ?? confirmTitle(net: net, percent: percent)) {
+            Button(writeTitle ?? estimate.confirmTitle) {
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
@@ -172,10 +172,6 @@ struct CloseSheet: View {
         case .stillChecking?: return PendingCopy.stillChecking
         default: return nil
         }
-    }
-
-    private func confirmTitle(net: Decimal, percent: Int) -> String {
-        "Close \(percent)% \u{00B7} about \(NumberFormat.signedDollars(net)) after fees"
     }
 
     private func chip(_ option: Decimal, position: Position) -> some View {

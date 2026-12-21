@@ -3,10 +3,9 @@ import Foundation
 extension DemoAccount {
     static func base(_ symbol: String) -> String { symbol.replacingOccurrences(of: "-USD", with: "") }
 
-    /// The result after fees of a close: gross − close fee − the open fee of the closed share, each in cents.
+    /// The result after fees of a close: the core's one definition, `CloseEstimate.resultAfterFees`.
     static func result(_ estimate: CloseEstimate, position: Position, rules: TradingRules) -> Decimal {
-        let openFee = (TradingMath.fee(notional: position.size, rate: rules.feeRate) * estimate.share).cents
-        return estimate.grossPnL.cents - estimate.feeCents - openFee
+        estimate.resultAfterFees
     }
 
     /// A position the system closed: liquidation, or its stop loss or take profit at their own price. The Wallet row

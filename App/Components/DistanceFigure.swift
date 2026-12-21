@@ -15,6 +15,8 @@ struct DistanceFigure: View {
     let text: String
     let state: RiskState
     var size = Size.full
+    /// text/primary, or text/secondary for a past reading (the before figure of the Add margin result).
+    var color = Color.textPrimary
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -24,7 +26,7 @@ struct DistanceFigure: View {
             // The wdth and wght axes themselves animate, as web's font-variation-settings transition does; whole
             // font styles would only snap (design-system.md §18.1). Reduce Motion snaps.
             .modifier(AxisFont(token: Self.style(.safe, size), width: Double(axes.width), weight: Double(axes.weight)))
-            .foregroundStyle(Color.textPrimary)
+            .foregroundStyle(color)
             .animation(reduceMotion ? nil : Self.step, value: state)
     }
 

@@ -16,6 +16,40 @@ extension VectorRunner {
         runHistoryResult()
         runChartScale()
         runContextPanel()
+        runCloseResult()
+    }
+
+    /// One result after fees for a close: the sheet's row and button, the history row and the summary.
+    private func runCloseResult() {
+        for item in vectors["closeResult"].array {
+            let id = item["id"].text
+            visit(id)
+            let inputs = item["inputs"]
+            let expected = item["expected"]
+            guard let position = DemoData.positions.first(where: { $0.id == inputs["positionId"].text }) else {
+                expect("no position", inputs["positionId"].text, id)
+                continue
+            }
+            let estimate = position.snapshot(markPrice: decimal(inputs["markPrice"]), rules: rules)
+                .closeEstimate(share: decimal(inputs["share"]), rules: rules)
+            expectScaled(estimate.grossPnL.cents, expected["gross"], "\(id) gross")
+            expectScaled(estimate.feeCents, expected["closeFee"], "\(id) closeFee")
+            expectScaled(estimate.openFee.cents, expected["openFeeShare"], "\(id) openFeeShare")
+            expectScaled(estimate.resultAfterFees, expected["result"], "\(id) result")
+            expect(NumberFormat.signedDollars(estimate.resultAfterFees), expected["display"].text, "\(id) display")
+            expect(estimate.confirmTitle, expected["button"].text, "\(id) button")
+            expectScaled(estimate.cashBack, expected["returned"], "\(id) returned")
+            expect(NumberFormat.dollars(estimate.cashBack), expected["returnedDisplay"].text, "\(id) returnedDisplay")
+            // The account's history row (and the summary, on a full close) carry the same result.
+            var account = DemoAccount()
+            account.close(
+                positionID: position.id, share: decimal(inputs["share"]), markPrice: decimal(inputs["markPrice"]),
+                rules: rules)
+            expectScaled(account.history.first?.amount, expected["result"], "\(id) history")
+            if decimal(inputs["share"]) >= 1 {
+                expectScaled(account.closed[position.id]?.result, expected["result"], "\(id) summary")
+            }
+        }
     }
 
     // MARK: Cash ledger

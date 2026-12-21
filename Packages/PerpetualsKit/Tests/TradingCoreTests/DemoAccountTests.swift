@@ -31,7 +31,9 @@ final class DemoAccountTests: XCTestCase {
         var account = DemoAccount()
         let estimate = try XCTUnwrap(
             account.close(positionID: "demo-sol-long", share: .exact("0.5"), markPrice: try price("SOL-USD")))
-        XCTAssertEqual(NumberFormat.signedDollars(estimate.netPnL.cents), "+$4.33")
+        // The sheet, the history row and the summary read one result after fees.
+        XCTAssertEqual(NumberFormat.signedDollars(estimate.resultAfterFees), "+$4.24")
+        XCTAssertEqual(account.history.first?.amount, estimate.resultAfterFees)
         XCTAssertEqual(NumberFormat.dollars(estimate.fee), "$0.09")
         XCTAssertEqual(NumberFormat.dollars((70 * estimate.share + estimate.netPnL).cents), "$39.33")
         XCTAssertEqual(NumberFormat.dollars(account.available), "$1,989.47")

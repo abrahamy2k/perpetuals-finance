@@ -124,6 +124,7 @@ final class DemoDataTests: XCTestCase {
         XCTAssertEqual(NumberFormat.signedDollars(half.grossPnL), "+$4.42")
         XCTAssertEqual(NumberFormat.dollars(half.fee), "$0.09")
         XCTAssertEqual(NumberFormat.signedDollars(half.netPnL), "+$4.33")
+        XCTAssertEqual(NumberFormat.signedDollars(half.resultAfterFees), "+$4.24")
         XCTAssertEqual(NumberFormat.dollars(half.returnedToAvailable), "$39.33")
         XCTAssertEqual(half.remaining.margin, 35)
         XCTAssertEqual(half.remaining.size, 175)

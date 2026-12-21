@@ -344,16 +344,19 @@ private struct AddedMarginResult: View {
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .accessibilityIdentifier("addMargin.result")
+            // The after figure at display size (40 pt, capped at 64) in its state width; the before figure smaller
+            // and grey, the past.
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state)
-                    .foregroundStyle(Color.textSecondary)
+                DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state, color: .textSecondary)
                 Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                 DistanceFigure(
                     text: copy.afterFigure,
-                    state: arrived ? added.after.assessment.state : added.before.assessment.state)
+                    state: arrived ? added.after.assessment.state : added.before.assessment.state,
+                    size: .display)
                 Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
             .lineLimit(1)
+            .minimumScaleFactor(0.8)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
             .accessibilityIdentifier("addMargin.change")

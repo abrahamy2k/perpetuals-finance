@@ -125,7 +125,8 @@ public struct PositionSnapshot: Hashable, Sendable {
             remaining: CloseEstimate.Remaining(
                 margin: position.margin * keep, size: position.size * keep, quantity: quantity * keep
             ),
-            liquidationPrice: liquidationPrice
+            liquidationPrice: liquidationPrice,
+            openFee: TradingMath.fee(notional: position.size * share, rate: rules.feeRate)
         )
     }
 }
@@ -152,6 +153,18 @@ public struct CloseEstimate: Hashable, Sendable {
         (returnedToAvailable - netPnL).cents + grossPnL.cents - fee.cents
     }
 
+    /// The one result after fees of a close (flows.md §7 v2.6): gross − close fee − the open fee of the closed
+    /// share, each in cents, so it is the sum of the position's cash rows. SOL 50% at $187.01: +$4.24; in full +$8.49.
+    /// The Close sheet row and button, the history row and the closed summary all read this.
+    public var resultAfterFees: Decimal {
+        grossPnL.cents - fee.cents - openFee.cents
+    }
+
+    /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
+    public var confirmTitle: String {
+        "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
+    }
+
     /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.
     public var feeCents: Decimal { fee.cents }
 
@@ -159,7 +172,10 @@ public struct CloseEstimate: Hashable, Sendable {
     public let grossPnL: Decimal
     /// `f × c × Q × K`: the fee on the closed quantity at the exit price.
     public let fee: Decimal
+    /// Gross minus the close fee, exact. Not the result after fees: that also carries the open fee.
     public let netPnL: Decimal
+    /// The open fee paid on the closed share when the position opened, `f × c × S`.
+    public let openFee: Decimal
     /// The closed share of the margin plus the net result.
     public let returnedToAvailable: Decimal
     public let remaining: Remaining
@@ -172,8 +188,10 @@ public struct CloseEstimate: Hashable, Sendable {
         netPnL: Decimal,
         returnedToAvailable: Decimal,
         remaining: Remaining,
-        liquidationPrice: Decimal
+        liquidationPrice: Decimal,
+        openFee: Decimal = 0
     ) {
+        self.openFee = openFee
         self.share = share
         self.grossPnL = grossPnL
         self.fee = fee
