@@ -128,9 +128,12 @@ private struct SendAddressStep: View {
             .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
 
             Spacer(minLength: 0)
+            if let notice = model.duplicateNotice {
+                InlineNotice(text: notice, identifier: "send.duplicate")
+            }
             Button("Continue", action: model.continueFromAddress)
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(model.addressState.address == nil)
+                .disabled(model.addressState.address == nil || model.duplicateNotice != nil)
         }
     }
 }

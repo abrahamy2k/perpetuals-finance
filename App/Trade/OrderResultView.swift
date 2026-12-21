@@ -21,7 +21,6 @@ struct OrderResultView: View {
     }
 
     var body: some View {
-        let side = preview.direction == .long ? "below" : "above"
         let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
         VStack(spacing: 0) {
             ScrollView {
@@ -58,11 +57,12 @@ struct OrderResultView: View {
                             label: "Liquidation price",
                             value: NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
                         )
-                        FigureRow(
-                            label: "To liquidation",
-                            value: "\(NumberFormat.riskPercent(preview.distanceToLiquidation)) \(side)"
-                                + (isLimit ? " \(NumberFormat.price(preview.entryPrice))" : "")
-                        )
+                        // The product's one phrase, as everywhere else (flows.md §8 v2.5).
+                        Text("\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation")
+                            .textStyle(.wideLabel)
+                            .foregroundStyle(Color.textSecondaryStrong)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("result.toLiquidation")
                     }
                     .padding(.top, Spacing.s24)
                 }
@@ -84,6 +84,7 @@ struct OrderResultView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.bottom, Spacing.s8)
         }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        // On the grain field, as every full screen (design-system.md §18.7, V-N1).
+        .background { GrainField().ignoresSafeArea() }
     }
 }

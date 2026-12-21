@@ -52,6 +52,33 @@ final class GateFourFixTests: XCTestCase {
         keepScreenshot(named: "home-away-liquidated")
     }
 
+    /// The app was closed while DOGE was liquidated: Home opens on While you were away with the sentence.
+    @MainActor
+    func testWhileYouWereAwayCard() {
+        let app = launch(["-mark", "DOGE=0.2100", "-while-away"])
+        let card = app.descendants(matching: .any)["home.whileAway"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            card.staticTexts["While the app was closed, DOGE long was liquidated at $0.2118. $0.00 back to available."]
+                .exists)
+        keepScreenshot(named: "home-while-away-ended")
+    }
+
+    /// V-N1: the trade result reads the one phrase.
+    @MainActor
+    func testResultUsesTheOnePhrase() {
+        let app = launch([])
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        let phrase = app.staticTexts["result.toLiquidation"]
+        XCTAssertTrue(phrase.waitForExistence(timeout: 10))
+        XCTAssertEqual(phrase.label, "19.5% to liquidation")
+        keepScreenshot(named: "review-opened-grain")
+    }
+
     @MainActor
     private func launch(_ extra: [String]) -> XCUIApplication {
         continueAfterFailure = false

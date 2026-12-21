@@ -212,6 +212,8 @@ extension DemoAccount {
 public enum PendingCopy {
     public static let stillChecking = "Still checking. Do not place it again until this clears."
     public static let heldRow = "Held while checking"
+    /// The order row while its cancel is checked: the order stays until the cancel is confirmed.
+    public static let cancelLine = "Checking your cancel"
 
     private static func base(_ symbol: String) -> String {
         symbol.replacingOccurrences(of: "-USD", with: "")

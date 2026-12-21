@@ -18,6 +18,14 @@ final class SendModel: Identifiable {
     private(set) var isSending = false
 
     let available: Decimal
+    /// The account's check for a send still being checked: same amount to the same address is blocked (flows.md §6).
+    @ObservationIgnored var pendingDuplicate: (Decimal, ArbitrumAddress) -> String? = { _, _ in nil }
+
+    /// `A $250.00 send to 0x8f3C…A91e is still being checked. Wait until it clears.`
+    var duplicateNotice: String? {
+        guard let amount = input.value, let address = addressState.address else { return nil }
+        return pendingDuplicate(amount, address)
+    }
     /// The outcome the demo produces. Sent unless a demo scenario forces another one.
     private let outcome: SendOutcome
     private let sendingDelay: Duration
@@ -63,7 +71,7 @@ final class SendModel: Identifiable {
     }
 
     func continueFromAddress() {
-        guard addressState.address != nil else { return }
+        guard addressState.address != nil, duplicateNotice == nil else { return }
         step = .review
     }
 

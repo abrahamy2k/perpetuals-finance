@@ -59,3 +59,24 @@ struct HomeBackground: View {
         return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
     }
 }
+
+/// The grain field (Figma bg1 1441:8716) behind a full screen such as the trade result: Abraham's bg1 under a
+/// canvas scrim that keeps text at AA contrast; stronger under Increase Contrast, solid under Reduce Transparency.
+struct GrainField: View {
+    @Environment(\.displayPreferences) private var preferences
+
+    var body: some View {
+        ZStack {
+            Color.bgCanvas
+            if !preferences.reduceTransparency {
+                Image("Home/bg1")
+                    .resizable()
+                    .scaledToFill()
+                    .overlay(Color.bgCanvas.opacity(preferences.increaseContrast ? 0.8 : 0.6))
+                    .clipped()
+            }
+        }
+        .accessibilityHidden(true)
+        .allowsHitTesting(false)
+    }
+}

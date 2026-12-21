@@ -18,6 +18,9 @@ struct HomeView: View {
     var retry: () -> Void = {}
     /// View on an away event line: one event opens its position, two or more open Positions.
     var viewAway: (HomeSlot) -> Void = { _ in }
+    /// What ended while the app was closed: the While you were away card, until dismissed.
+    var whileAway: [AwayEvent] = []
+    var dismissWhileAway: () -> Void = {}
 
     @State private var isBalanceHidden = false
 
@@ -36,6 +39,9 @@ struct HomeView: View {
                         lastUpdate: feed == .live ? nil : lastUpdate, isHidden: $isBalanceHidden
                     )
                     ActionRow(actions: overview.actions, perform: perform)
+                    if !whileAway.isEmpty {
+                        WhileAwayCard(events: whileAway, dismiss: dismissWhileAway).padding(.bottom, Spacing.s8)
+                    }
                     switch slot {
                     case .risk(let line)?:
                         SafetyLineView(line: line, delayedSince: isDelayed ? lastUpdate : nil) {
@@ -291,85 +297,5 @@ private struct SafetyLineView: View {
                 .lineLimit(1)
                 .minimumScaleFactor(0.9)
         }
-    }
-}
-
-/// Home's away event line (design-system.md §18.5): liquidated keeps the Danger triangle in risk colour; take
-/// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
-private struct AwayLineView: View {
-    let slot: HomeSlot
-    let view: () -> Void
-
-    private var isLiquidation: Bool {
-        if case .away(let event) = slot { return event.kind == .liquidated }
-        return false
-    }
-
-    var body: some View {
-        HStack(spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                if isLiquidation {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(Color.riskDanger)
-                        .accessibilityHidden(true)
-                }
-                Text(slot.text)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(isLiquidation ? Color.textPrimary : Color.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(accessibilityText)
-            Spacer(minLength: Spacing.s8)
-            Button("View", action: view)
-                .textStyle(.brandLink)
-                .foregroundStyle(Color.brandAccentSoft)
-                .buttonStyle(.plain)
-                .padding(.horizontal, Spacing.s12)
-                .frame(minHeight: 44)
-        }
-        .padding(.leading, Spacing.s16)
-        .padding(.trailing, Spacing.s4)
-        .padding(.vertical, Spacing.s4)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .contain)
-        .accessibilityIdentifier("home.awayLine")
-    }
-
-    private var accessibilityText: String {
-        if case .away(let event) = slot { return event.bannerText }
-        return slot.text + "."
-    }
-}
-
-/// A status banner in Home's layout (design-system.md §18.6): Prices delayed, or not updating with Try again.
-private struct HomeStatusBanner: View {
-    let text: String
-    var retry: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: Spacing.s8) {
-            Label(text, systemImage: "clock")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Spacing.s8)
-            if let retry {
-                Button("Try again", action: retry)
-                    .textStyle(.brandLink)
-                    .foregroundStyle(Color.brandAccentSoft)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("feed.retry")
-            }
-        }
-        .padding(.horizontal, Spacing.s12)
-        .padding(.vertical, Spacing.s4)
-        .frame(minHeight: 44)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home.status")
     }
 }

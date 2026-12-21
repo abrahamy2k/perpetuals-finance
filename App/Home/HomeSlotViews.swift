@@ -1,0 +1,116 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// Home's away event line (design-system.md §18.5): liquidated keeps the Danger triangle in risk colour; take
+/// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
+struct AwayLineView: View {
+    let slot: HomeSlot
+    let view: () -> Void
+
+    private var isLiquidation: Bool {
+        if case .away(let event) = slot { return event.kind == .liquidated }
+        return false
+    }
+
+    var body: some View {
+        HStack(spacing: Spacing.s8) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                if isLiquidation {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 16, weight: .semibold))
+                        .foregroundStyle(Color.riskDanger)
+                        .accessibilityHidden(true)
+                }
+                Text(slot.text)
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(isLiquidation ? Color.textPrimary : Color.textSecondary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.9)
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(accessibilityText)
+            Spacer(minLength: Spacing.s8)
+            Button("View", action: view)
+                .textStyle(.brandLink)
+                .foregroundStyle(Color.brandAccentSoft)
+                .buttonStyle(.plain)
+                .padding(.horizontal, Spacing.s12)
+                .frame(minHeight: 44)
+        }
+        .padding(.leading, Spacing.s16)
+        .padding(.trailing, Spacing.s4)
+        .padding(.vertical, Spacing.s4)
+        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.awayLine")
+    }
+
+    private var accessibilityText: String {
+        if case .away(let event) = slot { return event.bannerText }
+        return slot.text + "."
+    }
+}
+
+/// A status banner in Home's layout (design-system.md §18.6): Prices delayed, or not updating with Try again.
+struct HomeStatusBanner: View {
+    let text: String
+    var retry: (() -> Void)?
+
+    var body: some View {
+        HStack(spacing: Spacing.s8) {
+            Label(text, systemImage: "clock")
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondaryStrong)
+                .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: Spacing.s8)
+            if let retry {
+                Button("Try again", action: retry)
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("feed.retry")
+            }
+        }
+        .padding(.horizontal, Spacing.s12)
+        .padding(.vertical, Spacing.s4)
+        .frame(minHeight: 44)
+        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("home.status")
+    }
+}
+
+/// Card / WhileYouWereAway (design-system.md §18.5): what ended while the app was closed, in the event's sentence.
+struct WhileAwayCard: View {
+    let events: [AwayEvent]
+    let dismiss: () -> Void
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s8) {
+            HStack {
+                Text("While you were away").textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Spacer()
+                Button("Dismiss", action: dismiss)
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityIdentifier("home.whileAway.dismiss")
+            }
+            ForEach(events) { event in
+                Text(event.whileAwayText)
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+        }
+        .padding(Spacing.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("home.whileAway")
+    }
+}

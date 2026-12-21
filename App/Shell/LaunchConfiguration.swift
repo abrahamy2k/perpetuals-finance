@@ -22,6 +22,9 @@ struct LaunchConfiguration {
     /// write resolves in the demo (flows.md §6 v2.5). Stuck never resolves and reads Still checking at 20 s.
     var resolveOutcome: PendingOutcome? = .filled
     var resolveAfter = 12
+    /// `-while-away`: the launch marks are applied as if they arrived while the app was closed, so what ended shows
+    /// on the While you were away card (with `-mark DOGE=0.2100`, the liquidation).
+    var whileAway = false
     /// `-feed stale` or `-feed error`: the demo's Stale and feed error states.
     var feed = FeedMode.live
     /// `-mark SOL=201`: a market's mark at launch, to show a trigger or a fill.
@@ -79,6 +82,7 @@ struct LaunchConfiguration {
     /// The pending write fixtures (flows.md §6 v2.5).
     private mutating func readPending(_ arguments: [String]) {
         addFundsUnknown = arguments.contains("-add-funds-unknown")
+        whileAway = arguments.contains("-while-away")
         if let index = arguments.firstIndex(of: "-resolve"), arguments.indices.contains(index + 1) {
             let value = arguments[index + 1]
             resolveOutcome = value == "stuck" ? nil : (PendingOutcome(rawValue: value) ?? .filled)

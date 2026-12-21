@@ -100,7 +100,9 @@ struct PositionsView: View {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
                         sectionTitle("Orders")
                         ForEach(model.account.orders) { order in
-                            OrderRowView(order: order) { model.cancel(orderID: order.id) }
+                            OrderRowView(order: order, checkingCancel: model.isCancelPending(order.id)) {
+                                model.cancel(orderID: order.id)
+                            }
                         }
                     }
                 }
@@ -261,6 +263,8 @@ struct PendingRowView: View {
 /// A pending limit order with Cancel. Its margin is reserved from available until it fills or is cancelled.
 struct OrderRowView: View {
     let order: LimitOrder
+    /// Set while a cancel of this order is being checked: the order stays until it is confirmed.
+    var checkingCancel = false
     let cancel: () -> Void
 
     @State private var confirming = false
@@ -270,7 +274,9 @@ struct OrderRowView: View {
             CoinMark(ticker: base(order.marketSymbol))
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 Text(order.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                Text(order.detail).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Spacing.s8)
@@ -279,6 +285,7 @@ struct OrderRowView: View {
                 .foregroundStyle(Color.brandAccentSoft)
                 .buttonStyle(.plain)
                 .frame(minWidth: 44, minHeight: 44)
+                .disabled(checkingCancel)
                 .accessibilityLabel("Cancel \(order.title)")
                 .accessibilityIdentifier("positions.order.cancel")
         }

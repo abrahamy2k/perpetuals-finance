@@ -58,10 +58,12 @@ struct RootView: View {
             scenario: configuration.scenario,
             holdsPrices: configuration.scenario != nil,
             feed: configuration.feed,
-            marks: configuration.marks
+            marks: configuration.marks,
+            whileAway: configuration.whileAway
         )
         model.resolveOutcome = configuration.resolveOutcome
         model.resolveAfter = configuration.resolveAfter
+        model.writeAnswer = configuration.orderAnswer
         _model = State(initialValue: model)
     }
 
@@ -82,6 +84,7 @@ struct RootView: View {
                             openPosition: { path.append(.position($0)) },
                             slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
                             lastUpdate: model.lastUpdate, retry: model.retry,
+                            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
                             viewAway: { slot in
                                 if case .away(let event) = slot {
                                     model.markSeen(event.id)
@@ -212,7 +215,7 @@ struct RootView: View {
     private func perform(_ action: HomeOverview.ActionKind) {
         switch action {
         case .send:
-            send = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+            send = makeSend()
         case .trade:
             picking = true
         case .addFunds:
@@ -284,6 +287,15 @@ struct RootView: View {
         }
     }
 
+    /// A Send flow that knows the account's pending sends, so the same send is blocked while one is checked.
+    private func makeSend() -> SendModel {
+        let send = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+        send.pendingDuplicate = { [model] amount, address in
+            model.account.pendingSendDuplicate(amount: amount, address: address)
+        }
+        return send
+    }
+
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
         if outcome.movesFunds { model.apply(quote) }
         // An unknown send is held in the account and shows in Wallet as Pending (flows.md §6 v2.5).
@@ -305,7 +317,7 @@ struct RootView: View {
         case .unknown:
             selection = .wallet
         case .notSent, .rejected:
-            let retry = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+            let retry = makeSend()
             retry.restore(from: result.quote)
             send = retry
         }

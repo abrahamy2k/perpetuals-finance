@@ -31,8 +31,10 @@ final class HomeModel {
         scenario: HomeOverview.Scenario?,
         holdsPrices: Bool? = nil,
         feed: FeedMode = .live,
-        marks: [String: Decimal] = [:]
+        marks: [String: Decimal] = [:],
+        whileAway: Bool = false
     ) {
+        openingAfterAway = whileAway
         let scenario = scenario ?? .standard
         let markets = HomeOverview.demoMarkets(scenario).map { market in
             guard let mark = marks[market.listing.baseAsset] else { return market }
@@ -60,6 +62,7 @@ final class HomeModel {
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )
         refresh()
+        openingAfterAway = false
     }
 
     /// Writes and fills stop while prices are not live.
@@ -174,6 +177,15 @@ final class HomeModel {
     /// The bottom event banner, held until tapped or dismissed.
     private(set) var eventBanner: AwayEvent?
     @ObservationIgnored private var queuedBanner: ConfirmationBanner?
+    /// Set only while the first marks after a closed app are applied (`-while-away`): what ended meanwhile goes to
+    /// the While you were away card instead of a banner (flows.md §5 L).
+    @ObservationIgnored private var openingAfterAway = false
+    /// The ended sentences of the While you were away card, until dismissed.
+    private(set) var whileAway: [AwayEvent] = []
+
+    func dismissWhileAway() {
+        whileAway = []
+    }
     /// Home's own slot tells the event there, so no banner on Home; nor on the position's own P2.
     var isOnHome = true
     var visiblePositionID: String?
@@ -201,6 +213,10 @@ final class HomeModel {
         for id in events.triggered {
             guard let summary = account.closed[id], let event = AwayEvent(positionID: id, summary: summary, at: Date())
             else { continue }
+            if openingAfterAway {
+                whileAway.append(event)
+                continue
+            }
             awayEvents.append(event)
             if !isOnHome && visiblePositionID != id {
                 banner = nil
@@ -253,16 +269,6 @@ final class HomeModel {
         }
     }
 
-    /// The pending write on a position (a close or margin), which pauses its writes.
-    func pendingWrite(onPosition id: String) -> PendingWrite? {
-        account.pending.first { $0.positionID == id }
-    }
-
-    /// While prices are delayed for the account, Home's line says so and its action becomes a chevron.
-    var isDelayed: Bool {
-        feed == .error || (feed == .stale && !(account.positions.isEmpty && account.orders.isEmpty))
-    }
-
     func dismissBanner() {
         bannerTask?.cancel()
         banner = nil
@@ -274,31 +280,21 @@ final class HomeModel {
         show(.fundsAdded(amount: amount))
     }
 
-    /// Whether a market and side already has an open position (the second position notice).
-    /// The count aware notice for a ticket (v2.4): one open reads "a second position", two or more
-    /// "You already have 2 SOL longs. This opens another position."; nothing when none is open.
-    func secondPositionNotice(_ market: Market, _ direction: Direction) -> String? {
-        let open = account.openCount(symbol: market.symbol, direction: direction)
-        return open == 0 ? nil : TicketCopy.secondPosition(base: market.baseAsset, direction: direction, count: open)
-    }
-
-    func hasPosition(symbol: String, direction: Direction) -> Bool {
-        account.openCount(symbol: symbol, direction: direction) > 0
-    }
-
-    /// Positions that share a market and side with another, which their rows tell apart by entry and time.
-    func sharesMarket(_ position: Position) -> Bool {
-        account.positions.filter { $0.marketSymbol == position.marketSymbol && $0.direction == position.direction }
-            .count > 1
-    }
-
     func apply(_ quote: SendQuote) {
         account.apply(quote)
         refresh()
     }
 
+    /// How the simulated venue answers writes that close their sheet or dialog (`-order-answer`).
+    var writeAnswer = OrderAnswer.filled
+
     func cancel(orderID: String) {
         let margin = account.orders.first { $0.id == orderID }?.margin ?? 0
+        // No answer: the cancel is held by the account and reported by a banner when it clears (flows.md §6 v2.5).
+        if writeAnswer == .unknown {
+            beginPending(.cancel(orderID: orderID, margin: margin))
+            return
+        }
         account.cancel(orderID: orderID)
         refresh()
         show(.orderCancelled(amount: margin))
