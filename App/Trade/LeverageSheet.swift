@@ -3,7 +3,7 @@ import SwiftUI
 import TradingCore
 
 /// The Leverage sheet (design-system.md §14.6 and §14.5, motion.md §12 rev 5.6).
-/// Bottom anchored: the sheet is 548 pt at Safe and 576 with a warning (AX stepper 484 and 512).
+/// Bottom anchored: the sheet is 558 pt at Safe and 586 with a warning (AX stepper 494 and 522).
 /// The card grows by 28 pt when the reason line arrives and the sheet grows upward by the same,
 /// on the same 240 ms step, so the ruler, chips and Done never move.
 struct LeverageSheet: View {
@@ -15,9 +15,9 @@ struct LeverageSheet: View {
 
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
-    /// The measured content: 548 or 576 pt with the ruler (484 or 512 with the stepper) when the layout
+    /// The measured content: 558 or 586 pt with the ruler (494 or 522 with the stepper) when the layout
     /// matches §14.6. Measuring keeps the sheet exactly on its content, with no band above or below.
-    @State private var contentHeight: CGFloat = 548
+    @State private var contentHeight: CGFloat = 558
 
     private var detent: PresentationDetent {
         typeSize >= .accessibility5 ? .large : .height(contentHeight)
@@ -62,7 +62,8 @@ struct LeverageSheet: View {
             Button("Done", action: done)
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, Spacing.s8)
-                .padding(.bottom, Spacing.s24)
+                // Done's bottom sits 8 pt above the bottom safe area: 42 pt from the edge at 874 (Figma).
+                .padding(.bottom, Spacing.s8)
                 .accessibilityIdentifier("leverage.done")
         }
         .padding(.horizontal, Spacing.s16)
@@ -76,7 +77,8 @@ struct LeverageSheet: View {
         .animation(.spring(response: 0.35, dampingFraction: 1), value: reading.leverage)
         .animation(reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: warning)
         .presentationDetents([detent])
-        .sheetMaterial()
+        // Opaque: the glass refracted the ticket's teal Review button into a band behind the ruler.
+        .presentationBackground(Color.bgSheet)
         .presentationCornerRadius(Radius.sheet)
     }
 }

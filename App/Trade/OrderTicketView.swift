@@ -100,7 +100,8 @@ struct OrderTicketView: View {
                 }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, model.isLimit ? Spacing.s12 : Spacing.s16)
-                .padding(.bottom, Spacing.s16)
+                // The pinned Review bar fades in over its own top inset, so the rows end 8 pt above it.
+                .padding(.bottom, Spacing.s8)
             }
             .scrollIndicators(.hidden)
 
@@ -115,7 +116,7 @@ struct OrderTicketView: View {
                 Keypad(press: model.press)
             }
             .padding(.horizontal, Spacing.s16)
-            .padding(.top, Spacing.s12)
+            .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { session.bannerClearances["ticket"] = $0 }
             .background(alignment: .top) {
@@ -329,7 +330,7 @@ private struct TicketRows: View {
 
             // The second position notice sits between Size and Auto close (Figma 1737:11786).
             if let notice = model.secondPosition {
-                InlineNotice(text: notice, identifier: "ticket.secondPosition").padding(.vertical, Spacing.s8)
+                InlineNotice(text: notice, identifier: "ticket.secondPosition").padding(.top, Spacing.s8)
             }
 
             HStack {

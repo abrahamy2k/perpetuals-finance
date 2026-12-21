@@ -65,6 +65,8 @@ struct HomeView: View {
             }
             .padding(.top, Spacing.s40)
             .padding(.bottom, Spacing.s32)
+            // The content takes the scroll view's width, so the 16 pt insets land on the screen edges.
+            .containerRelativeFrame(.horizontal, alignment: .leading)
             .background(alignment: .top) { HomeBackground() }
         }
         .scrollIndicators(.hidden)

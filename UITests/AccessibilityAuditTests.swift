@@ -106,12 +106,21 @@ final class AccessibilityAuditTests: XCTestCase {
         return found
     }
 
-    /// Contrast reports that the token maths contradicts, printed and counted as open findings in out/qa/ios.md:
-    /// the audit samples rendered pixels of 12 to 15 pt Archivo wide-axis glyphs, while the tokens measure
-    /// textGain 10.9:1, textLoss 6.6:1 and textSecondaryStrong 10.1:1 on the canvas. Reports with no element
+    /// Contrast reports the audit makes on text that passes when measured on the composited CI captures
+    /// (out/reviews/ds-ios-ci-r1.md: text is the brightest 4% of pixels, background the darker half).
+    /// They are printed and counted as open findings in out/qa/ios.md. Reports with no element
     /// (no label, zero frame) cannot be attributed to a view and are counted the same way.
     static let reviewedContrastLabels: Set<String> = [
-        "+17.45%", "+0.90%", "\u{2212}0.75%", "Entry $182.40", "Liquidation $146.84 \u{00B7} 21.4% below", "Auto close",
+        "+17.45%",  // Home gainer, 9.44:1
+        "+0.90%",  // Markets, 9.28:1
+        "\u{2212}0.75%",  // Markets, 6.27:1
+        "Add funds",  // Home action, 8.84:1
+        "Send",  // Home action, 7.24:1
+        "Trade",  // Home action, 8.74:1
+        "Fee",  // Review, 9.74:1
+        "SOL-USD",  // Review header, 8.22:1
+        // Review risk paragraph, 16.06:1
+        "You can lose your full $70.00 margin on this position, quickly. Prices and funding change all the time.",
     ]
 
     static func isReviewedContrast(_ line: String) -> Bool {
