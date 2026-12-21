@@ -20,7 +20,16 @@ struct AddFundsSheet: View {
     @State private var contentHeight: CGFloat = 520
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(available: Decimal, fails: Bool, add: @escaping (Decimal) -> Void, close: @escaping () -> Void) {
+    init(
+        available: Decimal,
+        fails: Bool,
+        add: @escaping (Decimal) -> Void,
+        close: @escaping () -> Void,
+        unknown: Bool = false,
+        pending: @escaping (Decimal) -> Void = { _ in }
+    ) {
+        self.unknown = unknown
+        self.pending = pending
         self.available = available
         self.fails = fails
         self.add = add
