@@ -65,9 +65,9 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertFalse(order.isEmpty)
     }
 
-    @MainActor
     /// Audits a screen twice, a second apart, once it has settled, and keeps only the issues both passes report:
     /// a single pass reports contrast on text still moving in a transition, and those reports change run to run.
+    @MainActor
     private func audit(_ screen: String, _ app: XCUIApplication, into issues: inout [String]) throws {
         sleep(1)
         let first = try pass(screen, app)
@@ -79,6 +79,7 @@ final class AccessibilityAuditTests: XCTestCase {
         issues += steady
     }
 
+    @MainActor
     private func pass(_ screen: String, _ app: XCUIApplication) throws -> [String] {
         var found: [String] = []
         let window = app.windows.firstMatch.frame
