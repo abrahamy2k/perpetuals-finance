@@ -127,6 +127,14 @@ struct RootView: View {
                 )
             }
         }
+        .overlay(alignment: .top) {
+            if let banner = model.banner {
+                ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner)
+                    .padding(.top, Spacing.s8)
+                    .transition(.move(edge: .top).combined(with: .opacity))
+            }
+        }
+        .animation(.snappy, value: model.banner)
         .environment(\.pricesStale, model.isStale)
         .preferredColorScheme(.dark)
         .task { await model.follow() }
@@ -198,7 +206,9 @@ struct RootView: View {
                 )
             }
         case .position(let id):
-            PositionDetailView(model: model, positionID: id, back: { path.removeLast() })
+            PositionDetailView(
+                model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer
+            )
         }
     }
 

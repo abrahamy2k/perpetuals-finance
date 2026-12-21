@@ -131,9 +131,40 @@ final class HomeModel {
         }
     }
 
+    /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
+    private(set) var banner: ConfirmationBanner?
+    @ObservationIgnored private var bannerTask: Task<Void, Never>?
+
+    func show(_ banner: ConfirmationBanner) {
+        self.banner = banner
+        bannerTask?.cancel()
+        bannerTask = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(4))
+            guard !Task.isCancelled else { return }
+            self?.banner = nil
+        }
+    }
+
+    func dismissBanner() {
+        bannerTask?.cancel()
+        banner = nil
+    }
+
     func addFunds(_ amount: Decimal) {
         account.addFunds(amount)
         refresh()
+        show(.fundsAdded(amount: amount))
+    }
+
+    /// Whether a market and side already has an open position (the second position notice).
+    func hasPosition(symbol: String, direction: Direction) -> Bool {
+        account.positions.contains { $0.marketSymbol == symbol && $0.direction == direction }
+    }
+
+    /// Positions that share a market and side with another, which their rows tell apart by entry and time.
+    func sharesMarket(_ position: Position) -> Bool {
+        account.positions.filter { $0.marketSymbol == position.marketSymbol && $0.direction == position.direction }
+            .count > 1
     }
 
     func apply(_ quote: SendQuote) {
@@ -142,8 +173,10 @@ final class HomeModel {
     }
 
     func cancel(orderID: String) {
+        let margin = account.orders.first { $0.id == orderID }?.margin ?? 0
         account.cancel(orderID: orderID)
         refresh()
+        show(.orderCancelled(amount: margin))
     }
 
     @discardableResult
@@ -151,18 +184,35 @@ final class HomeModel {
         guard let position = account.positions.first(where: { $0.id == positionID }),
             let mark = market(symbol: position.marketSymbol)?.markPrice
         else { return nil }
-        defer { refresh() }
-        return account.close(positionID: positionID, share: share, markPrice: mark)
+        let estimate = account.close(positionID: positionID, share: share, markPrice: mark)
+        refresh()
+        if let estimate, estimate.share < 1 {
+            show(
+                .closedPart(share: estimate.share, returned: (position.margin * estimate.share + estimate.netPnL).cents)
+            )
+        }
+        return estimate
     }
 
     func addMargin(positionID: String, amount: Decimal) {
         account.addMargin(positionID: positionID, amount: amount)
         refresh()
+        if let snapshot = snapshot(positionID) {
+            show(
+                .marginAdded(
+                    TicketCopy.marginAdded(
+                        amount: amount, liquidation: snapshot.liquidationPrice,
+                        direction: snapshot.position.direction, margin: snapshot.position.margin
+                    )
+                )
+            )
+        }
     }
 
     func setAutoClose(_ autoClose: AutoClose, positionID: String) {
         account.setAutoClose(autoClose, positionID: positionID)
         refresh()
+        show(autoClose.isEmpty ? .autoCloseRemoved : .autoCloseSet)
     }
 
     /// Follows the session's prices until the view goes away.
@@ -190,7 +240,8 @@ final class HomeModel {
                 marks: Dictionary(markets.map { ($0.listing.symbol, $0.markPrice) }, uniquingKeysWith: { a, _ in a }))
         }
         overview = HomeOverview(
-            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
+            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules,
+            reserved: account.reserved
         )
     }
 }

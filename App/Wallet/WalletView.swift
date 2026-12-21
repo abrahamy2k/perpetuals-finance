@@ -66,9 +66,12 @@ struct WalletView: View {
                     Text("Balance").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(
                         .isHeader)
                     FigureRow(label: "Available", value: NumberFormat.dollars(summary.available))
+                    if model.account.reserved > 0 {
+                        FigureRow(label: "Reserved for orders", value: NumberFormat.dollars(model.account.reserved))
+                    }
                     FigureRow(label: "In positions", value: NumberFormat.dollars(summary.marginInPositions))
                     FigureRow(label: "Unrealised PnL", value: NumberFormat.signedDollars(summary.unrealisedPnL))
-                    FigureRow(label: "Total equity", value: NumberFormat.dollars(summary.equity))
+                    FigureRow(label: "Total equity", value: NumberFormat.dollars(model.account.equity(model.snapshots)))
                 }
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     Text("USDC activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)

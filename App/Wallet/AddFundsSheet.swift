@@ -21,9 +21,8 @@ struct AddFundsSheet: View {
         self.fails = fails
         self.add = add
         self.close = close
-        var start = AmountInput()
-        start.paste("500")
-        _input = State(initialValue: start)
+        // No preset is selected: the primary waits for a chosen amount (flows.md §5 H).
+        _input = State(initialValue: AmountInput())
     }
 
     var body: some View {
@@ -110,7 +109,8 @@ struct AddFundsSheet: View {
     }
 
     private var buttonTitle: String {
-        let amount = NumberFormat.wholeOrCents(input.value ?? 0)
+        guard let value = input.value, value > 0 else { return "Add funds" }
+        let amount = NumberFormat.wholeOrCents(value)
         if isAdding { return "Adding \(amount)\u{2026}" }
         if failed { return "Try again" }
         return "Add \(amount)"

@@ -34,7 +34,11 @@ struct PositionsView: View {
                             Button {
                                 openPosition(row.id)
                             } label: {
-                                PositionRowView(row: row)
+                                PositionRowView(
+                                    row: row,
+                                    entryLine: model.sharesMarket(snapshot.position)
+                                        ? entryLine(snapshot.position) : nil
+                                )
                             }
                             .buttonStyle(.plain)
                             .accessibilityIdentifier("positions.row.\(row.ticker)")
@@ -95,6 +99,12 @@ struct PositionsView: View {
         .scrollIndicators(.hidden)
     }
 
+    /// Two positions in one market and side read apart: `Entry $182.40 · 2h ago`.
+    private func entryLine(_ position: Position) -> String {
+        let at = model.account.openedAt[position.id].map { " \u{00B7} " + RelativeTime.text($0, now: Date()) } ?? ""
+        return "Entry \(NumberFormat.price(position.entryPrice))" + at
+    }
+
     private func sectionTitle(_ title: String) -> some View {
         Text(title).textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
     }
@@ -108,6 +118,8 @@ func base(_ symbol: String) -> String {
 /// Caution is a grey word; only Danger takes colour and the triangle.
 struct PositionRowView: View {
     let row: PositionRow
+    /// A third line when another position shares the market and side.
+    var entryLine: String?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -136,6 +148,9 @@ struct PositionRowView: View {
                 }
                 .lineLimit(1)
                 .minimumScaleFactor(0.7)
+            }
+            if let entryLine {
+                Text(entryLine).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
             }
         }
         .padding(Spacing.s16)
@@ -189,6 +204,8 @@ struct OrderRowView: View {
     let order: LimitOrder
     let cancel: () -> Void
 
+    @State private var confirming = false
+
     var body: some View {
         HStack(spacing: Spacing.s12) {
             CoinMark(ticker: base(order.marketSymbol))
@@ -198,13 +215,19 @@ struct OrderRowView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Spacing.s8)
-            Button("Cancel", action: cancel)
+            Button("Cancel") { confirming = true }
                 .textStyle(.brandLink)
                 .foregroundStyle(Color.brandAccentSoft)
                 .buttonStyle(.plain)
                 .frame(minWidth: 44, minHeight: 44)
                 .accessibilityLabel("Cancel \(order.title)")
                 .accessibilityIdentifier("positions.order.cancel")
+        }
+        .alert("Cancel this order?", isPresented: $confirming) {
+            Button("Cancel order", role: .destructive, action: cancel)
+            Button("Keep", role: .cancel) {}
+        } message: {
+            Text("\(NumberFormat.dollars(order.margin)) margin returns to available.")
         }
     }
 }
@@ -244,13 +267,14 @@ struct LedgerRowView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
+                // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                    .lineLimit(1).minimumScaleFactor(0.75)
+                    .fixedSize(horizontal: false, vertical: true)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     Text(detail(now: context.date))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1).minimumScaleFactor(0.75)
+                        .lineLimit(1)
                 }
             }
             .layoutPriority(1)

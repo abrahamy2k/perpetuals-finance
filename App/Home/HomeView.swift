@@ -16,7 +16,10 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s32) {
                 VStack(alignment: .leading, spacing: 0) {
-                    BalanceHeader(equityText: overview.equityText, isHidden: $isBalanceHidden)
+                    BalanceHeader(
+                        equityText: overview.equityText, availableText: overview.availableText,
+                        isHidden: $isBalanceHidden
+                    )
                     ActionRow(actions: overview.actions, perform: perform)
                     if let line = overview.safetyLine {
                         SafetyLineView(line: line) { openPosition(line.positionID) }
@@ -44,6 +47,8 @@ struct HomeView: View {
 
 private struct BalanceHeader: View {
     let equityText: String
+    /// `$1,950.14 available`, under the equity while the balance is above zero (Abraham, 21 Dec 2026).
+    let availableText: String?
     @Binding var isHidden: Bool
 
     var body: some View {
@@ -78,6 +83,12 @@ private struct BalanceHeader: View {
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
+            }
+            if let availableText, !isHidden {
+                Text(availableText)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondaryStrong)
+                    .accessibilityIdentifier("home.available")
             }
         }
         .accessibilityElement(children: .contain)
@@ -172,21 +183,24 @@ private struct SafetyLineView: View {
             : AnyLayout(HStackLayout(spacing: Spacing.s8))
         layout {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .foregroundStyle(Color.riskDanger)
-                    .accessibilityHidden(true)
+                // Danger: triangle and colour. Caution: the same line in grey, no triangle (flows.md v2.2).
+                if line.state == .danger {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 14, weight: .semibold))
+                        .foregroundStyle(Color.riskDanger)
+                        .accessibilityHidden(true)
+                }
                 // Home v7 Danger (Figma 1473:5272): the ticker in SemiBold, then the distance, on one line.
                 Text(line.ticker)
                     .textStyle(.wideCardTitle)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(line.state == .danger ? Color.textPrimary : Color.textSecondary)
                 Text(line.distanceText)
                     .textStyle(.wideLabel)
-                    .foregroundStyle(Color.textPrimary)
+                    .foregroundStyle(line.state == .danger ? Color.textPrimary : Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .accessibilityElement(children: .combine)
-            .accessibilityLabel("Danger. \(line.ticker) \(line.distanceText)")
+            .accessibilityLabel("\(line.state == .danger ? "Danger" : "Caution"). \(line.ticker) \(line.distanceText)")
             .accessibilityIdentifier("home.safetyLine.text")
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
             Button(line.actionTitle, action: addMargin)
@@ -195,7 +209,7 @@ private struct SafetyLineView: View {
                 .buttonStyle(.plain)
                 .padding(.horizontal, Spacing.s12)
                 .frame(minHeight: 44)
-                .accessibilityHint("Opens the \(line.ticker) position to add margin")
+                .accessibilityHint("Opens the \(line.ticker) position")
         }
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)

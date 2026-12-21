@@ -58,7 +58,12 @@ final class PositionsFlowTests: XCTestCase {
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-with-orders")
         cancel.tap()
-        XCTAssertFalse(app.buttons["positions.order.cancel"].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.alerts["Cancel this order?"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "positions-cancel-dialog")
+        app.alerts.buttons["Cancel order"].tap()
+        XCTAssertTrue(app.buttons["banner"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["banner"].label, "Order cancelled. $70.00 back to available.")
+        keepScreenshot(named: "positions-order-cancelled-banner")
     }
 
     @MainActor

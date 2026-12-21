@@ -8,6 +8,9 @@ struct CloseSheet: View {
     let snapshot: PositionSnapshot
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
+    var answer = OrderAnswer.filled
+
+    @State private var write: WriteFlow?
 
     @State private var chip: Decimal? = .exact("0.5")
     /// A size typed on the keypad, in dollars, in place of a chip.
@@ -60,6 +63,15 @@ struct CloseSheet: View {
                         Text(caption)
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondary)
+                        // The money back, directly under the amount closed (flows.md §8).
+                        Text(
+                            "Back to available "
+                                + NumberFormat.dollars((position.margin * estimate.share + estimate.netPnL).cents)
+                        )
+                        .textStyle(.bodyStrong)
+                        .foregroundStyle(Color.textPrimary)
+                        .padding(.top, Spacing.s4)
+                        .accessibilityIdentifier("close.backToAvailable")
                     }
                     .accessibilityElement(children: .combine)
                     HStack(spacing: Spacing.s8) {
@@ -70,10 +82,6 @@ struct CloseSheet: View {
                     VStack(spacing: Spacing.s12) {
                         FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(net))
                         FigureRow(label: "Fee", value: NumberFormat.dollars(estimate.fee))
-                        FigureRow(
-                            label: "Back to available",
-                            value: NumberFormat.dollars((position.margin * estimate.share + estimate.netPnL).cents)
-                        )
                         if share < 1 {
                             FigureRow(
                                 label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
@@ -90,10 +98,20 @@ struct CloseSheet: View {
                 }
             }
             if stale { WritesPausedLine() }
-            Button(confirmTitle(net: net, percent: percent)) { confirm(share) }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!allowed || stale)
-                .accessibilityIdentifier("close.confirm")
+            if let line = writeLine {
+                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("close.writeLine")
+            }
+            Button(writeTitle ?? confirmTitle(net: net, percent: percent)) {
+                let flow = write ?? WriteFlow(answer: answer)
+                write = flow
+                let chosen = share
+                flow.submit { confirm(chosen) }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .disabled(!allowed || stale || write?.isBusy == true)
+            .accessibilityIdentifier("close.confirm")
             if share > 0 && !allowed {
                 Text(
                     overSize
@@ -126,6 +144,24 @@ struct CloseSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+    }
+
+    private var writeTitle: String? {
+        switch write?.phase {
+        case .submitting?: "Closing\u{2026}"
+        case .unknown?: "Checking\u{2026}"
+        case .rejected?: "Try again"
+        default: nil
+        }
+    }
+
+    private var writeLine: String? {
+        let base = snapshot.position.marketSymbol.replacingOccurrences(of: "-USD", with: "")
+        switch write?.phase {
+        case .rejected?: return "Not closed. Your position is unchanged. \(base) moved more than 0.5% before it filled."
+        case .unknown?: return "We could not confirm this close. It may have gone through. Checking your position."
+        default: return nil
+        }
     }
 
     private func confirmTitle(net: Decimal, percent: Int) -> String {

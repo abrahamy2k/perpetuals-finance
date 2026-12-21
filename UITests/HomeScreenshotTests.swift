@@ -7,8 +7,10 @@ final class HomeScreenshotTests: XCTestCase {
         let app = launch(state: "standard")
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         assertActions(in: app)
-        XCTAssertFalse(app.descendants(matching: .any)["home.safetyLine"].exists)
+        // DOGE is in Caution: the grey line with View, never Add margin (flows.md v2.2).
+        XCTAssertTrue(app.buttons["View"].exists)
         XCTAssertFalse(app.buttons["Add margin"].exists)
+        XCTAssertTrue(app.staticTexts["home.available"].exists)
         XCTAssertTrue(app.buttons["New trade"].exists)
         keepScreenshot(named: "home-default")
     }

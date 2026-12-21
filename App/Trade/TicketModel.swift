@@ -25,6 +25,10 @@ final class TicketModel {
     private(set) var mode = AmountMode.margin
     var leverage: Int
     var autoClose = AutoClose.none
+    /// Set while the limit price still holds the mark prefill: the first digit replaces it (flows.md §5 C).
+    private(set) var prefillSelected = false
+    /// `You already have a SOL long. This opens a second position.`, when one is open.
+    var secondPosition: String?
 
     init(market: Market, direction: Direction, available: Decimal, lastLeverage: Int?) {
         self.market = market
@@ -127,7 +131,10 @@ final class TicketModel {
     func press(_ key: AmountInput.Key) {
         switch target {
         case .amount: input.press(key)
-        case .limitPrice: limitInput.press(key)
+        case .limitPrice:
+            if prefillSelected, key != .delete { limitInput.clear() }
+            prefillSelected = false
+            limitInput.press(key)
         }
     }
 
@@ -137,6 +144,7 @@ final class TicketModel {
         if limit, limitInput.isEmpty {
             let scale = NumberFormat.priceScale(for: market.price)
             limitInput.paste(NumberFormat.fixedPlain(market.price.rounded(scale: scale), scale: scale))
+            prefillSelected = true
         }
         target = limit ? .limitPrice : .amount
     }

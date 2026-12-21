@@ -106,7 +106,7 @@ final class TradeFlowTests: XCTestCase {
         openSOLTicket(in: app)
         app.buttons["ticket.kind.Limit"].tap()
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.01"].waitForExistence(timeout: 5))
-        for _ in 0..<6 { app.buttons["Delete"].tap() }
+        // The prefill is selected: the first key replaces it.
         type("180", in: app)
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
         app.buttons["ticket.amount"].tap()

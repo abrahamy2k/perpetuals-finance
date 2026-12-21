@@ -39,8 +39,11 @@ struct SendResultView: View {
                         .accessibilityHidden(true)
 
                     VStack(spacing: Spacing.s8) {
+                        // A sent amount is the display figure (flows.md §8).
                         Text(outcome.title(amount: quote.amount))
-                            .textStyle(.wideCardTitle)
+                            .textStyle(outcome == .sent ? .wideBalance : .wideCardTitle)
+                            .lineLimit(2)
+                            .minimumScaleFactor(0.5)
                             .foregroundStyle(Color.textPrimary)
                             .accessibilityAddTraits(.isHeader)
                         if let body = outcome.body {

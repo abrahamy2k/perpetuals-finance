@@ -116,13 +116,16 @@ private struct SendAddressStep: View {
 
             AddressField(text: $model.addressText, state: model.addressState)
 
-            Text("Sends cannot be reversed. Check the address and that it accepts \(SendRules.network).")
-                .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(Spacing.s16)
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            Text(
+                "Arbitrum is the network this USDC moves on. Send only to an address that accepts USDC on Arbitrum, "
+                    + "or the funds can be lost. Sends cannot be reversed."
+            )
+            .textStyle(.wideLabel)
+            .foregroundStyle(Color.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
 
             Spacer(minLength: 0)
             Button("Continue", action: model.continueFromAddress)
@@ -167,10 +170,12 @@ private struct SendReviewStep: View {
                 .padding(Spacing.s16)
                 .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
 
-                Text("Sends cannot be reversed. Hold the address to see it in full.")
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                    .multilineTextAlignment(.center)
+                if !showsFullAddress {
+                    Text("Hold the address to see it in full.")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
 
                 Spacer(minLength: 0)
                 Button {

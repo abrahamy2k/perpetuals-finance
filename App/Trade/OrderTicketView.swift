@@ -52,6 +52,16 @@ struct OrderTicketView: View {
             ScrollView {
                 VStack(spacing: Spacing.s8) {
                     if model.isLimit { LimitPriceField(model: model) }
+                    Text("Margin")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondaryStrong)
+                        .opacity(model.mode == .margin ? 1 : 0)
+                        .overlay {
+                            if model.mode == .size {
+                                Text("Size").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                            }
+                        }
+                        .accessibilityHidden(true)
                     amountField
                     // One line when it fits; otherwise it breaks at the dot, never inside the price.
                     ViewThatFits(in: .horizontal) {
@@ -79,6 +89,13 @@ struct OrderTicketView: View {
                     }
                     TicketRows(model: model, showsLeverage: $showsLeverage, showsAutoClose: $showsAutoClose)
                         .padding(.top, Spacing.s16)
+                    if let notice = model.secondPosition {
+                        Text(notice)
+                            .textStyle(.wideCaption)
+                            .foregroundStyle(Color.textSecondaryStrong)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .accessibilityIdentifier("ticket.secondPosition")
+                    }
                 }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, model.isLimit ? Spacing.s16 : Spacing.s24)
@@ -112,6 +129,12 @@ struct OrderTicketView: View {
             if let new { model.market = new }
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
+        .onAppear {
+            if session.hasPosition(symbol: model.market.symbol, direction: model.direction) {
+                model.secondPosition = TicketCopy.secondPosition(
+                    base: model.market.baseAsset, direction: model.direction)
+            }
+        }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
         }
@@ -126,6 +149,7 @@ struct OrderTicketView: View {
                 market: model.market,
                 preview: item.preview,
                 current: model.state.preview,
+                secondPosition: model.secondPosition,
                 answer: answer,
                 completed: { result in
                     outcomeAfterSheet = OutcomeItem(outcome: result)
@@ -270,6 +294,13 @@ private struct LimitPriceField: View {
                 Text(model.limitInput.isEmpty ? "$0.00" : model.limitInput.display)
                     .textStyle(.widePrice)
                     .foregroundStyle(Color.textPrimary)
+                    .padding(.horizontal, model.prefillSelected ? Spacing.s4 : 0)
+                    .background {
+                        // The prefill reads as selected: the first key replaces it.
+                        if model.prefillSelected {
+                            RoundedRectangle(cornerRadius: Radius.sm).fill(Color.brandAccent.opacity(0.35))
+                        }
+                    }
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     .padding(.horizontal, Spacing.s12)
                     .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))

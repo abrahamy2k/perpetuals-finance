@@ -144,6 +144,8 @@ struct MarketDetailView: View {
 
 /// History row titles, as flows.md §8 words them.
 enum ActivityText {
+    // One case per event kind: a flat switch reads better split than nested.
+    // swiftlint:disable:next cyclomatic_complexity
     static func title(_ entry: ActivityEntry) -> String {
         switch entry.kind {
         case .opened(let direction, _, _, _): "Opened \(direction.rawValue)"
@@ -154,6 +156,8 @@ enum ActivityText {
         case .sent: "Sent USDC"
         case .marginAdded(let direction, _): "Margin added \u{00B7} \(direction.rawValue)"
         case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"
+        case .limitPlaced(let direction, _): "Limit \(direction.rawValue) placed"
+        case .orderCancelled: "Order cancelled"
         case .autoClosed(let takeProfit, let direction, _, _):
             "\(takeProfit ? "Take profit" : "Stop loss") \u{00B7} \(direction.rawValue)"
         }
@@ -164,13 +168,16 @@ enum ActivityText {
         let leverage: Int? =
             switch entry.kind {
             case .opened(_, let leverage, _, _), .closed(_, let leverage, _, _, _), .stopLoss(_, let leverage, _, _, _),
-                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage, _):
+                .marginAdded(_, let leverage), .liquidated(_, let leverage), .autoClosed(_, _, let leverage, _),
+                .limitPlaced(_, let leverage), .orderCancelled(_, let leverage):
                 leverage
             default: nil
             }
         var place: String
         if case .sent(let address) = entry.kind {
             place = "To " + (ArbitrumAddress(address)?.short ?? address)
+        } else if case .orderCancelled(let direction, _) = entry.kind {
+            place = "Limit \(direction.rawValue) " + (entry.marketSymbol ?? "")
         } else {
             place = entry.marketSymbol ?? "USDC"
         }
@@ -183,7 +190,7 @@ enum ActivityText {
     static func amount(_ entry: ActivityEntry) -> String {
         switch entry.kind {
         case .opened(_, _, let size, _): NumberFormat.dollars(size)
-        case .marginAdded: NumberFormat.dollars(entry.amount)
+        case .marginAdded, .limitPlaced, .orderCancelled: NumberFormat.dollars(entry.amount)
         default: NumberFormat.signedDollars(entry.amount)
         }
     }

@@ -10,8 +10,12 @@ struct AddMarginSheet: View {
     let available: Decimal
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
+    var answer = OrderAnswer.filled
 
     @State private var input = AmountInput()
+    @State private var write: WriteFlow?
+    /// The chip that filled the amount; typing clears it.
+    @State private var chosenChip: String?
     @State private var contentHeight: CGFloat = 640
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
@@ -37,6 +41,7 @@ struct AddMarginSheet: View {
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondary)
                     }
+                    chips
                     if let message = message {
                         Text(message)
                             .textStyle(.wideCaption)
@@ -53,13 +58,25 @@ struct AddMarginSheet: View {
                 }
             }
             if stale { WritesPausedLine() }
-            Button(addTitle) {
-                if case .valid = state, let amount = input.value { confirm(amount) }
+            if let line = writeLine {
+                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .accessibilityIdentifier("addMargin.writeLine")
+            }
+            Button(writeTitle ?? addTitle) {
+                guard case .valid = state, let amount = input.value else { return }
+                let flow = write ?? WriteFlow(answer: answer)
+                write = flow
+                flow.submit { confirm(amount) }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isValid || stale)
+            .disabled(!isValid || stale || write?.isBusy == true)
             .accessibilityIdentifier("addMargin.confirm")
-            Keypad(identifier: "addMargin.key") { input.press($0) }
+            Keypad(identifier: "addMargin.key") { key in
+                input.press(key)
+                chosenChip = nil
+                if write?.phase == .rejected { write = nil }
+            }
         }
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
@@ -74,6 +91,49 @@ struct AddMarginSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+    }
+
+    /// Leave Danger (Danger only) and Reach Safe (Caution and Danger), computed by the core.
+    @ViewBuilder private var chips: some View {
+        let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules)
+        if !chips.isEmpty {
+            HStack(spacing: Spacing.s8) {
+                ForEach(chips, id: \.title) { chip in
+                    let selected = chosenChip == chip.title
+                    Button("\(chip.title) \(NumberFormat.wholeOrCents(chip.amount))") {
+                        input.clear()
+                        input.paste(NumberFormat.fixedPlain(chip.amount, scale: 0))
+                        chosenChip = chip.title
+                    }
+                    .textStyle(.labelChip)
+                    .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                    .padding(.horizontal, Spacing.s16)
+                    .frame(minHeight: 36)
+                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                    .buttonStyle(.plain)
+                    .frame(minHeight: 44)
+                    .accessibilityAddTraits(selected ? .isSelected : [])
+                    .accessibilityIdentifier("addMargin.chip.\(chip.title)")
+                }
+            }
+        }
+    }
+
+    private var writeTitle: String? {
+        switch write?.phase {
+        case .submitting?: "Adding\u{2026}"
+        case .unknown?: "Checking\u{2026}"
+        case .rejected?: "Try again"
+        default: nil
+        }
+    }
+
+    private var writeLine: String? {
+        switch write?.phase {
+        case .rejected?: "Not added. Nothing was charged. Try again."
+        case .unknown?: "We could not confirm this change. It may have gone through. Checking your position."
+        default: nil
+        }
     }
 
     private var isValid: Bool {

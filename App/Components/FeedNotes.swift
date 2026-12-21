@@ -56,3 +56,33 @@ struct FeedErrorNote: View {
         .frame(maxWidth: .infinity)
     }
 }
+
+/// Banner / Confirmation: neutral surface, a check, one line, 4 seconds; a tap dismisses it.
+struct ConfirmationBannerView: View {
+    let text: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(action: dismiss) {
+            Label {
+                Text(text).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                Image(systemName: "checkmark.circle")
+            }
+            .textStyle(.wideLabel)
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, Spacing.s16)
+            .padding(.vertical, Spacing.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: Radius.lg, style: .continuous).stroke(Color.borderGlass, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Spacing.s16)
+        .accessibilityLabel(text)
+        .accessibilityHint("Dismisses")
+        .accessibilityIdentifier("banner")
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
+    }
+}

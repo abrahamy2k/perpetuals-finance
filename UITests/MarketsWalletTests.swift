@@ -41,11 +41,16 @@ final class MarketsWalletTests: XCTestCase {
     func testAddFundsFailsThenRetries() {
         let app = launch(extra: ["-add-funds-fails"])
         app.buttons["home.action.addFunds"].tap()
+        XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
+        // No preset is selected until one is chosen.
+        XCTAssertFalse(app.buttons["addFunds.confirm"].isEnabled)
+        app.buttons["$500"].tap()
         app.buttons["addFunds.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addFunds.failed"].waitForExistence(timeout: 5))
         keepScreenshot(named: "wallet-add-funds-failed")
         app.buttons["addFunds.confirm"].tap()
         XCTAssertTrue(app.staticTexts["Total equity, $2,791.75"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["banner"].label, "$500.00 added.")
     }
 
     @MainActor

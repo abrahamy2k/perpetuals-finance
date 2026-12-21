@@ -16,6 +16,7 @@ struct ReviewSheet: View {
     let market: Market
     /// The ticket's preview at the latest price. A move of 0.50% or a state change asks for new figures.
     let current: OrderPreview?
+    var secondPosition: String?
     let answer: OrderAnswer
     let completed: (OrderOutcome) -> Void
     let close: () -> Void
@@ -35,12 +36,14 @@ struct ReviewSheet: View {
         market: Market,
         preview: OrderPreview,
         current: OrderPreview?,
+        secondPosition: String? = nil,
         answer: OrderAnswer,
         completed: @escaping (OrderOutcome) -> Void,
         close: @escaping () -> Void
     ) {
         self.market = market
         self.current = current
+        self.secondPosition = secondPosition
         self.answer = answer
         self.completed = completed
         self.close = close
@@ -123,6 +126,7 @@ struct ReviewSheet: View {
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
+            secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
             Button(action: primaryAction) {
                 HStack(spacing: Spacing.s8) {
@@ -169,6 +173,15 @@ struct ReviewSheet: View {
                     FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
                 }
             }
+        }
+    }
+
+    @ViewBuilder private var secondPositionNotice: some View {
+        if let secondPosition {
+            Text(secondPosition)
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondaryStrong)
+                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 

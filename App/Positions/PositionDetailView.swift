@@ -9,6 +9,7 @@ struct PositionDetailView: View {
     let model: HomeModel
     let positionID: String
     let back: () -> Void
+    var answer = OrderAnswer.filled
 
     @State private var sheet: Sheet?
 
@@ -92,7 +93,8 @@ struct PositionDetailView: View {
                     model.close(positionID: positionID, share: share)
                     self.sheet = nil
                 },
-                cancel: { self.sheet = nil }
+                cancel: { self.sheet = nil },
+                answer: answer
             )
         case .addMargin:
             AddMarginSheet(
@@ -103,7 +105,8 @@ struct PositionDetailView: View {
                     model.addMargin(positionID: positionID, amount: amount)
                     self.sheet = nil
                 },
-                cancel: { self.sheet = nil }
+                cancel: { self.sheet = nil },
+                answer: answer
             )
         case .autoClose:
             AutoCloseSheet(
@@ -127,9 +130,12 @@ struct PositionDetailView: View {
             HStack(spacing: Spacing.s8) {
                 VStack(spacing: 0) {
                     Text(base(position.marketSymbol)).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                    Text("\(position.direction == .long ? "Long" : "Short") \(position.leverage)X")
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondaryStrong)
+                    Text(
+                        "\(position.direction == .long ? "Long" : "Short") "
+                            + NumberFormat.effectiveLeverage(model.snapshot(positionID)?.effectiveLeverage ?? 1)
+                    )
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondaryStrong)
                 }
                 CoinMark(ticker: base(position.marketSymbol), size: 32)
             }
@@ -169,9 +175,7 @@ struct PositionDetailView: View {
                 label: "Liquidation price",
                 value: NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
             )
-            if snapshot.effectiveLeverage != Decimal(position.leverage) {
-                FigureRow(label: "Leverage now", value: NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
-            }
+            FigureRow(label: "Leverage", value: NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
         }
     }
 
@@ -232,15 +236,11 @@ struct PositionReading {
             case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
             }
         meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
+        stateWord = snapshot.assessment.label ?? "Safe"
     }
 
-    var stateWord: String {
-        switch state {
-        case .safe: "Safe"
-        case .caution: "Caution"
-        case .danger: "Danger"
-        }
-    }
+    /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
+    let stateWord: String
 }
 
 /// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
