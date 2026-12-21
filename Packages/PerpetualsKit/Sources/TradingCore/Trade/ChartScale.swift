@@ -20,22 +20,44 @@ public struct ChartScale: Hashable, Sendable {
         low: Decimal, high: Decimal, entry: Decimal, liquidation: Decimal, mark: Decimal, direction: Direction
     ) {
         let distance = mark > 0 ? abs(mark - liquidation) / mark : 1
-        liquidationInside = distance <= Self.plotLiquidationWithin
+        var inside = distance <= Self.plotLiquidationWithin
+        var (bottom, top) = Self.domain(low: low, high: high, entry: entry, liquidation: inside ? liquidation : nil)
+        // Entry and a plotted liquidation closer than a label and its gap: liquidation goes to the edge label.
+        if inside, abs(entry - liquidation) < (top - bottom) * Self.labelReserve {
+            inside = false
+            (bottom, top) = Self.domain(low: low, high: high, entry: entry, liquidation: nil)
+        }
+        // The edge label gets its own band on liquidation's side, so no line runs through it: a quarter of the
+        // span is added there, a fifth of the plot (32 pt of 160, more than a 14 pt label plus 8).
+        if !inside {
+            let band = (top - bottom) / 4
+            if direction == .long { bottom -= band } else { top += band }
+        }
+        liquidationInside = inside
+        domainLow = bottom
+        domainHigh = top
+        gridlines = Self.gridlines(low: domainLow, high: domainHigh)
+        edgeLabel =
+            inside
+            ? nil
+            : "Liquidation \(NumberFormat.liquidationPrice(liquidation, direction: direction)) \u{00B7} "
+                + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above")"
+    }
+
+    /// One label height plus 8 pt, as a share of the plot's span: 22 pt of 160, rounded up to a fifth.
+    public static let labelReserve = Decimal.exact("0.2")
+
+    private static func domain(
+        low: Decimal, high: Decimal, entry: Decimal, liquidation: Decimal?
+    ) -> (Decimal, Decimal) {
         var bottom = min(low, entry)
         var top = max(high, entry)
-        if liquidationInside {
+        if let liquidation {
             bottom = min(bottom, liquidation)
             top = max(top, liquidation)
         }
         let pad = (top - bottom) * Self.padding
-        domainLow = bottom - pad
-        domainHigh = top + pad
-        gridlines = Self.gridlines(low: domainLow, high: domainHigh)
-        edgeLabel =
-            liquidationInside
-            ? nil
-            : "Liquidation \(NumberFormat.liquidationPrice(liquidation, direction: direction)) \u{00B7} "
-                + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above")"
+        return (bottom - pad, top + pad)
     }
 
     /// The largest step of 1, 2, 2.5 or 5 × 10ⁿ that gives at least 3 lines inside the domain, at most 5.

@@ -77,8 +77,7 @@ struct LeverageSheet: View {
         .animation(.spring(response: 0.35, dampingFraction: 1), value: reading.leverage)
         .animation(reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: warning)
         .presentationDetents([detent])
-        // Opaque: the glass refracted the ticket's teal Review button into a band behind the ruler.
-        .presentationBackground(Color.bgSheet)
+        .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 }

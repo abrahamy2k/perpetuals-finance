@@ -96,12 +96,12 @@ struct OrderTicketView: View {
                         TicketNote(text: note.text, isDanger: note.isDanger).padding(.top, Spacing.s16)
                     }
                     TicketRows(model: model, showsLeverage: $showsLeverage, showsAutoClose: $showsAutoClose)
-                        .padding(.top, Spacing.s16)
+                        .padding(.top, Spacing.s8)
                 }
                 .padding(.horizontal, Spacing.s16)
-                .padding(.top, model.isLimit ? Spacing.s12 : Spacing.s16)
-                // The pinned Review bar fades in over its own top inset, so the rows end 8 pt above it.
-                .padding(.bottom, Spacing.s8)
+                .padding(.top, model.isLimit ? Spacing.s4 : Spacing.s8)
+                // Auto close ends 16 pt above the Review bar (Figma 1770:12205).
+                .padding(.bottom, Spacing.s16)
             }
             .scrollIndicators(.hidden)
 
@@ -128,6 +128,11 @@ struct OrderTicketView: View {
             }
         }
         .background(Color.bgCanvas.ignoresSafeArea())
+        // While Leverage is open the ticket dims, so the glass sheet does not carry the teal Review button.
+        .overlay {
+            Color.bgCanvas.opacity(showsLeverage ? 0.6 : 0).ignoresSafeArea().allowsHitTesting(false)
+                .animation(.easeOut(duration: 0.2), value: showsLeverage)
+        }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: session.market(model.market.baseAsset)?.market) { _, new in
             if let new { model.market = new }

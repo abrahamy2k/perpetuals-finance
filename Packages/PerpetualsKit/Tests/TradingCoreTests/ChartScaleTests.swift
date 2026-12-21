@@ -32,9 +32,20 @@ final class ChartScaleTests: XCTestCase {
             mark: .exact("187.01"), direction: .long)
         XCTAssertFalse(sol.liquidationInside)
         XCTAssertEqual(sol.edgeLabel, "Liquidation $146.84 \u{00B7} 21.4% below")
+        // A quarter of the span is added under the data for the edge label's band.
+        XCTAssertEqual(NumberFormat.price(sol.domainLow), "$180.69")
         let eth = ChartScale(
             low: .exact("3790.12"), high: .exact("3842.50"), entry: .exact("3842.50"),
             liquidation: .exact("4207.53"), mark: .exact("3790.12"), direction: .short)
         XCTAssertEqual(eth.edgeLabel, "Liquidation $4,207.53 \u{00B7} 11.0% above")
+    }
+
+    func testEntryNearPlottedLiquidationMovesItToTheEdgeLabel() {
+        let scale = ChartScale(
+            low: .exact("95.50"), high: .exact("101.00"), entry: .exact("96.00"), liquidation: .exact("95.00"),
+            mark: .exact("100.00"), direction: .long)
+        XCTAssertFalse(scale.liquidationInside)
+        XCTAssertEqual(scale.edgeLabel, "Liquidation $95.00 \u{00B7} 5.0% below")
+        XCTAssertEqual(NumberFormat.price(scale.domainLow), "$93.47")
     }
 }
