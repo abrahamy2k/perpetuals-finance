@@ -49,6 +49,12 @@ struct OrderTicketView: View {
     var body: some View {
         VStack(spacing: 0) {
             TicketToolbar(model: model, back: back)
+            SidePicker(direction: model.direction) { side in
+                model.switchSide(side)
+                model.secondPosition = session.secondPositionNotice(model.market, side)
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.top, Spacing.s12)
             ScrollView {
                 VStack(spacing: Spacing.s8) {
                     if model.isLimit { LimitPriceField(model: model) }
@@ -124,6 +130,9 @@ struct OrderTicketView: View {
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
+        .onChange(of: model.state.preview, initial: true) { _, new in
+            model.duplicate = new.flatMap { session.account.pendingDuplicate(of: $0) }
+        }
         .onDisappear { session.bannerClearances["ticket"] = nil }
         .sheet(isPresented: $showsLeverage) {
             LeverageSheet(model: model) { showsLeverage = false }
@@ -141,6 +150,7 @@ struct OrderTicketView: View {
                 current: model.state.preview,
                 secondPosition: model.secondPosition,
                 answer: answer,
+                session: session,
                 completed: { result in
                     outcomeAfterSheet = OutcomeItem(outcome: result)
                     reviewing = nil
@@ -201,31 +211,12 @@ struct OutcomeItem: Identifiable {
     let id = UUID()
 }
 
-/// The note under the figures: an error, an Auto close problem or the Caution and Danger notice.
-private struct TicketNote: View {
-    let text: String
-    let isDanger: Bool
-
-    var body: some View {
-        Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: isDanger ? "exclamationmark.triangle.fill" : "info.circle")
-                .foregroundStyle(isDanger ? Color.riskDanger : Color.textPrimary)
-        }
-        .textStyle(.wideCaption)
-        .foregroundStyle(Color.textPrimary)
-        .padding(Spacing.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-        .accessibilityIdentifier("ticket.note")
-    }
-}
-
 /// Back, the market with its side and price, and Market or Limit.
 private struct TicketToolbar: View {
     let model: TicketModel
     let back: () -> Void
+
+    @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
@@ -246,7 +237,7 @@ private struct TicketToolbar: View {
                 kindButton("Limit", limit: true)
             }
             .padding(Spacing.s2)
-            .background(Color.surfaceGlass, in: Capsule())
+            .background(SegmentPaint.track(preferences), in: Capsule())
         }
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s8)
@@ -262,7 +253,7 @@ private struct TicketToolbar: View {
                 .foregroundStyle(selected ? Color.brandAccentSoft : Color.textSecondaryStrong)
                 .padding(.horizontal, Spacing.s16)
                 .frame(minHeight: 44)
-                .background(Capsule().fill(selected ? Color.surfaceGlassStrong : .clear))
+                .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
                 .contentShape(Capsule())
         }
         .buttonStyle(.plain)

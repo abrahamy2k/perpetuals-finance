@@ -106,6 +106,20 @@ public enum ConfirmationBanner: Hashable, Sendable {
     case autoCloseSet
     case autoCloseRemoved
     case marginAdded(String)
+    /// A pending write resolved (flows.md §6 v2.5): filled confirms; rejected and not sent are outcomes.
+    case pendingResolved(String, isConfirmation: Bool)
+
+    /// Outcome banners (rejected, not sent) take the info glyph and hold 6 s; confirmations hold 4 s.
+    public var isOutcome: Bool {
+        if case .pendingResolved(_, let isConfirmation) = self { return !isConfirmation }
+        return false
+    }
+
+    /// Longer lines hold longer: 6 s for any pending resolution, 4 s otherwise.
+    public var holdSeconds: Int {
+        if case .pendingResolved = self { return 6 }
+        return 4
+    }
 
     public var text: String {
         switch self {
@@ -117,6 +131,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
         case .autoCloseSet: return "Auto close set."
         case .autoCloseRemoved: return "Auto close removed."
         case .marginAdded(let text): return text
+        case .pendingResolved(let text, _): return text
         }
     }
 }

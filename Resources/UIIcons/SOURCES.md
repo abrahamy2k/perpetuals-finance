@@ -24,3 +24,12 @@ These are Abraham's own icons, taken from his original Home in Figma (file JvOn1
 - **Web:** inline the SVG; it takes the text colour through `currentColor`.
 
 The show balance state (eye off) has no icon in Abraham's file; it still uses SF `eye.slash`.
+
+## Banner icons (brief 19, 21 Dec 2026)
+Verbatim from `@tabler/icons` 3.60.0 (`icons/outline/`), tarball SHA-1 `08b184e39c188a2bea18a3417de5e862f279a8f7`, MIT (`LICENSE` here). Outline, 2 pt stroke on 24, round caps and joins.
+
+| File | Tabler name | Use | SHA-256 | Library component |
+|---|---|---|---|---|
+| circle-check.svg | circle-check | Banner Kind=Confirmation, Kind=Event (take profit, stop loss) | `321fb0a26939c8bb1674e8a62c90d0538db23cbb9c46d4c1cce25e0ea313d5bd` | Icon / tabler / circle-check |
+| info-circle.svg | info-circle | Banner Kind=Outcome (rejected, not sent) | `bf4377dff0aaaddf1676a4bb7292f90f1102f19daaca7021331ba6a191317c1c` | Icon / tabler / info-circle |
+| alert-triangle.svg | alert-triangle | Banner Kind=Event, liquidated (stroke in risk/danger) | `92a951d8e90c1b1d986449e74a8b2e1c52982dc3dbe09b141ac11990420408f4` | Icon / tabler / alert-triangle |

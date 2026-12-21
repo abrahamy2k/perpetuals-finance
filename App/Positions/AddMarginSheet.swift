@@ -11,6 +11,8 @@ struct AddMarginSheet: View {
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
     var answer = OrderAnswer.filled
+    /// The account an unknown write is handed to (flows.md §6 v2.5).
+    var session: HomeModel?
 
     @State private var input = AmountInput()
     @State private var write: WriteFlow?
@@ -52,8 +54,12 @@ struct AddMarginSheet: View {
                                 Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                             )
                             .accessibilityIdentifier("addMargin.message")
-                    } else if case .valid(let result) = state {
-                        AfterCard(result: result, reachSafeChosen: chosenChip == "Reach Safe")
+                    } else {
+                        // Visible on open with the position now; a valid amount steps it to the after reading
+                        // (design-system.md §18.1). Clearing the amount returns to now.
+                        AfterCard(
+                            now: position.snapshot(markPrice: markPrice, rules: DemoData.rules),
+                            result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
                     }
                 }
             }
@@ -65,9 +71,11 @@ struct AddMarginSheet: View {
             }
             Button(writeTitle ?? addTitle) {
                 guard case .valid = state, let amount = input.value else { return }
-                let flow = write ?? WriteFlow(answer: answer)
+                let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
-                flow.submit { confirm(amount) }
+                flow.submit(pending: .addMargin(positionID: position.id, amount: amount), closeSheet: cancel) {
+                    confirm(amount)
+                }
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!isValid || stale || write?.isBusy == true)
@@ -91,6 +99,7 @@ struct AddMarginSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+        .onDisappear { write?.detach() }
     }
 
     /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,
@@ -125,7 +134,7 @@ struct AddMarginSheet: View {
     private var writeTitle: String? {
         switch write?.phase {
         case .submitting?: "Adding\u{2026}"
-        case .unknown?: "Checking\u{2026}"
+        case .unknown?, .stillChecking?: "Checking\u{2026}"
         case .rejected?: "Try again"
         default: nil
         }
@@ -133,10 +142,18 @@ struct AddMarginSheet: View {
 
     private var writeLine: String? {
         switch write?.phase {
-        case .rejected?: "Not added. Nothing was charged. Try again."
-        case .unknown?: "We could not confirm this change. It may have gone through. Checking your position."
+        case .rejected?: write?.resolvedText ?? "Not added. Nothing was charged. Try again."
+        case .unknown?:
+            "We could not confirm this change. It may have gone through. Checking your position. "
+                + "You can close this. The position shows Pending until it clears."
+        case .stillChecking?: PendingCopy.stillChecking
         default: nil
         }
+    }
+
+    private var validResult: AddMarginResult? {
+        if case .valid(let result) = state { return result }
+        return nil
     }
 
     private var isValid: Bool {
@@ -168,61 +185,71 @@ struct AddMarginSheet: View {
 /// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
 /// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
-    let result: AddMarginResult
+    /// The position now, shown before any amount is chosen.
+    let now: PositionSnapshot
+    /// The fresh recompute for a valid amount; nil while nothing valid is typed.
+    let result: AddMarginResult?
     /// Safe's rule shows under the card when Reach Safe is chosen (Abraham, 21 Dec 2026).
     var reachSafeChosen = false
 
     var body: some View {
-        let after = PositionReading(snapshot: result.after)
-        let copy = AddMarginPreviewCopy(result, reachSafeChosen: reachSafeChosen)
+        let shown = result?.after ?? now
+        let reading = PositionReading(snapshot: shown)
+        let label = shown.assessment.label
+        let liquidation =
+            "Liquidation at " + NumberFormat.liquidationPrice(shown.liquidationPrice, direction: now.position.direction)
+        let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    Text(after.distanceText).textStyle(.distanceFullSafe).foregroundStyle(Color.textPrimary)
+                    DistanceFigure(text: reading.distanceText, state: reading.state)
                     Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
                 }
                 .lineLimit(1)
                 .fixedSize(horizontal: true, vertical: false)
-                if let stateLine = copy.stateLine {
+                if let label {
                     HStack(spacing: Spacing.s8) {
-                        if after.state == .danger {
+                        if reading.state == .danger {
                             Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
                         }
-                        Text(stateLine).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
+                        Text(label).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
                     }
-                    .foregroundStyle(after.state == .danger ? Color.riskDanger : Color.textSecondary)
+                    .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textSecondary)
                 }
+                // The hollow marker keeps the position now once an after reading is shown.
                 MeterLine(
-                    fraction: after.meter.fraction, state: after.state,
-                    before: (PositionReading(snapshot: result.before).meter.fraction, result.before.assessment.state)
+                    fraction: reading.meter.fraction, state: reading.state,
+                    before: result.map { (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
                 )
                 .frame(height: 12)
-                Text(copy.liquidationLine).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
             }
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
-                "\(copy.distanceLine). "
-                    + (copy.stateLine.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? "")
-                    + copy.liquidationLine.replacingOccurrences(of: "Liquidation at", with: "Liquidation price") + "."
+                "\(reading.distanceText) to liquidation. "
+                    + (label.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? "")
+                    + liquidation.replacingOccurrences(of: "Liquidation at", with: "Liquidation price") + "."
             )
             .accessibilityIdentifier("addMargin.card")
-            if let rule = copy.safeRule {
-                Text(rule)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-                    .accessibilityIdentifier("addMargin.safeRule")
+            if let copy, let result {
+                if let rule = copy.safeRule {
+                    Text(rule)
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityIdentifier("addMargin.safeRule")
+                }
+                FigureRow(label: "Leverage", value: copy.leverageRow)
+                StateChangeRow(
+                    before: copy.stateBefore, beforeState: result.before.assessment.state,
+                    after: copy.stateAfter, afterState: result.after.assessment.state
+                )
+                .accessibilityLabel("State, \(copy.stateRow)")
+                .accessibilityIdentifier("addMargin.stateRow")
             }
-            FigureRow(label: "Leverage", value: copy.leverageRow)
-            StateChangeRow(
-                before: copy.stateBefore, beforeState: result.before.assessment.state,
-                after: copy.stateAfter, afterState: result.after.assessment.state
-            )
-            .accessibilityLabel("State, \(copy.stateRow)")
-            .accessibilityIdentifier("addMargin.stateRow")
         }
     }
 }

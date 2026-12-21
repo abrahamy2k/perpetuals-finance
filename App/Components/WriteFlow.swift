@@ -1,8 +1,10 @@
 import Foundation
 import Observation
+import TradingCore
 
-/// The write path of Close and Add margin (flows.md §6): submitting, then filled, rejected or unknown;
-/// an unknown write is found by its client ID a moment later. A retry always fills.
+/// The write path of Close and Add margin (flows.md §6): submitting, then filled, rejected or unknown. An unknown
+/// write is handed to the account as a pending write (v2.5), so it outlives the sheet: while the sheet stays open
+/// it shows the outcome here; once the sheet closes, the account reports it with a banner. A retry always fills.
 @MainActor
 @Observable
 final class WriteFlow {
@@ -11,22 +13,35 @@ final class WriteFlow {
         case submitting
         case rejected
         case unknown
+        case stillChecking
     }
 
     private(set) var phase = Phase.editing
+    /// The resolution's own line for a rejected or not sent pending write.
+    private(set) var resolvedText: String?
     private let answer: OrderAnswer
+    private let session: HomeModel?
     private var answered = false
+    private var pendingID: String?
+    private var detached = false
 
-    init(answer: OrderAnswer) {
+    init(answer: OrderAnswer, session: HomeModel? = nil) {
         self.answer = answer
+        self.session = session
     }
 
-    var isBusy: Bool { phase == .submitting || phase == .unknown }
+    var isBusy: Bool { phase == .submitting || phase == .unknown || phase == .stillChecking }
 
-    /// Runs the write; `done` applies it once the venue confirms it (or it is found).
-    func submit(_ done: @escaping @MainActor () -> Void) {
+    /// Runs the write. `done` applies it once the venue confirms it; `pending` is the write the account keeps if
+    /// the answer is unknown, and `closeSheet` runs when that pending write fills while the sheet is open.
+    func submit(
+        pending: PendingWrite.Kind? = nil,
+        closeSheet: @escaping @MainActor () -> Void = {},
+        _ done: @escaping @MainActor () -> Void
+    ) {
         guard !isBusy else { return }
         phase = .submitting
+        resolvedText = nil
         Task {
             try? await Task.sleep(for: .milliseconds(1200))
             let next: OrderAnswer = answered ? .filled : answer
@@ -38,9 +53,44 @@ final class WriteFlow {
                 phase = .rejected
             case .unknown:
                 phase = .unknown
-                try? await Task.sleep(for: .seconds(3))
-                done()
+                guard let session, let pending else {
+                    try? await Task.sleep(for: .seconds(3))
+                    done()
+                    return
+                }
+                await follow(session, pending, closeSheet: closeSheet)
             }
+        }
+    }
+
+    /// The sheet closed: the account owns the write and reports it with a banner.
+    func detach() {
+        detached = true
+        if let pendingID { session?.watching.remove(pendingID) }
+    }
+
+    private func follow(
+        _ session: HomeModel, _ kind: PendingWrite.Kind, closeSheet: @escaping @MainActor () -> Void
+    ) async {
+        let id = session.beginPending(kind)
+        pendingID = id
+        session.watching.insert(id)
+        while !detached {
+            if let resolution = session.resolutions[id] {
+                session.watching.remove(id)
+                if resolution.outcome == .filled {
+                    session.show(.pendingResolved(resolution.bannerText, isConfirmation: true))
+                    closeSheet()
+                } else {
+                    resolvedText = resolution.bannerText
+                    phase = .rejected
+                }
+                return
+            }
+            if session.account.pending.first(where: { $0.id == id })?.stillChecking == true {
+                phase = .stillChecking
+            }
+            try? await Task.sleep(for: .milliseconds(300))
         }
     }
 }

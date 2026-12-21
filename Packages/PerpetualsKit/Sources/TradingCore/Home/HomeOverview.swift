@@ -35,7 +35,26 @@ public struct HomeOverview: Hashable, Sendable {
         /// For example `2.6% to liquidation`.
         public let distanceText: String
         public let state: RiskState
+        public var direction: Direction = .long
+        /// The full state label, `Caution · under 5% to liquidation` or `Danger`.
+        public var label: String?
         public var actionTitle: String { state == .danger ? "Add margin" : "View" }
+
+        /// The line as assistive tech reads it (flows.md §9 v2.5): the state first, because the triangle has no
+        /// name. `Danger. DOGE long, 1.5% to liquidation.` or `Caution, under 5% to liquidation. DOGE long, …`.
+        public func accessibilityLabel(delayedFor lastUpdated: String? = nil) -> String {
+            let state =
+                self.state == .danger
+                ? "Danger."
+                : (label ?? "Caution").replacingOccurrences(of: " \u{00B7}", with: ",") + "."
+            let delay = lastUpdated.map { " Prices delayed, \($0.prefix(1).lowercased() + $0.dropFirst())" } ?? ""
+            return "\(state) \(ticker) \(direction.rawValue), \(distanceText).\(delay)"
+        }
+
+        /// The action button's name: `Add margin to DOGE` or `View DOGE`.
+        public var actionAccessibilityLabel: String {
+            state == .danger ? "Add margin to \(ticker)" : "View \(ticker)"
+        }
     }
 
     public struct Mover: Identifiable, Hashable, Sendable {
@@ -121,7 +140,9 @@ public struct HomeOverview: Hashable, Sendable {
                     ticker: bySymbol[snapshot.position.marketSymbol]?.listing.baseAsset
                         ?? snapshot.position.marketSymbol,
                     distanceText: NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation) + " to liquidation",
-                    state: riskRule.assess(snapshot.risk).state
+                    state: riskRule.assess(snapshot.risk).state,
+                    direction: snapshot.position.direction,
+                    label: riskRule.assess(snapshot.risk).label
                 )
             }
 

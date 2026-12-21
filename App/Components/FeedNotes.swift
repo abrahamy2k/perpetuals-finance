@@ -62,12 +62,16 @@ struct ConfirmationBannerView: View {
     let text: String
     let dismiss: () -> Void
 
+    /// Rejected and not sent resolutions take the info glyph (Banner Kind=Outcome, flows.md §6 v2.5).
+    var isOutcome = false
+
     var body: some View {
         Button(action: dismiss) {
             Label {
                 Text(text).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                Image(systemName: "checkmark.circle")
+                // Tabler info-circle for an outcome, circle-check for a confirmation (shared/icons/ui).
+                TablerIcon(name: isOutcome ? "info-circle" : "circle-check")
             }
             // Figma 1741:3002: a capsule in Body/Default; opaque, as the Reduce Transparency variant 1746:28405.
             .textStyle(.bodyDefault)
@@ -102,5 +106,76 @@ struct InlineNotice: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
             .accessibilityIdentifier(identifier)
+    }
+}
+
+/// Banner / Event (design-system.md §18.5): a position the system closed while the person was elsewhere. Held until
+/// tapped (opens the position's summary) or swiped away. Liquidated carries the Danger triangle, the only colour.
+struct EventBannerView: View {
+    let event: AwayEvent
+    let open: () -> Void
+    let dismiss: () -> Void
+
+    var body: some View {
+        Button(action: open) {
+            Label {
+                Text(event.bannerText).fixedSize(horizontal: false, vertical: true)
+            } icon: {
+                if event.kind == .liquidated {
+                    TablerIcon(name: "alert-triangle").foregroundStyle(Color.riskDanger)
+                } else {
+                    TablerIcon(name: "circle-check")
+                }
+            }
+            .textStyle(.bodyDefault)
+            .foregroundStyle(Color.textPrimary)
+            .padding(.horizontal, Spacing.s16)
+            .padding(.vertical, Spacing.s12)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bgRaised, in: Capsule())
+            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+        }
+        .buttonStyle(.plain)
+        .padding(.horizontal, Spacing.s16)
+        .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
+        .accessibilityLabel(event.bannerText)
+        .accessibilityHint("Opens the position")
+        .accessibilityAction(named: "Dismiss", dismiss)
+        .accessibilityIdentifier("banner.event")
+        // One announcement per event, at default priority.
+        .onAppear { AccessibilityNotification.Announcement(event.bannerText).post() }
+    }
+}
+
+/// A 16 pt Tabler outline icon from the asset catalog, drawn in the current foreground style.
+struct TablerIcon: View {
+    let name: String
+
+    var body: some View {
+        Image("UI/\(name)")
+            .renderingMode(.template)
+            .resizable()
+            .frame(width: 16, height: 16)
+            .accessibilityHidden(true)
+    }
+}
+
+/// Banner Kind=Pending (design-system.md §18.4): the clock glyph, neutral, first in the layout.
+struct PendingBanner: View {
+    let text: String
+
+    var body: some View {
+        Label {
+            Text(text).fixedSize(horizontal: false, vertical: true)
+        } icon: {
+            Image(systemName: "clock")
+        }
+        .textStyle(.wideCaption)
+        .foregroundStyle(Color.textSecondaryStrong)
+        .padding(Spacing.s12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("pending.banner")
     }
 }

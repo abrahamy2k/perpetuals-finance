@@ -90,14 +90,6 @@ private struct ReadingCard: View {
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
-    private var figureStyle: TextStyleToken {
-        switch reading.state {
-        case .safe: .distanceFullSafe
-        case .caution: .distanceFullCaution
-        case .danger: .distanceFullDanger
-        }
-    }
-
     var body: some View {
         let warning = reading.reasonText != nil
         VStack(alignment: .leading, spacing: Spacing.s8) {
@@ -156,10 +148,7 @@ private struct ReadingCard: View {
 
     private var figure: some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            Text(reading.distanceText)
-                .textStyle(figureStyle)
-                .foregroundStyle(Color.textPrimary)
-                .transaction { $0.animation = nil }
+            DistanceFigure(text: reading.distanceText, state: reading.state)
             Text("to liquidation")
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondaryStrong)

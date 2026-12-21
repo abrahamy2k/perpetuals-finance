@@ -28,9 +28,7 @@ final class AccessibilityAuditTests: XCTestCase {
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         try audit("market-picker", app, into: &issues)
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
-        try audit("market-detail", app, into: &issues)
-        app.buttons["market.long"].tap()
+        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
         for digit in "70" { app.buttons[String(digit)].tap() }
         try audit("ticket", app, into: &issues)
         app.buttons["ticket.leverage"].tap()

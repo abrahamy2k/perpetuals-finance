@@ -54,14 +54,15 @@ struct RootView: View {
     init(configuration: LaunchConfiguration) {
         _ = BundledFonts.registered
         self.configuration = configuration
-        _model = State(
-            initialValue: HomeModel(
-                scenario: configuration.scenario,
-                holdsPrices: configuration.scenario != nil,
-                feed: configuration.feed,
-                marks: configuration.marks
-            )
+        let model = HomeModel(
+            scenario: configuration.scenario,
+            holdsPrices: configuration.scenario != nil,
+            feed: configuration.feed,
+            marks: configuration.marks
         )
+        model.resolveOutcome = configuration.resolveOutcome
+        model.resolveAfter = configuration.resolveAfter
+        _model = State(initialValue: model)
     }
 
     var body: some View {
@@ -76,7 +77,21 @@ struct RootView: View {
                     Color.bgCanvas.ignoresSafeArea()
                     switch selection {
                     case .home:
-                        HomeView(overview: model.overview, perform: perform) { path.append(.position($0)) }
+                        HomeView(
+                            overview: model.overview, perform: perform,
+                            openPosition: { path.append(.position($0)) },
+                            slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
+                            lastUpdate: model.lastUpdate, retry: model.retry,
+                            viewAway: { slot in
+                                if case .away(let event) = slot {
+                                    model.markSeen(event.id)
+                                    path.append(.position(event.id))
+                                } else {
+                                    model.markSeen()
+                                    selection = .positions
+                                }
+                            }
+                        )
                     case .markets:
                         MarketsView(
                             markets: model.allMarkets,
@@ -86,7 +101,10 @@ struct RootView: View {
                             open: { path.append(.market($0)) }
                         )
                     case .positions:
-                        PositionsView(model: model) { path.append(.position($0)) }
+                        PositionsView(
+                            model: model, openPosition: { path.append(.position($0)) },
+                            openPending: { path.append(.pending($0)) }
+                        )
                     case .wallet:
                         WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
                     }
@@ -131,15 +149,30 @@ struct RootView: View {
                         model.addFunds(amount)
                         addingFunds = false
                     },
-                    close: { addingFunds = false }
+                    close: { addingFunds = false },
+                    unknown: configuration.addFundsUnknown,
+                    pending: { model.beginPending(.addFunds(amount: $0)) }
                 )
             }
         }
         // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
         // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
         .overlay(alignment: .bottom) {
-            if let banner = model.banner {
-                ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner)
+            if let event = model.eventBanner {
+                EventBannerView(
+                    event: event,
+                    open: {
+                        model.markSeen(event.id)
+                        path.append(.position(event.id))
+                    },
+                    dismiss: model.dismissEvent
+                )
+                .id(event.id)
+                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
+                .padding(.bottom, (bannerClearance ?? dockHeight) + Spacing.s8)
+                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+            } else if let banner = model.banner {
+                ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
                     // A new identity per confirmation, so a replacing banner is announced again (M1).
                     .id(model.bannerSerial)
                     .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
@@ -148,8 +181,18 @@ struct RootView: View {
             }
         }
         .animation(.snappy, value: model.banner)
+        .animation(.snappy, value: model.eventBanner)
         .environment(\.pricesStale, model.isStale)
-        .environment(\.bannerSpace, model.banner == nil ? 0 : bannerHeight + Spacing.s8)
+        .environment(\.bannerSpace, model.banner == nil && model.eventBanner == nil ? 0 : bannerHeight + Spacing.s8)
+        .onChange(of: selection, initial: true) { _, tab in model.isOnHome = tab == .home && path.isEmpty }
+        .onChange(of: path) { _, new in
+            model.isOnHome = selection == .home && new.isEmpty
+            if case .position(let id)? = new.last {
+                model.visiblePositionID = id
+            } else {
+                model.visiblePositionID = nil
+            }
+        }
         .preferredColorScheme(.dark)
         .task { await model.follow() }
         .task {
@@ -180,7 +223,8 @@ struct RootView: View {
     private func openPicked() {
         guard let ticker = pickedAfterSheet else { return }
         pickedAfterSheet = nil
-        path.append(.market(ticker))
+        // + and Home Trade go straight to the ticket, Long preselected and switchable (v2.5, Abraham).
+        path.append(.ticket(ticker, .long))
     }
 
     /// The pinned bar under the top screen of the stack, or nil on a tab root where the dock is.
@@ -190,6 +234,7 @@ struct RootView: View {
         case .market(let ticker)?: model.bannerClearances["market.\(ticker)"] ?? 0
         case .ticket?: model.bannerClearances["ticket"] ?? 0
         case .position(let id)?: model.bannerClearances["position.\(id)"] ?? 0
+        case .pending?: 0
         }
     }
 
@@ -230,6 +275,8 @@ struct RootView: View {
                     }
                 )
             }
+        case .pending(let id):
+            PendingOrderView(model: model, pendingID: id, back: { path.removeLast() })
         case .position(let id):
             PositionDetailView(
                 model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer
@@ -239,6 +286,8 @@ struct RootView: View {
 
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
         if outcome.movesFunds { model.apply(quote) }
+        // An unknown send is held in the account and shows in Wallet as Pending (flows.md §6 v2.5).
+        if outcome == .unknown { model.beginPending(.send(quote)) }
         resultAfterSheet = SendResult(outcome: outcome, quote: quote)
         send = nil
     }

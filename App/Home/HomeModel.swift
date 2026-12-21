@@ -126,7 +126,17 @@ final class HomeModel {
     func apply(_ outcome: OrderOutcome) -> String {
         defer { refresh() }
         switch outcome {
-        case .positionOpened(let preview), .openedAfterDelay(let preview): return account.open(preview).id
+        case .openedAfterDelay(let preview):
+            // Resolved by the account while Review was open: it already opened; never a second order.
+            if let resolved = resolutions.values.first(where: {
+                $0.outcome == .filled && $0.write.kind == .open(preview)
+            }),
+                let id = resolved.resultID
+            {
+                return id
+            }
+            return account.open(preview).id
+        case .positionOpened(let preview): return account.open(preview).id
         case .limitOrderPlaced(let preview): return account.place(preview).id
         }
     }
@@ -142,14 +152,115 @@ final class HomeModel {
     private(set) var bannerSerial = 0
 
     func show(_ banner: ConfirmationBanner) {
+        // An event banner is held until seen; a confirmation waits, then shows (flows.md §5 L).
+        guard eventBanner == nil else {
+            queuedBanner = banner
+            return
+        }
         bannerSerial += 1
         self.banner = banner
         bannerTask?.cancel()
         bannerTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(4))
+            try? await Task.sleep(for: .seconds(banner.holdSeconds))
             guard !Task.isCancelled else { return }
             self?.banner = nil
         }
+    }
+
+    // MARK: Away events (flows.md §5 L, v2.5)
+
+    /// Positions the system closed, for Home's slot until View or 24 h.
+    private(set) var awayEvents: [AwayEvent] = []
+    /// The bottom event banner, held until tapped or dismissed.
+    private(set) var eventBanner: AwayEvent?
+    @ObservationIgnored private var queuedBanner: ConfirmationBanner?
+    /// Home's own slot tells the event there, so no banner on Home; nor on the position's own P2.
+    var isOnHome = true
+    var visiblePositionID: String?
+
+    /// Home's one slot: Danger, then an unseen away event, then Caution.
+    var homeSlot: HomeSlot? {
+        HomeSlot.choose(line: overview.safetyLine, unseen: awayEvents.filter { $0.isUnseen(now: Date()) })
+    }
+
+    func dismissEvent() {
+        eventBanner = nil
+        if let queued = queuedBanner {
+            queuedBanner = nil
+            show(queued)
+        }
+    }
+
+    /// View on Home's line, or the event banner tapped: the event is seen.
+    func markSeen(_ id: String? = nil) {
+        if let id { awayEvents.removeAll { $0.id == id } } else { awayEvents.removeAll() }
+        if eventBanner?.id == id || id == nil { dismissEvent() }
+    }
+
+    private func announceAway(_ events: DemoAccount.Events) {
+        for id in events.triggered {
+            guard let summary = account.closed[id], let event = AwayEvent(positionID: id, summary: summary, at: Date())
+            else { continue }
+            awayEvents.append(event)
+            if !isOnHome && visiblePositionID != id {
+                banner = nil
+                eventBanner = event
+            }
+        }
+    }
+
+    // MARK: Pending writes (flows.md §6, v2.5)
+
+    /// How the demo resolves an unknown write: `-resolve filled|rejected|notSent|stuck`, `-resolve-after N`.
+    var resolveOutcome: PendingOutcome? = .filled
+    var resolveAfter = 12
+    /// Resolutions by client order ID, so an open sheet shows its own outcome instead of a banner.
+    private(set) var resolutions: [String: PendingResolution] = [:]
+    /// Writes whose sheet is still open: Review or the sheet shows the outcome, and no banner is added.
+    var watching: Set<String> = []
+
+    /// A write reached Unknown: the account holds it, and it resolves by its ID whatever screen is showing.
+    @discardableResult
+    func beginPending(_ kind: PendingWrite.Kind) -> String {
+        let write = account.beginPending(kind)
+        refresh()
+        let id = write.id
+        Task { [weak self] in
+            guard let self else { return }
+            if let outcome = resolveOutcome {
+                try? await Task.sleep(for: .seconds(resolveAfter))
+                resolve(id, outcome)
+            } else {
+                // Stuck: the lookups get no answer, so the item reads Still checking and the hold stays.
+                try? await Task.sleep(for: .seconds(20))
+                account.markStillChecking(id)
+                refresh()
+            }
+        }
+        return id
+    }
+
+    func resolve(_ id: String, _ outcome: PendingOutcome) {
+        let write = account.pending.first { $0.id == id }
+        let mark = write?.positionID
+            .flatMap { positionID in account.positions.first { $0.id == positionID } }
+            .flatMap { market(symbol: $0.marketSymbol)?.markPrice }
+        guard let resolution = account.resolvePending(id, outcome: outcome, markPrice: mark) else { return }
+        resolutions[id] = resolution
+        refresh()
+        if !watching.contains(id) {
+            show(.pendingResolved(resolution.bannerText, isConfirmation: resolution.isConfirmation))
+        }
+    }
+
+    /// The pending write on a position (a close or margin), which pauses its writes.
+    func pendingWrite(onPosition id: String) -> PendingWrite? {
+        account.pending.first { $0.positionID == id }
+    }
+
+    /// While prices are delayed for the account, Home's line says so and its action becomes a chevron.
+    var isDelayed: Bool {
+        feed == .error || (feed == .stale && !(account.positions.isEmpty && account.orders.isEmpty))
     }
 
     func dismissBanner() {
@@ -250,12 +361,14 @@ final class HomeModel {
     private func refresh() {
         // Triggers and fills run on live marks only: a Stale reading never closes a position.
         if !isStale {
-            account.process(
+            let events = account.process(
                 marks: Dictionary(markets.map { ($0.listing.symbol, $0.markPrice) }, uniquingKeysWith: { a, _ in a }))
+            announceAway(events)
         }
+        // Equity keeps what is reserved for orders and held while checking (flows.md §7).
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules,
-            reserved: account.reserved
+            reserved: account.reserved + account.held
         )
     }
 }

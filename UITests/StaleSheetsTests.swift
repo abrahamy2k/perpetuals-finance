@@ -99,7 +99,6 @@ final class StaleSheetsTests: XCTestCase {
         app.buttons["home.action.trade"].tap()
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
     }
 

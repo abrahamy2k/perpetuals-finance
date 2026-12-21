@@ -106,6 +106,11 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runRound2() }
     }
 
+    /// Brief 19: pending writes, away events, Home delayed, the ticket side and the meter style.
+    func testCycle19() throws {
+        try run { $0.runCycle19() }
+    }
+
     func testFeed() throws {
         try run { $0.runFeed() }
     }

@@ -20,6 +20,8 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         case orderCancelled(direction: Direction, leverage: Int)
         /// USDC sent on Arbitrum to an address. The amount includes the network fee.
         case sent(to: String)
+        /// A pending write that resolved as rejected or not sent: nothing moved (flows.md §6 v2.5).
+        case notCompleted(title: String)
     }
 
     public let id: String

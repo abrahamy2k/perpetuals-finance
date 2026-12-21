@@ -52,6 +52,12 @@ struct PositionDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(position)
                     if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                    // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
+                    if let pending = model.pendingWrite(onPosition: position.id),
+                        let text = PendingCopy.positionBanner(pending)
+                    {
+                        PendingBanner(text: pending.stillChecking ? PendingCopy.stillChecking : text)
+                    }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
                     PriceChart(values: TradeDemo.chart(for: market.market)).frame(height: 160)
@@ -74,7 +80,7 @@ struct PositionDetailView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .accessibilityIdentifier("position.close")
             }
-            .disabled(model.isStale)
+            .disabled(model.isStale || model.pendingWrite(onPosition: positionID) != nil)
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
             // A confirmation floats 8 pt above this pinned row; the row itself never moves (v2.4).
@@ -99,7 +105,8 @@ struct PositionDetailView: View {
                     self.sheet = nil
                 },
                 cancel: { self.sheet = nil },
-                answer: answer
+                answer: answer,
+                session: model
             )
         case .addMargin:
             AddMarginSheet(
@@ -111,7 +118,8 @@ struct PositionDetailView: View {
                     self.sheet = nil
                 },
                 cancel: { self.sheet = nil },
-                answer: answer
+                answer: answer,
+                session: model
             )
         case .autoClose:
             AutoCloseSheet(
@@ -197,6 +205,7 @@ struct PositionDetailView: View {
                     .foregroundStyle(Color.brandAccentSoft)
                     .buttonStyle(.plain)
                     .frame(minHeight: 44)
+                    .disabled(model.pendingWrite(onPosition: position.id) != nil)
                     .accessibilityIdentifier("position.autoClose")
             }
             if let tp = position.autoClose.takeProfit {
@@ -255,20 +264,10 @@ struct PositionReading {
 struct PositionDistanceCard: View {
     let reading: PositionReading
 
-    private var figureStyle: TextStyleToken {
-        switch reading.state {
-        case .safe: .distanceDisplaySafe
-        case .caution: .distanceDisplayCaution
-        case .danger: .distanceDisplayDanger
-        }
-    }
-
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                Text(reading.distanceText)
-                    .textStyle(figureStyle)
-                    .foregroundStyle(Color.textPrimary)
+                DistanceFigure(text: reading.distanceText, state: reading.state, size: .display)
                 Text("to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
             }
             HStack(spacing: Spacing.s8) {

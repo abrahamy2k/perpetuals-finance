@@ -69,6 +69,11 @@ struct WalletView: View {
                     if model.account.reserved > 0 {
                         FigureRow(label: "Reserved for orders", value: NumberFormat.dollars(model.account.reserved))
                     }
+                    // Only while a pending write holds funds (flows.md §6 v2.5); equity keeps it.
+                    if model.account.held > 0 {
+                        FigureRow(label: PendingCopy.heldRow, value: NumberFormat.dollars(model.account.held))
+                            .accessibilityIdentifier("wallet.held")
+                    }
                     FigureRow(label: "In positions", value: NumberFormat.dollars(summary.marginInPositions))
                     FigureRow(label: "Unrealised PnL", value: NumberFormat.signedDollars(summary.unrealisedPnL))
                     FigureRow(label: "Total equity", value: NumberFormat.dollars(model.account.equity(model.snapshots)))
@@ -77,7 +82,13 @@ struct WalletView: View {
                     Text("USDC activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                     let cash = model.history.compactMap { entry in entry.cash.map { (entry, $0) } }
-                    if cash.isEmpty {
+                    // Pending sends and add funds sit on top of the activity until they clear.
+                    ForEach(model.account.pending.filter(\.isWallet)) { write in
+                        if let item = PendingCopy.walletItem(write) {
+                            PendingWalletRow(item: item, stillChecking: write.stillChecking)
+                        }
+                    }
+                    if cash.isEmpty && !model.account.pending.contains(where: \.isWallet) {
                         Text("No activity yet. Add funds to start.").textStyle(.wideLabel)
                             .foregroundStyle(Color.textSecondary)
                     }
@@ -116,5 +127,33 @@ struct WalletView: View {
         .buttonStyle(.plain)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
+    }
+}
+
+/// Row / Activity, Pending (design-system.md §18.4): `Sending USDC`, `To 0x8f3C…A91e · Checking`, and the amount in
+/// text/secondary over Held or Pending.
+private struct PendingWalletRow: View {
+    let item: PendingWalletItem
+    let stillChecking: Bool
+
+    var body: some View {
+        HStack(alignment: .top, spacing: Spacing.s12) {
+            CoinMark(ticker: "USDC")
+            VStack(alignment: .leading, spacing: Spacing.s2) {
+                Text(item.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                Text(stillChecking ? PendingCopy.stillChecking : item.detail)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
+                    .fixedSize(horizontal: false, vertical: true)
+            }
+            Spacer(minLength: Spacing.s8)
+            VStack(alignment: .trailing, spacing: Spacing.s2) {
+                Text(item.value).textStyle(.widePrice).foregroundStyle(Color.textSecondary)
+                Text(item.note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+            }
+            .fixedSize()
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityIdentifier("wallet.pending")
     }
 }

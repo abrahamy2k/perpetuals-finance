@@ -7,6 +7,8 @@ import TradingCore
 struct PositionsView: View {
     let model: HomeModel
     let openPosition: (String) -> Void
+    /// Opens P2 Pending order for an order whose outcome is being checked.
+    var openPending: (String) -> Void = { _ in }
 
     var body: some View {
         let snapshots = model.snapshots
@@ -18,6 +20,23 @@ struct PositionsView: View {
                     .frame(maxWidth: .infinity)
                     .accessibilityAddTraits(.isHeader)
                 if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+
+                // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
+                let orders = model.account.pending.filter(\.isOrder)
+                if !orders.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.s12) {
+                        if orders.count >= 2 { sectionTitle("Pending") }
+                        ForEach(orders) { write in
+                            Button {
+                                openPending(write.id)
+                            } label: {
+                                PendingRowView(write: write)
+                            }
+                            .buttonStyle(.plain)
+                            .accessibilityIdentifier("positions.pending")
+                        }
+                    }
+                }
 
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("Open positions")
@@ -36,8 +55,9 @@ struct PositionsView: View {
                             } label: {
                                 PositionRowView(
                                     row: row,
-                                    entryLine: model.sharesMarket(snapshot.position)
-                                        ? entryLine(snapshot.position) : nil
+                                    // A pending close or margin takes the third line: "Checking your 50% close".
+                                    entryLine: model.pendingWrite(onPosition: row.id).flatMap(PendingCopy.rowLine)
+                                        ?? (model.sharesMarket(snapshot.position) ? entryLine(snapshot.position) : nil)
                                 )
                             }
                             .buttonStyle(.plain)
@@ -200,6 +220,41 @@ struct PositionRowView: View {
                     .accessibilityLabel(row.stateWord ?? word)
             }
         }
+    }
+}
+
+/// Row / Pending (design-system.md §18.4): two text lines, no glyph, no meter, no colour.
+struct PendingRowView: View {
+    let write: PendingWrite
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s8) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                if case .open(let preview) = write.kind {
+                    Text(PendingCopy.itemTitle(preview)).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                }
+                Spacer(minLength: Spacing.s4)
+                Text("Pending").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+            }
+            Text(PendingCopy.itemDetail(write))
+                .textStyle(.wideLabel)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(Spacing.s16)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .contentShape(Rectangle())
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(accessibilityText)
+    }
+
+    /// `SOL long 5X, pending. Checking this order, $70.18 held.`
+    private var accessibilityText: String {
+        guard case .open(let preview) = write.kind else { return "Pending." }
+        let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
+        return "\(base) \(preview.direction.rawValue) \(preview.leverage)X, pending. "
+            + PendingCopy.itemDetail(write).replacingOccurrences(of: " \u{00B7}", with: ",") + "."
     }
 }
 

@@ -14,7 +14,12 @@ final class TicketModel {
 
     /// The market at its latest price: the ticket and its Review follow the demo tick.
     var market: Market
-    let direction: Direction
+    /// Long or Short, switchable on the ticket (Abraham, 21 Dec 2026).
+    private(set) var direction: Direction
+    /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
+    private(set) var sideNotice: String?
+    /// The same order pending (blocked) or another in this market and side pending (warned), flows.md §6.
+    var duplicate: PendingDuplicate?
     /// Follows the account, so funds added from the ticket clear its error (flow H).
     var available: Decimal
     private(set) var input = AmountInput()
@@ -81,6 +86,7 @@ final class TicketModel {
 
     /// One note at a time, the most pressing first (flows.md §8).
     var note: (text: String, isDanger: Bool)? {
+        if let duplicate { return (duplicate.text, false) }
         let issues = state.issues
         if issues.contains(.limitPriceMissing) { return ("Enter a limit price.", false) }
         if let issue = issues.first(where: { if case .aboveAvailable = $0 { true } else { false } }) {
@@ -90,8 +96,10 @@ final class TicketModel {
             return (TicketCopy.message(for: issue), false)
         }
         if let message = autoCloseMessage { return (message + " Edit Auto close.", false) }
-        guard let preview = state.preview, let notice = TicketCopy.riskNotice(preview) else { return nil }
-        return (notice, preview.assessment.state == .danger)
+        if let preview = state.preview, let notice = TicketCopy.riskNotice(preview) {
+            return (notice, preview.assessment.state == .danger)
+        }
+        return sideNotice.map { ($0, false) }
     }
 
     var basis: AutoCloseBasis {
@@ -118,8 +126,19 @@ final class TicketModel {
     }
 
     var canReview: Bool {
+        if duplicate?.isBlocked == true { return false }
         if case .valid = state { return true }
         return false
+    }
+
+    /// Switching side keeps the amount, leverage and order type and recomputes; Auto close is cleared with a
+    /// notice, because its prices sit on the wrong side for the other direction (flows.md §5 B, v2.5).
+    func switchSide(_ side: Direction) {
+        guard side != direction else { return }
+        let switched = TicketSide.switched(ticket, to: side)
+        direction = side
+        autoClose = switched.ticket.autoClose
+        sideNotice = switched.notice
     }
 
     /// `Opens if SOL reaches $180.00` under the limit price.

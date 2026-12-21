@@ -63,7 +63,7 @@ extension VectorRunner {
         }
     }
 
-    private func accountPreview(_ step: JSON, kind: OrderKind, price: String) -> OrderPreview {
+    func accountPreview(_ step: JSON, kind: OrderKind, price: String) -> OrderPreview {
         let ticket = OrderTicket(
             market: market(step["marketSymbol"].text, price: price),
             direction: direction(step["direction"]), kind: kind, leverage: step["leverage"].int ?? 1

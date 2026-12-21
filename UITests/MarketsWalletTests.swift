@@ -58,7 +58,6 @@ final class MarketsWalletTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         for digit in "2500" { app.buttons[String(digit)].tap() }
         XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
         app.buttons["ticket.addFunds"].tap()

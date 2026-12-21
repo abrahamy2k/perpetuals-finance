@@ -36,10 +36,11 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
 /// The demo account as the session changes it: opens, limit orders, closes, added margin and sends.
 /// Every balance moves in cents. Simulated funds: nothing leaves the device.
 public struct DemoAccount: Hashable, Sendable {
-    public private(set) var available: Decimal
+    public internal(set) var available: Decimal
     public private(set) var positions: [Position]
     public private(set) var orders: [LimitOrder]
-    /// Newest first.
+    /// Writes whose outcome is unknown, held until they resolve (flows.md §6 v2.5).
+    public internal(set) var pending: [PendingWrite] = []
     /// Every event in recording order, oldest recorded first.
     private var log: [ActivityEntry]
     /// Newest first by event time; equal times put the later recorded event first (flows.md §7 v2.4).
@@ -87,9 +88,9 @@ public struct DemoAccount: Hashable, Sendable {
     /// Margin of resting limit orders, moved out of available. Equity keeps it (flows.md §7).
     public var reserved: Decimal { orders.reduce(0) { $0 + $1.margin } }
 
-    /// Equity = available + reserved for orders + margin in positions + unrealised PnL.
+    /// Equity = available + reserved for orders + held while checking + margin in positions + unrealised PnL.
     public func equity(_ snapshots: [PositionSnapshot]) -> Decimal {
-        account.summary(of: snapshots).equity + reserved
+        account.summary(of: snapshots).equity + reserved + held
     }
 
     public init(
@@ -112,7 +113,7 @@ public struct DemoAccount: Hashable, Sendable {
         }
     }
 
-    private mutating func record(
+    mutating func record(
         _ kind: ActivityEntry.Kind, symbol: String?, amount: Decimal, positionID: String? = nil
     ) {
         let entry = ActivityEntry(
@@ -122,6 +123,11 @@ public struct DemoAccount: Hashable, Sendable {
     }
 
     public var account: Account { Account(available: available) }
+
+    mutating func nextPendingID() -> String { nextID("write") }
+
+    /// What pending writes hold out of available. Equity keeps it.
+    public var held: Decimal { pending.reduce(0) { $0 + $1.held } }
 
     private mutating func nextID(_ prefix: String) -> String {
         sequence += 1

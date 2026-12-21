@@ -43,7 +43,6 @@ final class PositionsFlowTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         app.buttons["ticket.kind.Limit"].tap()
         for _ in 0..<6 { app.buttons["Delete"].tap() }
         for digit in "180" { app.buttons[String(digit)].tap() }
@@ -71,7 +70,7 @@ final class PositionsFlowTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.ETH"].tap()
-        app.buttons["market.short"].tap()
+        app.buttons["ticket.side.Short"].tap()
         for digit in "50" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()

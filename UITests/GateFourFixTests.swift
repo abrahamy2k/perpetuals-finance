@@ -1,0 +1,72 @@
+import XCTest
+
+/// Brief 19 (gate 4 fix cycle 1): pending writes, Home delayed, away events and the meter figure.
+final class GateFourFixTests: XCTestCase {
+    /// P1: an unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
+    @MainActor
+    func testUnknownOrderStaysPendingAfterReviewCloses() {
+        let app = launch(["-order-answer", "unknown", "-resolve-after", "8"])
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(
+            app.staticTexts["You can close this. It stays in Positions as Pending until it clears."]
+                .waitForExistence(timeout: 5))
+        app.swipeDown()
+        app.buttons["Back"].firstMatch.tap()
+        app.buttons["Positions"].tap()
+        let pending = app.buttons["positions.pending"]
+        XCTAssertTrue(pending.waitForExistence(timeout: 5))
+        XCTAssertTrue(pending.label.contains("$70.18 held"))
+        keepScreenshot(named: "positions-pending-order")
+        let banner = app.buttons["banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        XCTAssertEqual(banner.label, "SOL long opened after a delay.")
+    }
+
+    /// P2: Home with prices delayed: the status banner, Last updated, and the line ends ", delayed".
+    @MainActor
+    func testHomeDelayed() {
+        let app = launch(["-feed", "stale"])
+        XCTAssertTrue(app.descendants(matching: .any)["home.status"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home.lastUpdated"].exists)
+        let line = app.buttons["home.safetyLine"]
+        XCTAssertTrue(line.exists)
+        XCTAssertTrue(line.label.hasPrefix("Caution, under 5% to liquidation. DOGE long, 4.3% to liquidation."))
+        XCTAssertTrue(line.label.contains("Prices delayed"))
+        keepScreenshot(named: "home-stale")
+        line.tap()
+        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+    }
+
+    /// P3: DOGE liquidated while on Home takes Home's slot with the money back.
+    @MainActor
+    func testLiquidationWhileOnHome() {
+        let app = launch(["-mark", "DOGE=0.2100"])
+        let line = app.descendants(matching: .any)["home.awayLine"]
+        XCTAssertTrue(line.waitForExistence(timeout: 5))
+        XCTAssertTrue(line.staticTexts["DOGE liquidated \u{00B7} $0.00 back"].exists)
+        XCTAssertTrue(app.staticTexts["Total equity, $2,199.44"].exists)
+        keepScreenshot(named: "home-away-liquidated")
+    }
+
+    @MainActor
+    private func launch(_ extra: [String]) -> XCUIApplication {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", "standard"] + extra
+        app.launch()
+        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        return app
+    }
+
+    @MainActor
+    private func keepScreenshot(named name: String) {
+        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        attachment.name = name
+        attachment.lifetime = .keepAlways
+        add(attachment)
+    }
+}

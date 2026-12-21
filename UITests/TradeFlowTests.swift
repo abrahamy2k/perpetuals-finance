@@ -9,12 +9,10 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-1-picker")
 
+        // The picker opens the ticket, Long preselected (v2.5, Abraham).
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
-        keepScreenshot(named: "trade-2-market-detail")
-
-        app.buttons["market.long"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.side.Long"].isSelected)
         XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
         XCTAssertEqual(line(in: app), "Enter an amount to see the liquidation price.")
         keepScreenshot(named: "trade-3-ticket-empty")
@@ -155,7 +153,6 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["picker.market.BTC"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-picker-search")
         app.buttons["picker.market.BTC"].tap()
-        app.buttons["market.long"].tap()
         type("70", in: app)
         app.buttons["ticket.leverage"].tap()
         XCTAssertTrue(app.buttons["leverage.chip.Max"].waitForExistence(timeout: 5))
@@ -199,13 +196,24 @@ final class TradeFlowTests: XCTestCase {
         return app
     }
 
+    /// + then SOL then Short is one tap on the ticket; switching keeps the amount (flows.md §5 B, v2.5).
+    @MainActor
+    func testSwitchToShortOnTheTicket() {
+        let app = launch()
+        openSOLTicket(in: app)
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        XCTAssertEqual(line(in: app), "19.5% to liquidation at $150.55")
+        app.buttons["ticket.side.Short"].tap()
+        XCTAssertTrue(app.buttons["ticket.side.Short"].isSelected)
+        XCTAssertEqual(line(in: app), "19.5% to liquidation at $223.47")
+        keepScreenshot(named: "trade-ticket-short")
+    }
+
     @MainActor
     private func openSOLTicket(in app: XCUIApplication) {
         app.buttons["home.action.trade"].tap()
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
-        app.buttons["market.long"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
     }
 

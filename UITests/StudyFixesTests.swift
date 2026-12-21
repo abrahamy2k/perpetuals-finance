@@ -96,7 +96,6 @@ final class StudyFixesTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         XCTAssertEqual(notice.label, "You already have a SOL long. This opens a second position.")
@@ -108,7 +107,6 @@ final class StudyFixesTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         app.buttons["ticket.kind.Limit"].tap()
         for digit in "180" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.amount"].tap()
@@ -218,7 +216,6 @@ final class StudyFixesTests: XCTestCase {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         for digit in "50" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
@@ -226,7 +223,6 @@ final class StudyFixesTests: XCTestCase {
         app.buttons["result.done"].tap()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        app.buttons["market.long"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
         XCTAssertEqual(notice.label, "You already have 2 SOL longs. This opens another position.")

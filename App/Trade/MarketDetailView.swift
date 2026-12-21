@@ -162,6 +162,7 @@ enum ActivityText {
         case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"
         case .limitPlaced(let direction, _): "Limit \(direction.rawValue) placed"
         case .orderCancelled(let direction, _): "Limit \(direction.rawValue) cancelled"
+        case .notCompleted(let title): title
         case .autoClosed(let takeProfit, let direction, _, _):
             "\(takeProfit ? "Take profit" : "Stop loss") \u{00B7} \(direction.rawValue)"
         }

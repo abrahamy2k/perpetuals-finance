@@ -36,7 +36,7 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 ### What has been verified
 
 What runs at the head of `feat/home-ui`:
-* `TradingCore` and its tests, built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 246 tests, 0 failures. Every one of the 525 shared test vectors is asserted, and the coverage test fails if any case is skipped or mismatched.
+* `TradingCore` and its tests, built and run on Linux with a Swift 5.10 toolchain through the compatibility manifest: 253 tests, 0 failures. Every one of the 588 shared test vectors is asserted, and the coverage test fails if any case is skipped or mismatched.
 * swift-format and SwiftLint in strict mode, with no findings; the vectors and coin asset checks.
 
 What does not run at the moment:
@@ -137,7 +137,7 @@ The workflow is set to run on every push to any branch and on every pull request
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 525 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 588 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.

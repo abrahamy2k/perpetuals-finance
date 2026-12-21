@@ -9,8 +9,12 @@ struct AddFundsSheet: View {
     let fails: Bool
     let add: (Decimal) -> Void
     let close: () -> Void
+    /// `-add-funds-unknown`: no answer, so the add is handed to the account and shows in Wallet as Pending.
+    var unknown = false
+    var pending: (Decimal) -> Void = { _ in }
 
     @State private var input: AmountInput
+    @State private var isUnknown = false
     @State private var isAdding = false
     @State private var failed = false
     @State private var contentHeight: CGFloat = 520
@@ -68,6 +72,16 @@ struct AddFundsSheet: View {
                 }
                 Spacer(minLength: 0)
             }
+            if isUnknown {
+                Text(
+                    "We could not confirm this. The funds may have been added. Checking your balance. "
+                        + "You can close this. It stays in Wallet as Pending until it clears."
+                )
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textPrimary)
+                .fixedSize(horizontal: false, vertical: true)
+                .accessibilityIdentifier("addFunds.unknown")
+            }
             if failed {
                 Text("Not added. Nothing was charged. Try again.")
                     .textStyle(.wideCaption)
@@ -75,6 +89,7 @@ struct AddFundsSheet: View {
                     .accessibilityIdentifier("addFunds.failed")
             }
             Button {
+                if isUnknown { return close() }
                 guard case .valid = state, let amount = input.value else { return }
                 Task { await submit(amount) }
             } label: {
@@ -84,7 +99,7 @@ struct AddFundsSheet: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isValid(state))
+            .disabled(!isValid(state) && !isUnknown)
             .allowsHitTesting(!isAdding)
             .accessibilityIdentifier("addFunds.confirm")
             Keypad(identifier: "addFunds.key") { key in
@@ -109,6 +124,7 @@ struct AddFundsSheet: View {
     }
 
     private var buttonTitle: String {
+        if isUnknown { return "View wallet" }
         guard let value = input.value, value > 0 else { return "Add funds" }
         let amount = NumberFormat.wholeOrCents(value)
         if isAdding { return "Adding \(amount)\u{2026}" }
@@ -127,6 +143,11 @@ struct AddFundsSheet: View {
         isAdding = false
         if fails && !failed {
             failed = true
+            return
+        }
+        if unknown {
+            isUnknown = true
+            pending(amount)
             return
         }
         add(amount)

@@ -30,7 +30,7 @@ extension ActivityEntry {
         case .liquidated: "Margin lost"
         case .limitPlaced: "Margin reserved"
         case .orderCancelled: "Back to available"
-        case .funding: nil
+        case .funding, .notCompleted: nil
         }
     }
 
@@ -68,7 +68,7 @@ extension ActivityEntry {
                 title: "Margin added", detail: "\(symbol) \(leverage)X",
                 value: NumberFormat.signedDollars(-amount), note: "From available"
             )
-        case .limitPlaced, .orderCancelled, .stopLoss, .funding, .liquidated:
+        case .limitPlaced, .orderCancelled, .stopLoss, .funding, .liquidated, .notCompleted:
             return nil
         }
     }

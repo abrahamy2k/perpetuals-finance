@@ -9,6 +9,8 @@ struct CloseSheet: View {
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
     var answer = OrderAnswer.filled
+    /// The account an unknown write is handed to (flows.md §6 v2.5).
+    var session: HomeModel?
 
     @State private var write: WriteFlow?
 
@@ -104,10 +106,12 @@ struct CloseSheet: View {
                     .accessibilityIdentifier("close.writeLine")
             }
             Button(writeTitle ?? confirmTitle(net: net, percent: percent)) {
-                let flow = write ?? WriteFlow(answer: answer)
+                let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
-                flow.submit { confirm(chosen) }
+                flow.submit(
+                    pending: .close(positionID: snapshot.position.id, share: chosen), closeSheet: cancel
+                ) { confirm(chosen) }
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!allowed || stale || write?.isBusy == true)
@@ -144,12 +148,13 @@ struct CloseSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+        .onDisappear { write?.detach() }
     }
 
     private var writeTitle: String? {
         switch write?.phase {
         case .submitting?: "Closing\u{2026}"
-        case .unknown?: "Checking\u{2026}"
+        case .unknown?, .stillChecking?: "Checking\u{2026}"
         case .rejected?: "Try again"
         default: nil
         }
@@ -158,8 +163,13 @@ struct CloseSheet: View {
     private var writeLine: String? {
         let base = snapshot.position.marketSymbol.replacingOccurrences(of: "-USD", with: "")
         switch write?.phase {
-        case .rejected?: return "Not closed. Your position is unchanged. \(base) moved more than 0.5% before it filled."
-        case .unknown?: return "We could not confirm this close. It may have gone through. Checking your position."
+        case .rejected?:
+            return write?.resolvedText
+                ?? "Not closed. Your position is unchanged. \(base) moved more than 0.5% before it filled."
+        case .unknown?:
+            return "We could not confirm this close. It may have gone through. Checking your position. "
+                + "You can close this. The position shows Pending until it clears."
+        case .stillChecking?: return PendingCopy.stillChecking
         default: return nil
         }
     }

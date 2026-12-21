@@ -20,9 +20,13 @@ struct ReviewSheet: View {
     let answer: OrderAnswer
     let completed: (OrderOutcome) -> Void
     let close: () -> Void
+    /// The account the unknown order is handed to, so it outlives this sheet (flows.md §6 v2.5).
+    var session: HomeModel?
 
     @State private var state: OrderFlowState
     @State private var answered = false
+    /// The client order ID once the order is unknown and pending in the account.
+    @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -38,9 +42,11 @@ struct ReviewSheet: View {
         current: OrderPreview?,
         secondPosition: String? = nil,
         answer: OrderAnswer,
+        session: HomeModel? = nil,
         completed: @escaping (OrderOutcome) -> Void,
         close: @escaping () -> Void
     ) {
+        self.session = session
         self.market = market
         self.current = current
         self.secondPosition = secondPosition
@@ -78,8 +84,10 @@ struct ReviewSheet: View {
                 .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
                 .sheetMaterial()
                 .presentationCornerRadius(Radius.sheet)
-                .interactiveDismissDisabled(isBusy)
+                // Unknown can be closed: the pending write belongs to the account, not to this sheet.
+                .interactiveDismissDisabled(isSubmitting)
                 .task(id: stepKey) { await advance() }
+                .onDisappear { if let pendingID { session?.watching.remove(pendingID) } }
                 .onChange(of: current) { _, new in
                     if let new { state = flow.reduce(state, .priceUpdated(new)) }
                 }
@@ -182,8 +190,13 @@ struct ReviewSheet: View {
         }
     }
 
+    private var isSubmitting: Bool {
+        if case .submitting = state { return true }
+        return false
+    }
+
     private var checkingLine: some View {
-        Text("You can close this. Checking continues in Positions.")
+        Text("You can close this. It stays in Positions as Pending until it clears.")
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textSecondary)
     }
@@ -239,7 +252,7 @@ struct ReviewSheet: View {
     private var stepKey: String {
         switch state {
         case .submitting: "submitting"
-        case .unknown: "unknown"
+        case .unknown, .stillChecking: "unknown"
         default: "idle"
         }
     }
@@ -251,22 +264,51 @@ struct ReviewSheet: View {
             guard !Task.isCancelled else { return }
             let next: OrderAnswer = answered ? .filled : answer
             answered = true
-            let event: OrderFlowEvent =
-                switch next {
-                case .filled: .filled
-                case .rejected: .rejected
-                case .notSent: .notSent
-                case .unknown: .timedOut
-                }
-            state = flow.reduce(state, event)
-        case .unknown:
-            try? await Task.sleep(for: Self.lookupDelay)
-            guard !Task.isCancelled else { return }
-            state = flow.reduce(state, .found)
+            state = flow.reduce(state, Self.event(for: next))
+        case .unknown, .stillChecking:
+            guard let session, let preview = shown else {
+                try? await Task.sleep(for: Self.lookupDelay)
+                guard !Task.isCancelled else { return }
+                state = flow.reduce(state, .found)
+                break
+            }
+            await follow(session, preview)
         default:
             break
         }
         if case .completed(let outcome) = state { completed(outcome) }
+    }
+
+    private static func event(for answer: OrderAnswer) -> OrderFlowEvent {
+        switch answer {
+        case .filled: .filled
+        case .rejected: .rejected
+        case .notSent: .notSent
+        case .unknown: .timedOut
+        }
+    }
+
+    /// Hands the unknown order to the account and shows its outcome here while the sheet stays open; the
+    /// account adds no banner for a write whose sheet is open.
+    private func follow(_ session: HomeModel, _ preview: OrderPreview) async {
+        let id = pendingID ?? session.beginPending(.open(preview))
+        pendingID = id
+        session.watching.insert(id)
+        while !Task.isCancelled {
+            if let resolution = session.resolutions[id] {
+                session.watching.remove(id)
+                switch resolution.outcome {
+                case .filled: state = .completed(.openedAfterDelay(preview))
+                case .rejected: state = .rejected(preview)
+                case .notSent: state = .notSent(preview)
+                }
+                return
+            }
+            if session.account.pending.first(where: { $0.id == id })?.stillChecking == true {
+                state = .stillChecking(preview)
+            }
+            try? await Task.sleep(for: .milliseconds(300))
+        }
     }
 }
 
@@ -285,7 +327,7 @@ private struct ReviewDistanceCard: View {
                 }
                 .foregroundStyle(reading.state == .danger ? Color.riskDanger : Color.textPrimary)
                 Spacer(minLength: Spacing.s8)
-                Text(reading.distanceText).textStyle(.distanceFullSafe).foregroundStyle(Color.textPrimary)
+                DistanceFigure(text: reading.distanceText, state: reading.state)
                 Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
             DistanceMeter(reading: reading).frame(height: 12)
