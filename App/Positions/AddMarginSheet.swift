@@ -95,7 +95,7 @@ struct AddMarginSheet: View {
                 guard case .valid = state, let amount = input.value else { return }
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
-                flow.submit(pending: .addMargin(positionID: position.id, amount: amount), closeSheet: cancel) {
+                flow.submit(pending: .addMargin(positionID: position.id, amount: amount), closeSheet: { cancel() }) {
                     apply(amount)
                 }
             }
@@ -215,6 +215,13 @@ private struct AfterCard: View {
     /// Safe's rule shows under the card when Reach Safe is chosen (Abraham, 21 Dec 2026).
     var reachSafeChosen = false
 
+    /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."
+    static func spoken(_ distance: String, label: String?, liquidation: String) -> String {
+        let state: String = label.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? ""
+        let price: String = liquidation.replacingOccurrences(of: "Liquidation at", with: "Liquidation price")
+        return distance + " to liquidation. " + state + price + "."
+    }
+
     var body: some View {
         let shown = result?.after ?? now
         let reading = PositionReading(snapshot: shown)
@@ -251,11 +258,7 @@ private struct AfterCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                "\(reading.distanceText) to liquidation. "
-                    + (label.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? "")
-                    + liquidation.replacingOccurrences(of: "Liquidation at", with: "Liquidation price") + "."
-            )
+            .accessibilityLabel(Self.spoken(reading.distanceText, label: label, liquidation: liquidation))
             .accessibilityIdentifier("addMargin.card")
             if let copy, let result {
                 if let rule = copy.safeRule {
