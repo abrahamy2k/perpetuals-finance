@@ -78,7 +78,7 @@ final class StudyFixesTests: XCTestCase {
         // The demo resolves an unknown write after 12 s by default.
         let banner = app.buttons["banner"]
         XCTAssertTrue(banner.waitForExistence(timeout: 20))
-        XCTAssertTrue(banner.label.hasPrefix("Closed 50%."))
+        XCTAssertTrue(banner.label.hasPrefix("Closed 50% after a delay."), banner.label)
     }
 
     @MainActor

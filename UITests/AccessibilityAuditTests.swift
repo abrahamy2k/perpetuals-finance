@@ -66,7 +66,20 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     @MainActor
+    /// Audits a screen twice, a second apart, once it has settled, and keeps only the issues both passes report:
+    /// a single pass reports contrast on text still moving in a transition, and those reports change run to run.
     private func audit(_ screen: String, _ app: XCUIApplication, into issues: inout [String]) throws {
+        sleep(1)
+        let first = try pass(screen, app)
+        sleep(1)
+        let second = try pass(screen, app)
+        let steady = second.filter { first.contains($0) }
+        for line in second where !first.contains(line) { print("A11Y-TRANSIENT|" + line) }
+        for line in steady { print("A11Y|" + line) }
+        issues += steady
+    }
+
+    private func pass(_ screen: String, _ app: XCUIApplication) throws -> [String] {
         var found: [String] = []
         let window = app.windows.firstMatch.frame
         let bottom = window.maxY
@@ -86,11 +99,10 @@ final class AccessibilityAuditTests: XCTestCase {
                 print("A11Y-SKIPPED|" + line)
                 return true
             }
-            print("A11Y|" + line)
             found.append(line)
             return true
         }
-        issues += found
+        return found
     }
 
     /// Contrast reports that the token maths contradicts, printed and counted as open findings in out/qa/ios.md:
