@@ -112,8 +112,8 @@ struct CloseSheet: View {
                 write = flow
                 let chosen = share
                 flow.submit(
-                    pending: .close(positionID: snapshot.position.id, share: chosen), closeSheet: { cancel() }
-                ) { confirm(chosen) }
+                    pending: .close(positionID: snapshot.position.id, share: chosen), closeSheet: { cancel() },
+                    { confirm(chosen) })
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!allowed || stale || write?.isBusy == true)

@@ -95,9 +95,9 @@ struct AddMarginSheet: View {
                 guard case .valid = state, let amount = input.value else { return }
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
-                flow.submit(pending: .addMargin(positionID: position.id, amount: amount), closeSheet: { cancel() }) {
-                    apply(amount)
-                }
+                flow.submit(
+                    pending: .addMargin(positionID: position.id, amount: amount), closeSheet: { cancel() },
+                    { apply(amount) })
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!isValid || stale || write?.isBusy == true)
@@ -249,7 +249,7 @@ private struct AfterCard: View {
                 // The hollow marker keeps the position now once an after reading is shown.
                 MeterLine(
                     fraction: reading.meter.fraction, state: reading.state,
-                    before: result.map { (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
+                    before: result.map { _ in (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
                 )
                 .frame(height: 12)
                 Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
