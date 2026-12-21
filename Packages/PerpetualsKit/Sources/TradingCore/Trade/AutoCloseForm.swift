@@ -98,7 +98,7 @@ extension TicketCopy {
         guard preview.assessment.state != .safe else { return nil }
         let move = preview.direction == .long ? "drop" : "rise"
         let distance = NumberFormat.riskPercent(preview.distanceToLiquidation)
-        let base = "At \(preview.leverage)X, a \(distance) \(move) closes this position."
+        let base = "At \(preview.leverage)X, a \(distance) \(move) liquidates this position."
         return preview.assessment.state == .danger ? base + " It opens in Danger." : base
     }
 

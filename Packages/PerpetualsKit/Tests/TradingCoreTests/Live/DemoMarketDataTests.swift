@@ -19,7 +19,7 @@ final class DemoMarketDataTests: XCTestCase {
         XCTAssertEqual(unknown, .stale)
     }
 
-    /// The demo session walks all 22 markets of the demo dataset (SUI, RAY, NEAR up; RENDER, HIVE, TIA down), so a demo Home has its gainers and losers.
+    /// The demo session walks all 22 markets of the demo dataset, so a demo Home has its gainers and losers.
     func testTheDemoSessionWalksAllTwentyTwoSpecMarkets() async {
         let data = DemoMarketData(seed: 7, now: { 0 }, sleep: { _ in try await WaitLog.forever() })
         let markets = await data.markets()

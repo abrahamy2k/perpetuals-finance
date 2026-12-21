@@ -28,6 +28,8 @@ extension ActivityEntry {
         case .sent: "Incl. \(NumberFormat.dollars(SendRules.networkFee)) fee"
         case .marginAdded: "To position"
         case .liquidated: "Margin lost"
+        case .limitPlaced: "Margin reserved"
+        case .orderCancelled: "Back to available"
         case .funding: nil
         }
     }
@@ -66,7 +68,7 @@ extension ActivityEntry {
                 title: "Margin added", detail: "\(symbol) \(leverage)X",
                 value: NumberFormat.signedDollars(-amount), note: "From available"
             )
-        case .stopLoss, .funding, .liquidated:
+        case .limitPlaced, .orderCancelled, .stopLoss, .funding, .liquidated:
             return nil
         }
     }

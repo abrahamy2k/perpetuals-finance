@@ -43,6 +43,8 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var history: [ActivityEntry]
     /// How each position that is gone ended, by its identifier.
     public private(set) var closed: [String: ClosedSummary] = [:]
+    /// When each position opened, for telling two positions in one market apart.
+    public private(set) var openedAt: [String: Date] = [:]
     private var sequence = 0
 
     /// Ages of the seeded history, so its rows read "2h ago", "Yesterday" and so on from the visit.
@@ -50,6 +52,19 @@ public struct DemoAccount: Hashable, Sendable {
         "demo-activity-1": 2 * 3_600, "demo-activity-5": 3 * 3_600, "demo-activity-2": 26 * 3_600,
         "demo-activity-3": 2 * 86_400, "demo-activity-4": 3 * 86_400, "demo-activity-6": 4 * 86_400,
     ]
+
+    /// Ages of the seeded positions: SOL 2h, ETH yesterday, DOGE 2 days.
+    static let seededOpenAges: [String: TimeInterval] = [
+        "demo-sol-long": 2 * 3_600, "demo-eth-short": 26 * 3_600, "demo-doge-long": 2 * 86_400,
+    ]
+
+    /// Margin of resting limit orders, moved out of available. Equity keeps it (flows.md §7).
+    public var reserved: Decimal { orders.reduce(0) { $0 + $1.margin } }
+
+    /// Equity = available + reserved for orders + margin in positions + unrealised PnL.
+    public func equity(_ snapshots: [PositionSnapshot]) -> Decimal {
+        account.summary(of: snapshots).equity + reserved
+    }
 
     public init(
         available: Decimal = DemoData.account.available,
@@ -61,6 +76,9 @@ public struct DemoAccount: Hashable, Sendable {
         self.available = available
         self.positions = positions
         self.orders = orders
+        for position in positions {
+            openedAt[position.id] = now.addingTimeInterval(-(Self.seededOpenAges[position.id] ?? 0))
+        }
         self.history = history.map { entry in
             var dated = entry
             if dated.at == nil, let age = Self.seededAges[entry.id] { dated.at = now.addingTimeInterval(-age) }
@@ -97,6 +115,7 @@ public struct DemoAccount: Hashable, Sendable {
         )
         available -= preview.margin + preview.fee.cents
         positions.append(position)
+        openedAt[position.id] = Date()
         record(
             .opened(
                 direction: preview.direction, leverage: preview.leverage, size: preview.size,
@@ -114,14 +133,21 @@ public struct DemoAccount: Hashable, Sendable {
         let order = LimitOrder(preview: preview, id: id ?? nextID("order"))
         available -= order.margin
         orders.append(order)
+        record(
+            .limitPlaced(direction: order.direction, leverage: order.leverage), symbol: order.marketSymbol,
+            amount: order.margin)
         return order
     }
 
     /// Cancelling returns the reserved margin.
     public mutating func cancel(orderID: String) {
         guard let index = orders.firstIndex(where: { $0.id == orderID }) else { return }
-        available += orders[index].margin
+        let order = orders[index]
+        available += order.margin
         orders.remove(at: index)
+        record(
+            .orderCancelled(direction: order.direction, leverage: order.leverage), symbol: order.marketSymbol,
+            amount: order.margin)
     }
 
     /// Closes a share at the mark. Margin share plus the net result (in cents) return to available;
@@ -285,7 +311,9 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         id = position.id
         ticker = baseAsset
         symbol = position.marketSymbol
-        sideText = (position.direction == .long ? "Long" : "Short") + " \(position.leverage)X"
+        sideText =
+            (position.direction == .long ? "Long" : "Short") + " "
+            + NumberFormat.effectiveLeverage(snapshot.effectiveLeverage)
         let pnl = snapshot.unrealisedPnL.cents
         pnlText = NumberFormat.signedDollars(pnl)
         returnText = NumberFormat.signedPercent(snapshot.returnOnMargin)
@@ -294,16 +322,11 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         liquidationText =
             "Liquidation at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
         state = snapshot.assessment.state
+        stateWord = snapshot.assessment.label
     }
 
-    /// `Caution` or `Danger`; nothing at Safe.
-    public var stateWord: String? {
-        switch state {
-        case .safe: nil
-        case .caution: "Caution"
-        case .danger: "Danger"
-        }
-    }
+    /// `Caution · under 5% to liquidation` or `Danger`; nothing at Safe.
+    public let stateWord: String?
 
     /// The list's summary line: `3 open · Unrealised −$78.39, before fees`.
     public static func summary(_ snapshots: [PositionSnapshot]) -> String {

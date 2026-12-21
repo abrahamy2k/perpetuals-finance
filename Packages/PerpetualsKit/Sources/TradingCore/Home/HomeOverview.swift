@@ -27,13 +27,15 @@ public struct HomeOverview: Hashable, Sendable {
         }
     }
 
-    /// The one line Home shows for the position closest to liquidation, only when it is in Danger.
+    /// The one line Home shows for the riskiest position: Danger (triangle, colour, Add margin) or Caution
+    /// (grey, no triangle, View). Nothing in Safe.
     public struct SafetyLine: Hashable, Sendable {
         public let positionID: String
         public let ticker: String
         /// For example `2.6% to liquidation`.
         public let distanceText: String
-        public let actionTitle = "Add margin"
+        public let state: RiskState
+        public var actionTitle: String { state == .danger ? "Add margin" : "View" }
     }
 
     public struct Mover: Identifiable, Hashable, Sendable {
@@ -72,6 +74,8 @@ public struct HomeOverview: Hashable, Sendable {
     public let equityText: String
     /// Dollars free to trade or send.
     public let available: Decimal
+    /// `$1,950.14 available` under the equity; `nil` at zero.
+    public var availableText: String? { available > 0 ? NumberFormat.dollars(available) + " available" : nil }
     public let actions: [ActionKind]
     public let safetyLine: SafetyLine?
     public let rewards: [Reward]
@@ -93,6 +97,7 @@ public struct HomeOverview: Hashable, Sendable {
         positions: [Position],
         markets: [LiveMarket],
         rules: TradingRules,
+        reserved: Decimal = 0,
         riskRule: RiskRule = .standard
     ) {
         let bySymbol = Dictionary(markets.map { ($0.listing.symbol, $0) }, uniquingKeysWith: { first, _ in first })
@@ -102,20 +107,21 @@ public struct HomeOverview: Hashable, Sendable {
             }
         }
         let summary = account.summary(of: snapshots)
-        equity = summary.equity
-        equityText = NumberFormat.dollars(summary.equity)
+        equity = summary.equity + reserved
+        equityText = NumberFormat.dollars(summary.equity + reserved)
         available = account.available
         // With nothing available there is nothing to send or trade: Add funds only.
         actions = account.available > 0 ? ActionKind.allCases : [.addFunds]
 
         safetyLine = snapshots.sortedByRisk(rule: riskRule)
-            .first { riskRule.assess($0.risk).state == .danger }
+            .first { riskRule.assess($0.risk).state != .safe }
             .map { snapshot in
                 SafetyLine(
                     positionID: snapshot.position.id,
                     ticker: bySymbol[snapshot.position.marketSymbol]?.listing.baseAsset
                         ?? snapshot.position.marketSymbol,
-                    distanceText: NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation) + " to liquidation"
+                    distanceText: NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation) + " to liquidation",
+                    state: riskRule.assess(snapshot.risk).state
                 )
             }
 

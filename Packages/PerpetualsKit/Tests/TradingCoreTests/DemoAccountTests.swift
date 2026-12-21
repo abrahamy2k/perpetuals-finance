@@ -16,7 +16,7 @@ final class DemoAccountTests: XCTestCase {
         XCTAssertEqual(rows[0].pnlText, "\u{2212}$107.69")
         XCTAssertEqual(rows[0].distanceText, "4.3%")
         XCTAssertEqual(rows[0].liquidationText, "Liquidation at $0.2118")
-        XCTAssertEqual(rows[0].stateWord, "Caution")
+        XCTAssertEqual(rows[0].stateWord, "Caution \u{00B7} under 5% to liquidation")
         XCTAssertEqual(rows[2].pnlText, "+$8.85")
         XCTAssertEqual(rows[2].returnText, "+12.64%")
         XCTAssertEqual(rows[2].distanceText, "21.4%")

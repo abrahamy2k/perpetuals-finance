@@ -63,12 +63,13 @@ final class AutoCloseFormTests: XCTestCase {
         let high = OrderPreview(
             ticket: OrderTicket(market: sol, direction: .long, leverage: 25), amount: 70, rules: DemoData.rules
         )
-        XCTAssertEqual(TicketCopy.riskNotice(high), "At 25X, a 3.5% drop closes this position.")
+        XCTAssertEqual(TicketCopy.riskNotice(high), "At 25X, a 3.5% drop liquidates this position.")
         let btc = try XCTUnwrap(DemoData.market("BTC-USD"))
         let danger = OrderPreview(
             ticket: OrderTicket(market: btc, direction: .long, leverage: 80), amount: 70, rules: DemoData.rules
         )
-        XCTAssertEqual(TicketCopy.riskNotice(danger), "At 80X, a 0.75% drop closes this position. It opens in Danger.")
+        XCTAssertEqual(
+            TicketCopy.riskNotice(danger), "At 80X, a 0.75% drop liquidates this position. It opens in Danger.")
     }
 }
 

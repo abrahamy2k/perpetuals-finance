@@ -14,6 +14,10 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         case liquidated(direction: Direction, leverage: Int)
         /// A take profit or stop loss filled at its own price.
         case autoClosed(takeProfit: Bool, direction: Direction, leverage: Int, margin: Decimal)
+        /// A limit order placed; its margin moved to reserved.
+        case limitPlaced(direction: Direction, leverage: Int)
+        /// A resting limit order cancelled; its margin returned.
+        case orderCancelled(direction: Direction, leverage: Int)
         /// USDC sent on Arbitrum to an address. The amount includes the network fee.
         case sent(to: String)
     }

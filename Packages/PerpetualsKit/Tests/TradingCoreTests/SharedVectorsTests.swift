@@ -56,6 +56,18 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAccount() }
     }
 
+    func testAddMarginChips() throws {
+        try run { $0.runAddMarginChips() }
+    }
+
+    func testReserve() throws {
+        try run { $0.runReserve() }
+    }
+
+    func testCopy() throws {
+        try run { $0.runCopy() }
+    }
+
     func testDemoAccount() throws {
         try run { $0.runDemoAccount() }
     }
