@@ -1,12 +1,17 @@
+import DesignSystem
 import SwiftUI
 
-/// Entry point. The interface is built once the design is approved; until then the app
-/// launches to an empty window and exists so the stack, signing and CI can be proven.
+/// Entry point. Registers the bundled Archivo font, then shows the app shell.
 @main
 struct PerpetualsApp: App {
+    init() {
+        Archivo.register()
+    }
+
     var body: some Scene {
         WindowGroup {
-            EmptyView()
+            RootView()
+                .preferredColorScheme(.dark)
         }
     }
 }

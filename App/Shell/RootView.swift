@@ -1,0 +1,91 @@
+import DesignSystem
+import SwiftUI
+
+/// The app shell: the selected screen, with the Liquid Glass dock and its trade button over it.
+struct RootView: View {
+    @State private var tab: AppTab = .home
+    @State private var isPickingMarket = false
+
+    var body: some View {
+        ZStack(alignment: .bottom) {
+            AppBackground()
+            screen
+                .safeAreaPadding(.bottom, 88)
+            Dock(selection: $tab) { isPickingMarket = true }
+                .padding(.horizontal, Spacing.s16)
+                .padding(.bottom, Spacing.s8)
+        }
+        .sheet(isPresented: $isPickingMarket) {
+            PlaceholderSheet(title: "New trade")
+        }
+    }
+
+    @ViewBuilder private var screen: some View {
+        switch tab {
+        case .home:
+            HomeView(onTab: { tab = $0 }, onTrade: { isPickingMarket = true })
+        case .markets:
+            MarketsView()
+        case .positions:
+            PlaceholderScreen(title: "Positions")
+        case .wallet:
+            PlaceholderScreen(title: "Wallet")
+        }
+    }
+}
+
+/// The dock: four tabs in one glass capsule and a separate glass trade button that morph as one shape.
+struct Dock: View {
+    @Binding var selection: AppTab
+    let onTrade: () -> Void
+    @Namespace private var glass
+
+    var body: some View {
+        GlassEffectContainer(spacing: Spacing.s12) {
+            HStack(spacing: Spacing.s12) {
+                tabs
+                Button(action: onTrade) {
+                    Image(systemName: "plus")
+                        .font(.system(size: 22, weight: .medium))
+                        .foregroundStyle(Color.textPrimary)
+                        .frame(width: 64, height: 64)
+                }
+                .buttonStyle(.plain)
+                .glassEffect(.regular.interactive(), in: .circle)
+                .glassEffectID("trade", in: glass)
+                .accessibilityLabel("New trade")
+            }
+        }
+    }
+
+    private var tabs: some View {
+        HStack(spacing: 0) {
+            ForEach(AppTab.allCases) { item in
+                Button {
+                    withAnimation(.smooth(duration: 0.35)) { selection = item }
+                } label: {
+                    VStack(spacing: Spacing.s2) {
+                        Image(systemName: item.symbol)
+                            .font(.system(size: 18, weight: .regular))
+                        Text(item.title)
+                            .font(.system(size: 10, weight: .semibold))
+                    }
+                    .foregroundStyle(selection == item ? Color.textAccent : Color.textPrimary)
+                    .frame(maxWidth: .infinity, minHeight: 56)
+                    .background {
+                        if selection == item {
+                            Capsule()
+                                .fill(Color.surfaceGlassStrong)
+                                .padding(.horizontal, Spacing.s2)
+                        }
+                    }
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selection == item ? .isSelected : [])
+            }
+        }
+        .padding(Spacing.s4)
+        .glassEffect(.regular.interactive(), in: .capsule)
+        .glassEffectID("tabs", in: glass)
+    }
+}
