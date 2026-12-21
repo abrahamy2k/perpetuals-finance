@@ -44,6 +44,11 @@ struct ChartReferenceLayer: View {
                         .foregroundStyle(Color.textSecondary)
                         .lineLimit(1)
                         .minimumScaleFactor(0.8)
+                        // On a canvas plate, so the series never runs through a price (as on web).
+                        .padding(.horizontal, Spacing.s2)
+                        .background(
+                            Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)
+                        )
                         .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
                         .offset(x: plot, y: line - 16)
                 }

@@ -139,8 +139,24 @@ public enum TicketCopy {
 public enum TradeDemo {
     /// The market picker's Recent list.
     public static let recent = ["SOL", "ETH"]
-    /// The market picker's Top movers list.
-    public static let topMovers = ["ARB", "OM", "SUSHI", "DOT"]
+    /// How many markets the picker's Top movers list shows.
+    public static let moversCount = 4
+
+    /// The picker's Top movers (flows.md §2): the markets that moved most in 24 hours either way, largest absolute
+    /// change first, ties in listing order, leaving out the recent ones and markets with no change. Web shares it.
+    public static func topMovers(
+        _ markets: [(ticker: String, change: Decimal?)], excluding recent: [String], count: Int = moversCount
+    ) -> [String] {
+        typealias Ranked = (index: Int, market: (ticker: String, size: Decimal))
+        let ranked: [Ranked] = markets.enumerated().compactMap { item -> Ranked? in
+            guard let change = item.element.change, !recent.contains(item.element.ticker) else { return nil }
+            return (item.offset, (item.element.ticker, abs(change)))
+        }
+        let sorted = ranked.sorted { lhs, rhs in
+            lhs.market.size != rhs.market.size ? lhs.market.size > rhs.market.size : lhs.index < rhs.index
+        }
+        return sorted.prefix(count).map(\.market.ticker)
+    }
 
     /// A deterministic price path for a market's chart: from the previous day price to the mark,
     /// with a small seeded walk between. The last point is always the mark.

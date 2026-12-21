@@ -14,6 +14,12 @@ struct MarketPickerSheet: View {
         tickers.compactMap { ticker in markets.first { $0.listing.baseAsset == ticker } }
     }
 
+    /// Computed from the listing with the core rule web shares, so the label stays true.
+    private var movers: [String] {
+        TradeDemo.topMovers(
+            markets.map { (ticker: $0.listing.baseAsset, change: $0.change24h) }, excluding: TradeDemo.recent)
+    }
+
     private var results: [LiveMarket] {
         let text = query.trimmingCharacters(in: .whitespaces)
         return markets.filter {
@@ -47,7 +53,7 @@ struct MarketPickerSheet: View {
                 LazyVStack(alignment: .leading, spacing: Spacing.s24) {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         section("Recent", rows(TradeDemo.recent))
-                        section("Top movers", rows(TradeDemo.topMovers))
+                        section("Top movers", rows(movers))
                     } else if results.isEmpty {
                         Text("No markets match \u{201C}\(query)\u{201D}.")
                             .textStyle(.wideLabel)

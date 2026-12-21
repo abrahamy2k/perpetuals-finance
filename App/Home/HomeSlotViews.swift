@@ -6,6 +6,7 @@ import TradingCore
 /// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
 struct AwayLineView: View {
     @Environment(\.dangerColor) private var dangerColor
+    @Environment(\.dynamicTypeSize) private var typeSize
     let slot: HomeSlot
     let view: () -> Void
 
@@ -15,7 +16,12 @@ struct AwayLineView: View {
     }
 
     var body: some View {
-        HStack(spacing: Spacing.s8) {
+        // At accessibility sizes the text wraps and View moves under it, as on the risk line.
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s8))
+            : AnyLayout(HStackLayout(spacing: Spacing.s8))
+        return layout {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 if isLiquidation {
                     Image(systemName: "exclamationmark.triangle.fill")
@@ -26,12 +32,13 @@ struct AwayLineView: View {
                 Text(slot.text)
                     .textStyle(.wideLabel)
                     .foregroundStyle(isLiquidation ? Color.textPrimary : Color.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                    .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                    .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.9)
+                    .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
             }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
-            Spacer(minLength: Spacing.s8)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
             Button("View", action: view)
                 .textStyle(.brandLink)
                 .foregroundStyle(Color.brandAccentSoft)

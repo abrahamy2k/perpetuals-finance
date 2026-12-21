@@ -15,6 +15,7 @@ extension VectorRunner {
         runCashLedger()
         runHistoryResult()
         runChartScale()
+        runTopMovers()
         runContextPanel()
         runCloseResult()
     }
@@ -218,6 +219,18 @@ extension VectorRunner {
     }
 
     // MARK: Chart scale and context panel
+
+    private func runTopMovers() {
+        for item in vectors["topMovers"].array {
+            let id = item["id"].text
+            visit(id)
+            let markets = item["markets"].array.map { market -> (ticker: String, change: Decimal?) in
+                (market["ticker"].text, market["change"].string.map { Decimal.exact($0) })
+            }
+            let movers = TradeDemo.topMovers(markets, excluding: item["recent"].array.map(\.text))
+            expect(movers, item["expected"].array.map(\.text), "\(id) movers")
+        }
+    }
 
     private func runChartScale() {
         for item in vectors["chartScale"].array {

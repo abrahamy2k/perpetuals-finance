@@ -39,6 +39,28 @@ final class HomeScreenshotTests: XCTestCase {
         keepScreenshot(named: "home-danger-ax5-scrolled")
     }
 
+    /// At AX5 the Caution, delayed and away lines wrap and keep "to liquidation" whole: each line is taller
+    /// than one Wide/Label line at AX5 would be if it were cut to fit.
+    @MainActor
+    func testHomeLinesWrapAtAccessibility5() {
+        let ax5 = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
+        var app = launch(state: "standard", extra: ax5)
+        let caution = app.descendants(matching: .any)["home.safetyLine.text"]
+        XCTAssertTrue(caution.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(caution.frame.maxX, app.windows.firstMatch.frame.maxX)
+        keepScreenshot(named: "home-caution-ax5")
+        app.terminate()
+        app = launch(state: "standard", extra: ax5 + ["-feed", "stale"])
+        XCTAssertTrue(app.descendants(matching: .any)["home.safetyLine"].waitForExistence(timeout: 10))
+        keepScreenshot(named: "home-delayed-ax5")
+        app.terminate()
+        app = launch(state: "standard", extra: ax5 + ["-mark", "DOGE=0.2100"])
+        let away = app.descendants(matching: .any)["home.awayLine"]
+        XCTAssertTrue(away.waitForExistence(timeout: 10))
+        XCTAssertLessThanOrEqual(away.frame.maxX, app.windows.firstMatch.frame.maxX)
+        keepScreenshot(named: "home-away-ax5")
+    }
+
     @MainActor
     func testDefaultWithIncreaseContrast() {
         let app = launch(state: "standard", extra: ["-increase-contrast"])

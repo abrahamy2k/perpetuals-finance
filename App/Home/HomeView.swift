@@ -297,11 +297,13 @@ private struct SafetyLineView: View {
             Text(line.ticker)
                 .textStyle(danger ? .wideCardTitle : .wideLabel)
                 .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
+            // One line at standard sizes; at accessibility sizes it wraps and is never cut.
             Text(line.distanceText + (delayed ? ", delayed" : ""))
                 .textStyle(.wideLabel)
                 .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
-                .lineLimit(1)
-                .minimumScaleFactor(0.9)
+                .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
+                .minimumScaleFactor(typeSize.isAccessibilitySize ? 1 : 0.9)
+                .fixedSize(horizontal: false, vertical: typeSize.isAccessibilitySize)
         }
     }
 }

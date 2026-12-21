@@ -300,7 +300,11 @@ struct RootView: View {
             PendingOrderView(model: model, pendingID: id, back: { path.removeLast() })
         case .position(let id):
             PositionDetailView(
-                model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer
+                model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer,
+                browseMarkets: {
+                    path.removeAll()
+                    selection = .markets
+                }
             )
         }
     }

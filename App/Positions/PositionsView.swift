@@ -338,7 +338,11 @@ struct LedgerRowView: View {
                 // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     HStack(spacing: 0) {
-                        Text(place).lineLimit(1).truncationMode(.tail)
+                        // The market name truncates first; the leverage and the time always stay whole.
+                        Text(placeParts.name).lineLimit(1).truncationMode(.tail)
+                        if let leverage = placeParts.leverage {
+                            Text(" " + leverage).lineLimit(1).fixedSize().layoutPriority(1)
+                        }
                         if let time = time(now: context.date) {
                             Text(" \u{00B7} " + time).lineLimit(1).fixedSize().layoutPriority(1)
                         }
@@ -362,6 +366,15 @@ struct LedgerRowView: View {
 
     private var place: String {
         usesRowDetail ? row.detail : ActivityText.place(entry)
+    }
+
+    /// `ETH-USD 10X` split into `ETH-USD` and `10X`.
+    private var placeParts: (name: String, leverage: String?) {
+        let text = place
+        guard let space = text.lastIndex(of: " ") else { return (text, nil) }
+        let last = text[text.index(after: space)...]
+        guard last.hasSuffix("X"), last.dropLast().allSatisfy(\.isNumber), last.count > 1 else { return (text, nil) }
+        return (String(text[..<space]), String(last))
     }
 
     private func time(now: Date) -> String? {

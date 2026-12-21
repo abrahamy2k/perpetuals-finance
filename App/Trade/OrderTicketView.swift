@@ -119,6 +119,10 @@ struct OrderTicketView: View {
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { session.bannerClearances["ticket"] = $0 }
+            // While Leverage is up the Review bar and keypad step away, as in the Figma frames, so no teal
+            // reaches the glass.
+            .opacity(showsLeverage ? 0 : 1)
+            .animation(.easeOut(duration: 0.2), value: showsLeverage)
             .background(alignment: .top) {
                 LinearGradient(
                     colors: [Color.bgCanvas.opacity(0), Color.bgRaised], startPoint: .top, endPoint: .center

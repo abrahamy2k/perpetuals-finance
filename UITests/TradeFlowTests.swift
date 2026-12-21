@@ -85,6 +85,8 @@ final class TradeFlowTests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Long SOL opened"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.staticTexts["$350.00"].exists)
+        XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
+        XCTAssertGreaterThan(app.buttons["result.done"].frame.minY, app.windows.firstMatch.frame.maxY - 140)
         keepScreenshot(named: "trade-9-result")
         app.buttons["result.done"].tap()
         // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
@@ -125,6 +127,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertEqual(app.buttons["review.confirm"].label, "Place limit long \u{00B7} $70")
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "trade-result-limit")
     }
 

@@ -66,15 +66,10 @@ struct GrainField: View {
     @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
-        ZStack {
+        // The same field as Home (bg2 and bg1 under the canvas tint), so every full screen matches its tone.
+        ZStack(alignment: .top) {
             Color.bgCanvas
-            if !preferences.reduceTransparency {
-                Image("Home/bg1")
-                    .resizable()
-                    .scaledToFill()
-                    .overlay(Color.bgCanvas.opacity(preferences.increaseContrast ? 0.8 : 0.6))
-                    .clipped()
-            }
+            if !preferences.reduceTransparency { HomeBackground() }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

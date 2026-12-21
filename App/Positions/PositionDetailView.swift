@@ -10,6 +10,8 @@ struct PositionDetailView: View {
     let positionID: String
     let back: () -> Void
     var answer = OrderAnswer.filled
+    /// After a liquidation, Browse markets opens the Markets tab (as on web).
+    var browseMarkets: () -> Void = {}
 
     @State private var sheet: Sheet?
 
@@ -37,6 +39,19 @@ struct PositionDetailView: View {
                     Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
+                if model.account.closed[positionID]?.kind == .liquidated {
+                    // As on web: Done goes back, Browse markets opens Markets.
+                    HStack(spacing: Spacing.s12) {
+                        Button("Done", action: back)
+                            .buttonStyle(SecondaryButtonStyle())
+                            .frame(maxWidth: 140)
+                            .accessibilityIdentifier("closed.done")
+                        Button("Browse markets", action: browseMarkets)
+                            .buttonStyle(PrimaryButtonStyle())
+                            .accessibilityIdentifier("closed.browse")
+                    }
+                    .padding(.bottom, Spacing.s8)
+                }
             }
             .padding(.horizontal, Spacing.s16)
             .background(Color.bgCanvas.ignoresSafeArea())
@@ -293,11 +308,13 @@ struct PositionReading {
             "Liquidation at "
             + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: snapshot.position.direction)
         state = snapshot.assessment.state
+        // The threshold is said once: when the label already carries it, the distance reason is dropped.
+        let labelSaysIt = snapshot.assessment.label?.contains("% to liquidation") ?? false
         reasonText =
             switch snapshot.assessment.reason {
             case nil: nil
-            case .distanceUnder5?: "Under 5% from liquidation."
-            case .distanceUnder2?: "Under 2% from liquidation."
+            case .distanceUnder5?: labelSaysIt ? nil : "Under 5% from liquidation."
+            case .distanceUnder2?: labelSaysIt ? nil : "Under 2% from liquidation."
             case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
             case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
             }

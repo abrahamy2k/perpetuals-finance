@@ -88,7 +88,7 @@ final class TradeDemoTests: XCTestCase {
     }
 
     func testPickerListsAreDemoMarkets() {
-        for ticker in TradeDemo.recent + TradeDemo.topMovers {
+        for ticker in TradeDemo.recent {
             XCTAssertNotNil(DemoData.market("\(ticker)-USD"), ticker)
         }
     }

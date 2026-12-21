@@ -80,9 +80,11 @@ final class GateFourFixTests: XCTestCase {
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        let phrase = app.staticTexts["result.toLiquidation"]
+        let phrase = app.descendants(matching: .any)["result.toLiquidation"]
         XCTAssertTrue(phrase.waitForExistence(timeout: 10))
         XCTAssertEqual(phrase.label, "19.5% to liquidation")
+        // The result is a full screen cover: capture it once it has finished sliding up and sits at the top.
+        XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "review-opened-grain")
     }
 

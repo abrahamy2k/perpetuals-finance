@@ -57,12 +57,13 @@ struct OrderResultView: View {
                             label: "Liquidation price",
                             value: NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
                         )
-                        // The product's one phrase, as everywhere else (flows.md §8 v2.5).
-                        Text("\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation")
-                            .textStyle(.wideLabel)
-                            .foregroundStyle(Color.textSecondaryStrong)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .accessibilityIdentifier("result.toLiquidation")
+                        // A label and value row like the rows above it, as on web.
+                        FigureRow(
+                            label: "Distance to liquidation",
+                            value: NumberFormat.riskPercent(preview.distanceToLiquidation)
+                        )
+                        .accessibilityLabel("\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation")
+                        .accessibilityIdentifier("result.toLiquidation")
                     }
                     .padding(.top, Spacing.s24)
                 }
