@@ -259,8 +259,9 @@ private struct SafetyLineView: View {
             : AnyLayout(HStackLayout(spacing: Spacing.s8))
         return layout {
             text(delayed: false)
-                .accessibilityElement(children: .ignore)
                 .frame(minHeight: 44)
+                .contentShape(Rectangle())
+                .accessibilityElement(children: .ignore)
                 .accessibilityLabel(line.accessibilityLabel())
                 .accessibilityIdentifier("home.safetyLine.text")
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }

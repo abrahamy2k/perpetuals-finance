@@ -62,7 +62,8 @@ final class TradeFlowTests: XCTestCase {
         let chips = app.buttons["leverage.chip.Min"]
         // Measured between accessibility frames, which sit inside the text line box: 147 on the CI simulator.
         XCTAssertEqual(chips.frame.minY - size.frame.maxY, 147, accuracy: 4)
-        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 32, accuracy: 6)
+        // Done sits above the home indicator safe area (34) plus its 24 pt bottom padding: 64 on the CI simulator.
+        XCTAssertEqual(app.windows.firstMatch.frame.maxY - done.frame.maxY, 64, accuracy: 6)
         keepScreenshot(named: "trade-leverage-25x-expanded")
     }
 

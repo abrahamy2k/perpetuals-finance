@@ -75,8 +75,9 @@ final class StudyFixesTests: XCTestCase {
         app.buttons["close.confirm"].tap()
         XCTAssertTrue(app.staticTexts["close.writeLine"].firstMatch.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-close-unknown")
+        // The demo resolves an unknown write after 12 s by default.
         let banner = app.buttons["banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 10))
+        XCTAssertTrue(banner.waitForExistence(timeout: 20))
         XCTAssertTrue(banner.label.hasPrefix("Closed 50%."))
     }
 

@@ -5,7 +5,7 @@ final class GateFourFixTests: XCTestCase {
     /// P1: an unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
     @MainActor
     func testUnknownOrderStaysPendingAfterReviewCloses() {
-        let app = launch(["-order-answer", "unknown", "-resolve-after", "8"])
+        let app = launch(["-order-answer", "unknown", "-resolve-after", "30"])
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
         for digit in "70" { app.buttons[String(digit)].tap() }
@@ -29,7 +29,7 @@ final class GateFourFixTests: XCTestCase {
         XCTAssertTrue(pending.label.contains("$70.18 held"))
         keepScreenshot(named: "positions-pending-order")
         let banner = app.buttons["banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 15))
+        XCTAssertTrue(banner.waitForExistence(timeout: 40))
         XCTAssertEqual(banner.label, "SOL long opened after a delay.")
     }
 
