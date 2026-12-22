@@ -4,20 +4,17 @@ import XCTest
 @testable import TradingCore
 
 final class OpenMomentTests: XCTestCase {
-    private func expect(_ distance: String, _ instants: [Int], line: UInt = #line) {
-        let steps = OpenMoment(distance: .exact(distance)).steps.map(\.at)
-        XCTAssertEqual(steps.count, instants.count, line: line)
-        for (step, instant) in zip(steps, instants) {
-            XCTAssertEqual(Double(step), Double(instant), accuracy: 3, line: line)
-        }
+    private func instants(_ distance: String) -> [Int] {
+        OpenMoment(distance: .exact(distance)).steps.map(\.at)
     }
 
     /// Two light ticks and a firm one is Safe, one and a firm one is Caution, the firm one alone is Danger. Then the
-    /// rows, 100 ms after the figure. The specification's instants, for its distances to one decimal.
+    /// rows, 100 ms after the figure. The same instants as web, to the millisecond.
     func testTheInstantsOfTheThreeStates() {
-        expect("0.179", [250, 316, 568, 668])
-        expect("0.025", [231, 286, 386])
-        expect("0.012", [263, 363])
+        XCTAssertEqual(instants("0.179"), [250, 316, 567, 667])
+        XCTAssertEqual(instants("0.025"), [233, 286, 386])
+        XCTAssertEqual(instants("0.012"), [261, 361])
+        XCTAssertEqual(["0.179", "0.025", "0.012"].map { OpenMoment(distance: .exact($0)).end }, [867, 586, 561])
     }
 
     func testEventsComeInOrderAndTheWholeEndsInsideNineHundred() {
