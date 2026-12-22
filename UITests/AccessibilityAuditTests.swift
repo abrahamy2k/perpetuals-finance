@@ -1,7 +1,7 @@
 import XCTest
 
 /// Runs the system accessibility audit (contrast, hit regions, labels, Dynamic Type, traits) on each
-/// main screen and prints every issue, so the QA gate can count them. Hit areas, labels and traits fail the
+/// main screen and prints every issue. Hit areas, labels and traits fail the
 /// test; contrast is report only, printed per label (see the README).
 final class AccessibilityAuditTests: XCTestCase {
     @MainActor
