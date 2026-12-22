@@ -80,6 +80,11 @@ struct HoldButton: View {
         return false
     }
 
+    private var isAsking: Bool {
+        if case .asking = button.phase { return true }
+        return false
+    }
+
     private var text: String {
         switch button.phase {
         case .rest: label
@@ -96,7 +101,9 @@ struct HoldButton: View {
                 // The first change is the finger landing; the ones after it, where it goes.
                 if !isDown {
                     isDown = true
-                    handle(.pressed)
+                    // An answer counts from when the finger landed, also if the app was busy: one that began before the
+                    // question was heard is not one.
+                    handle(.pressed, late: isAsking ? Date().timeIntervalSince(value.time) : 0)
                 }
                 if !reach.contains(value.location) { handle(.lost) }
             }
@@ -111,8 +118,8 @@ struct HoldButton: View {
         CGRect(origin: .zero, size: size).insetBy(dx: -HoldToSend.drift, dy: -HoldToSend.drift)
     }
 
-    private func handle(_ event: HoldToSend.Event) {
-        let now = Int(ProcessInfo.processInfo.systemUptime * 1_000)
+    private func handle(_ event: HoldToSend.Event, late: TimeInterval = 0) {
+        let now = Int((ProcessInfo.processInfo.systemUptime - max(late, 0)) * 1_000)
         // A hold is a finger: its time counts only while there is one.
         if event == .tick, isHolding, !isDown { return }
         guard let held = button.handle(event, order: order, at: now) else { return }
