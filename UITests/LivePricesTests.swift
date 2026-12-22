@@ -84,7 +84,7 @@ final class LivePricesTests: XCTestCase {
     /// Found when prices came back: the position's screen becomes its summary and says when it happened.
     @MainActor
     func testLiquidatedWhilePricesWereDelayed() {
-        let app = launch(["-home-state", "standard", "-late-liquidation", "DOGE", "-fixture-after", "15"])
+        let app = launch(["-home-state", "standard", "-late-liquidation", "DOGE", "-fixture-after", "25"])
         XCTAssertTrue(app.buttons["Positions"].waitForExistence(timeout: 10))
         app.buttons["Positions"].tap()
         XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
@@ -92,7 +92,7 @@ final class LivePricesTests: XCTestCase {
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
         let summary = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "while prices were delayed")).firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: 30))
+        XCTAssertTrue(summary.waitForExistence(timeout: 40))
         XCTAssertTrue(app.buttons["closed.browse"].exists)
         keepScreenshot(named: "position-liquidated-while-delayed")
     }
