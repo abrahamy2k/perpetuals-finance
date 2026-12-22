@@ -21,6 +21,8 @@ struct MarketDetailView: View {
     /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
     var reportClearance: (CGFloat) -> Void = { _ in }
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
     var body: some View {
@@ -34,13 +36,15 @@ struct MarketDetailView: View {
                             symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale)
                     }
                     if !positions.isEmpty { openPositions }
-                    HStack(spacing: Spacing.s4) {
-                        Text("Available to trade:").foregroundStyle(Color.textSecondary)
-                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft)
+                    ViewThatFits(in: .horizontal) {
+                        HStack(spacing: Spacing.s4) { availableToTrade }
+                        VStack(spacing: Spacing.s2) { availableToTrade }
                     }
                     .textStyle(.wideLabel)
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
+                    .accessibilityIdentifier("market.available")
                     Divider().overlay(Color.borderSubtle)
                     info
                     Divider().overlay(Color.borderSubtle)
@@ -92,6 +96,17 @@ struct MarketDetailView: View {
         }
     }
 
+    @ViewBuilder private var availableToTrade: some View {
+        Text("Available to trade:").foregroundStyle(Color.textSecondary)
+        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft).amountLine()
+    }
+
+    private var change: some View { ChangeChip(text: row.changeText, isGain: row.isGain) }
+
+    private var price: some View {
+        Text(row.priceText).textStyle(.wideBalance).foregroundStyle(Color.textPrimary)
+    }
+
     @ViewBuilder private var tradeButtons: some View {
         Button("Long") { trade(.long) }
             .buttonStyle(PrimaryButtonStyle())
@@ -118,16 +133,29 @@ struct MarketDetailView: View {
                     Spacer()
                 }
             }
-            HStack(alignment: .center, spacing: Spacing.s12) {
-                Text(row.priceText)
-                    .textStyle(.wideBalance)
-                    .foregroundStyle(Color.textPrimary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                ChangeChip(text: row.changeText, isGain: row.isGain)
+            Group {
+                if typeSize.isAccessibilitySize {
+                    // Side by side only at full size: a price that had to shrink takes a line of its own instead.
+                    ViewThatFits(in: .horizontal) {
+                        HStack(alignment: .center, spacing: Spacing.s12) {
+                            price.fixedSize()
+                            change
+                        }
+                        VStack(spacing: Spacing.s8) {
+                            price.amountLine()
+                            change
+                        }
+                    }
+                } else {
+                    HStack(alignment: .center, spacing: Spacing.s12) {
+                        price.amountLine()
+                        change
+                    }
+                }
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("market.price")
         }
         .padding(.top, Spacing.s8)
     }
@@ -241,6 +269,7 @@ struct ChangeChip: View {
         Text(text)
             .textStyle(.wideChange)
             .foregroundStyle(color)
+            .amountLine()
             .padding(.horizontal, Spacing.s8)
             .padding(.vertical, Spacing.s4)
             .background(color.opacity(0.14), in: Capsule())

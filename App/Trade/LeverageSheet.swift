@@ -149,12 +149,7 @@ private struct ReadingCard: View {
     }
 
     private var figure: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            DistanceFigure(text: reading.distanceText, state: reading.state)
-            Text("to liquidation")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-        }
+        DistanceLine(text: reading.distanceText, state: reading.state)
     }
 }
 

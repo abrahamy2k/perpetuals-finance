@@ -50,6 +50,7 @@ struct AddFundsSheet: View {
                 Text(input.display)
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
+                    .amountLine()
                     .contentTransition(.numericText())
                     .accessibilityIdentifier("addFunds.amount")
                 switch state {

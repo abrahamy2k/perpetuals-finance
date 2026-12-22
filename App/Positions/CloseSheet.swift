@@ -61,6 +61,7 @@ struct CloseSheet: View {
                         )
                         .textStyle(.wideBalance)
                         .foregroundStyle(Color.textPrimary)
+                        .amountLine()
                         .contentTransition(.numericText())
                         Text(caption)
                             .textStyle(.wideCaption)

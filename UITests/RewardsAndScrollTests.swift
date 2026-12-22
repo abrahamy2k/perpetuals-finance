@@ -53,6 +53,29 @@ final class RewardsAndScrollTests: XCTestCase {
         keepScreenshot(named: "positions-reward-history")
     }
 
+    /// A market row half under the filter chips fades into them instead of being cut.
+    @MainActor
+    func testMarketRowsFadeUnderTheChips() {
+        let app = launch()
+        app.buttons["Markets"].tap()
+        let first = app.buttons["markets.market.BTC"]
+        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        // The list's top edge, 4 pt above its first row at rest.
+        let edge = first.frame.minY - 4
+        let rows = ["BTC", "ETH", "XRP", "SOL", "DOGE"].map { app.buttons["markets.market.\($0)"] }
+        func isHalfUnder() -> Bool { rows.contains { $0.exists && abs($0.frame.midY - edge) < 12 } }
+        var drags = 0
+        while !isHalfUnder(), drags < 10 {
+            let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
+            start.press(
+                forDuration: 0.05, thenDragTo: start.withOffset(CGVector(dx: 0, dy: -26)), withVelocity: .slow,
+                thenHoldForDuration: 0.3)
+            drags += 1
+        }
+        XCTAssertTrue(isHalfUnder())
+        keepScreenshot(named: "markets-row-under-chips")
+    }
+
     /// Content that has scrolled under the status bar fades out behind the clock.
     @MainActor
     func testContentFadesUnderTheStatusBar() {

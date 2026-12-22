@@ -129,10 +129,17 @@ struct AutoCloseSheet: View {
                 if let error {
                     Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color.textPrimary)
                 } else if let result, let price = values.price {
-                    HStack {
-                        Text(result)
-                        Spacer()
-                        Text("At \(NumberFormat.price(price))")
+                    ViewThatFits(in: .horizontal) {
+                        HStack {
+                            Text(result)
+                            Spacer()
+                            Text("At \(NumberFormat.price(price))")
+                        }
+                        VStack(alignment: .leading, spacing: Spacing.s2) {
+                            Text(result)
+                            Text("At \(NumberFormat.price(price))").amountLine()
+                        }
+                        .frame(maxWidth: .infinity, alignment: .leading)
                     }
                     .foregroundStyle(Color.textSecondary)
                 } else {
@@ -187,6 +194,7 @@ struct AutoCloseSheet: View {
                 Text(text.isEmpty ? (field.source == .price ? "$0.00" : "0%") : text)
                     .textStyle(.wideLabel)
                     .foregroundStyle(text.isEmpty ? Color.textMuted : Color.textPrimary)
+                    .amountLine()
                     .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
                     .padding(.horizontal, Spacing.s12)
                     .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))

@@ -51,6 +51,14 @@ final class PriceChartTests: XCTestCase {
     func testChipsAreWholeAtAccessibility5() {
         let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         openMarket("BTC", in: app)
+        // The price has a line of its own with the change under it: together they are taller than one line of price.
+        let price = app.descendants(matching: .any)["market.price"]
+        XCTAssertTrue(price.label.contains("$118,142.72"), price.label)
+        XCTAssertGreaterThan(price.frame.height, 95)
+        // "Available to trade:" and its amount, one line each. Three lines would be over 130 pt.
+        let available = app.descendants(matching: .any)["market.available"]
+        XCTAssertTrue(available.label.contains("$1,950.14"), available.label)
+        XCTAssertLessThan(available.frame.height, 110)
         let last = app.buttons["chart.range.1d"]
         XCTAssertTrue(last.waitForExistence(timeout: 5))
         var swipes = 0

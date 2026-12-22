@@ -86,6 +86,7 @@ struct AddMarginSheet: View {
                         Text(input.display)
                             .textStyle(.wideBalance)
                             .foregroundStyle(Color.textPrimary)
+                            .amountLine()
                             .contentTransition(.numericText())
                             .accessibilityLabel("Margin to add, \(input.display)")
                         Text("\(NumberFormat.dollars(available)) available")
@@ -242,6 +243,8 @@ private struct AfterCard: View {
     /// Safe's rule shows under the card when Reach Safe is chosen.
     var reachSafeChosen = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."
     static func spoken(_ distance: String, label: String?, liquidation: String) -> String {
         let state: String = label.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? ""
@@ -258,18 +261,15 @@ private struct AfterCard: View {
         let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    DistanceFigure(text: reading.distanceText, state: reading.state)
-                    Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                }
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
+                DistanceLine(text: reading.distanceText, state: reading.state)
+                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
                 if let label {
                     HStack(spacing: Spacing.s8) {
                         if reading.state == .danger {
                             Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
                         }
-                        Text(label).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
+                        Text(label).textStyle(.bodyStrong)
+                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.9)
                     }
                     .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondary)
                 }
@@ -316,17 +316,23 @@ private struct StateChangeRow: View {
     let after: String
     let afterState: RiskState
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .firstTextBaseline) {
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s2))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline))
+        layout {
             Text("State").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
-            Spacer(minLength: Spacing.s12)
+            if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s12) }
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
                 word(before, beforeState)
                 Text("\u{2192}").foregroundStyle(Color.textSecondary)
                 word(after, afterState)
             }
             .textStyle(.widePrice)
-            .lineLimit(1)
+            .amountLine()
         }
         .accessibilityElement(children: .ignore)
     }

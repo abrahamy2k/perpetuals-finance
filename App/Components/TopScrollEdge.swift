@@ -12,6 +12,12 @@ extension View {
     func topListEdge() -> some View {
         modifier(TopScrollEdge(coversStatusBar: false))
     }
+
+    /// The bottom edge over a pinned bar: while more content waits below, it fades out over 24 pt. At the end of the
+    /// content, or when everything fits, nothing is drawn.
+    func bottomScrollEdge() -> some View {
+        modifier(BottomScrollEdge())
+    }
 }
 
 private struct TopScrollEdge: ViewModifier {
@@ -41,6 +47,29 @@ private struct TopScrollEdge: ViewModifier {
                 .frame(height: coversStatusBar ? 16 : 24)
                 .opacity(isScrolled ? 1 : 0)
                 .animation(.easeOut(duration: 0.2), value: isScrolled)
+                .allowsHitTesting(false)
+                .accessibilityHidden(true)
+            }
+    }
+}
+
+private struct BottomScrollEdge: ViewModifier {
+    @State private var hasMore = false
+
+    func body(content: Content) -> some View {
+        content
+            .onScrollGeometryChange(for: Bool.self) { geometry in
+                geometry.contentOffset.y + geometry.containerSize.height < geometry.contentSize.height - 1
+            } action: { _, more in
+                hasMore = more
+            }
+            .overlay(alignment: .bottom) {
+                LinearGradient(
+                    colors: [Color.bgCanvas.opacity(0), Color.bgCanvas], startPoint: .top, endPoint: .bottom
+                )
+                .frame(height: 24)
+                .opacity(hasMore ? 1 : 0)
+                .animation(.easeOut(duration: 0.2), value: hasMore)
                 .allowsHitTesting(false)
                 .accessibilityHidden(true)
             }

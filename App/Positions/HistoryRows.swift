@@ -29,14 +29,43 @@ struct LedgerRowView: View {
     /// Neutral on Wallet rows.
     var valueColor = Color.textPrimary
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.s8) {
-            if let symbol {
-                CoinMark(ticker: base(symbol))
-            } else {
-                // Cash rows lead with the USDC mark, the only collateral.
-                CoinMark(ticker: "USDC")
+        if typeSize.isAccessibilitySize { stacked } else { twoColumns }
+    }
+
+    /// Cash rows lead with the USDC mark, the only collateral.
+    private var mark: some View { CoinMark(ticker: symbol.map(base) ?? "USDC") }
+
+    /// At accessibility sizes both columns do not fit: everything reads down one, the value on its own line.
+    private var stacked: some View {
+        HStack(alignment: .top, spacing: Spacing.s12) {
+            mark
+            VStack(alignment: .leading, spacing: Spacing.s2) {
+                Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                TimelineView(.periodic(from: .now, by: 60)) { context in
+                    VStack(alignment: .leading, spacing: 0) {
+                        Text(place)
+                        if let time = time(now: context.date) { Text(time) }
+                    }
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
+                }
+                Text(row.value).textStyle(.widePrice).foregroundStyle(valueColor).amountLine()
+                if let note = row.note {
+                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                }
             }
+            .fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        .accessibilityElement(children: .combine)
+    }
+
+    private var twoColumns: some View {
+        HStack(alignment: .top, spacing: Spacing.s8) {
+            mark
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)

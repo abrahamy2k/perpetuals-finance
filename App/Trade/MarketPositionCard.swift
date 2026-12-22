@@ -31,6 +31,7 @@ struct MarketPositionCard: View {
                         title
                         result
                     }
+                    .amountLine()
                 }
                 Text(row.distanceText + " to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
                 Text(row.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)

@@ -157,20 +157,33 @@ struct ReviewSheet: View {
     }
 
     private func header(_ preview: OrderPreview, side: String) -> some View {
-        HStack {
-            HStack(spacing: Spacing.s12) {
-                CoinMark(ticker: market.baseAsset, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                    Text(side).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                }
+        let amount = Text(NumberFormat.wholeOrCents(preview.margin))
+            .textStyle(.wideBalance)
+            .foregroundStyle(Color.textPrimary)
+            .amountLine()
+        return ViewThatFits(in: .horizontal) {
+            HStack {
+                marketAndSide(preview, side: side)
+                Spacer()
+                amount
             }
-            Spacer()
-            Text(NumberFormat.wholeOrCents(preview.margin))
-                .textStyle(.wideBalance)
-                .foregroundStyle(Color.textPrimary)
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                marketAndSide(preview, side: side)
+                amount
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func marketAndSide(_ preview: OrderPreview, side: String) -> some View {
+        HStack(spacing: Spacing.s12) {
+            CoinMark(ticker: market.baseAsset, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                Text(side).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+            }
+        }
     }
 
     @ViewBuilder private func autoCloseRows(_ autoClose: AutoClose) -> some View {
@@ -323,19 +336,20 @@ private struct ReviewDistanceCard: View {
     @Environment(\.dangerColor) private var dangerColor
     let reading: LeverageReading
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: Spacing.s8) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(reading.stateWord).textStyle(.bodyStrong)
+            if typeSize.isAccessibilitySize {
+                // The Full meter as a stack: the figure, its words, then the state.
+                DistanceLine(text: reading.distanceText, state: reading.state)
+                stateLabel
+            } else {
+                HStack(alignment: .firstTextBaseline) {
+                    stateLabel
+                    Spacer(minLength: Spacing.s8)
+                    DistanceLine(text: reading.distanceText, state: reading.state)
                 }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
-                Spacer(minLength: Spacing.s8)
-                DistanceFigure(text: reading.distanceText, state: reading.state)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
             DistanceMeter(reading: reading).frame(height: 12)
             Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
@@ -345,6 +359,16 @@ private struct ReviewDistanceCard: View {
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("review.card")
+    }
+
+    private var stateLabel: some View {
+        HStack(spacing: Spacing.s8) {
+            if reading.state == .danger {
+                Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
+            }
+            Text(reading.stateWord).textStyle(.bodyStrong)
+        }
+        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
     }
 }
 

@@ -84,9 +84,6 @@ struct PriceChart: View {
     var references: ChartReferences?
     var stale = false
 
-    /// With references, a right gutter holds the gridline prices, so the line and its dot stay clear of them and
-    /// the dot ends whole inside the plot.
-    static let labelGutter: CGFloat = 64
     private static let dot: CGFloat = 6
 
     var body: some View {
@@ -143,8 +140,9 @@ struct PriceChart: View {
     private func plotted(in size: CGSize, domain: (low: Double, high: Double)) -> [CGPoint] {
         guard points.count > 1, let first = points.first, let last = points.last else { return [] }
         let time = max(last.time.timeIntervalSince(first.time), 1)
-        // With references the series and its dot end 12 pt before the price gutter, so no label sits on the line.
-        let width = references == nil ? size.width : max(0, size.width - Self.labelGutter - 12)
+        // With references a right gutter holds the gridline prices. The series and its dot end 12 pt before it, so no
+        // label sits on the line and the dot ends whole inside the plot.
+        let width = references.map { max(0, size.width - $0.labelGutter - 12) } ?? size.width
         return points.map { point in
             CGPoint(
                 x: width * CGFloat(point.time.timeIntervalSince(first.time) / time),

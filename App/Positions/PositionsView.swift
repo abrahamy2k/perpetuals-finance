@@ -5,7 +5,6 @@ import TradingCore
 /// P1 Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first as calm text
 /// rows, pending limit orders with Cancel, then history.
 struct PositionsView: View {
-    @Environment(\.dangerColor) private var dangerColor
     let model: HomeModel
     let openPosition: (String) -> Void
     /// Opens P2 Pending order for an order whose outcome is being checked.
@@ -85,21 +84,7 @@ struct PositionsView: View {
                             Button {
                                 openPosition(id)
                             } label: {
-                                HStack(spacing: Spacing.s12) {
-                                    CoinMark(ticker: base(summary.marketSymbol))
-                                    VStack(alignment: .leading, spacing: Spacing.s2) {
-                                        Text(summary.title).textStyle(.wideCardTitle)
-                                            .foregroundStyle(
-                                                summary.kind == .liquidated ? dangerColor : Color.textPrimary)
-                                        Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(
-                                            Color.textSecondary)
-                                    }
-                                    Spacer()
-                                    Text(NumberFormat.signedDollars(summary.result))
-                                        .textStyle(.widePrice)
-                                        .foregroundStyle(Color.textPrimary)
-                                }
-                                .contentShape(Rectangle())
+                                ClosedRowView(summary: summary)
                             }
                             .buttonStyle(.plain)
                             .accessibilityElement(children: .combine)
@@ -167,12 +152,14 @@ struct PositionRowView: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             if typeSize.isAccessibilitySize {
+                // Every figure on its own line, whole.
                 VStack(alignment: .leading, spacing: Spacing.s4) {
                     title
                     pnl
                     distance
                     caption
                 }
+                .amountLine()
             } else {
                 // Row / Position default layout (Figma 1507:2637): two lines below AX1.
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
@@ -229,11 +216,16 @@ struct PositionRowView: View {
     }
 
     private var caption: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
+        let stacks = typeSize.isAccessibilitySize
+        let layout =
+            stacks
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s4))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s4))
+        return layout {
             // Line two reads "4.3% to liquidation at $0.2118 · Caution · under 5%" (flows.md v2.3).
             Text(row.priceText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
             if let word = row.rowLabel {
-                Text("\u{00B7} " + word)
+                Text(stacks ? word : "\u{00B7} " + word)
                     .textStyle(.wideChange)
                     .foregroundStyle(row.state == .danger ? dangerColor : Color.textSecondaryStrong)
                     // The row shows the short label; VoiceOver keeps the full one.
@@ -243,70 +235,30 @@ struct PositionRowView: View {
     }
 }
 
-/// Row / Pending (design-system.md §18.4): two text lines, no glyph, no meter, no colour.
-struct PendingRowView: View {
-    let write: PendingWrite
+/// A position that ended in this session: how, its market and the result.
+struct ClosedRowView: View {
+    @Environment(\.dangerColor) private var dangerColor
+    let summary: ClosedSummary
 
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                if case .open(let preview) = write.kind {
-                    Text(PendingCopy.itemTitle(preview)).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                }
-                Spacer(minLength: Spacing.s4)
-                Text("Pending").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-            }
-            Text(PendingCopy.itemDetail(write))
-                .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(accessibilityText)
-    }
-
-    /// `SOL long 5X, pending. Checking this order, $70.18 held.`
-    private var accessibilityText: String {
-        guard case .open(let preview) = write.kind else { return "Pending." }
-        let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
-        return "\(base) \(preview.direction.rawValue) \(preview.leverage)X, pending. "
-            + PendingCopy.itemDetail(write).replacingOccurrences(of: " \u{00B7}", with: ",") + "."
-    }
-}
-
-/// A pending limit order with Cancel. Its margin is reserved from available until it fills or is cancelled.
-struct OrderRowView: View {
-    let order: LimitOrder
-    /// Set while a cancel of this order is being checked: the order stays until it is confirmed.
-    var checkingCancel = false
-    let cancel: () -> Void
-
-    @State private var confirming = false
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
         HStack(spacing: Spacing.s12) {
-            CoinMark(ticker: base(order.marketSymbol))
+            CoinMark(ticker: base(summary.marketSymbol))
             VStack(alignment: .leading, spacing: Spacing.s2) {
-                Text(order.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
+                Text(summary.title).textStyle(.wideCardTitle)
+                    .foregroundStyle(summary.kind == .liquidated ? dangerColor : Color.textPrimary)
+                Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                if typeSize.isAccessibilitySize { result }
             }
-            .accessibilityElement(children: .combine)
-            Spacer(minLength: Spacing.s8)
-            TextLink(title: "Cancel", identifier: "positions.order.cancel") { confirming = true }
-                .disabled(checkingCancel)
-                .accessibilityLabel("Cancel \(order.title)")
+            Spacer()
+            if !typeSize.isAccessibilitySize { result }
         }
-        .alert("Cancel this order?", isPresented: $confirming) {
-            Button("Cancel order", role: .destructive, action: cancel)
-            Button("Keep", role: .cancel) {}
-        } message: {
-            Text("\(NumberFormat.dollars(order.margin)) margin returns to available.")
-        }
+        .contentShape(Rectangle())
+    }
+
+    private var result: some View {
+        Text(NumberFormat.signedDollars(summary.result)).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+            .amountLine()
     }
 }

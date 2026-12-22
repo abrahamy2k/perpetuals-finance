@@ -13,6 +13,12 @@ struct ChartReferences: Equatable {
     var domainLow: Double { NSDecimalNumber(decimal: scale.domainLow).doubleValue }
     var domainHigh: Double { NSDecimalNumber(decimal: scale.domainHigh).doubleValue }
 
+    /// The room for the gridline prices, right of the plot: wide enough for "$4,100.00" and "$118,000.00".
+    var labelGutter: CGFloat {
+        let longest = scale.gridlines.map { NumberFormat.price($0).count }.max() ?? 0
+        return longest <= 7 ? 64 : CGFloat(longest) * 9 + 6
+    }
+
     /// Added to the chart's summary: `Entry $0.2340. Liquidation $0.2118, 4.3% below the mark.`
     func accessibilitySummary(mark: Decimal) -> String {
         let distance = mark > 0 ? abs(mark - liquidation) / mark : 0
@@ -32,7 +38,7 @@ struct ChartReferenceLayer: View {
     var body: some View {
         GeometryReader { proxy in
             let width = proxy.size.width
-            let plot = max(0, width - PriceChart.labelGutter)
+            let plot = max(0, width - references.labelGutter)
             ZStack(alignment: .topLeading) {
                 ForEach(references.scale.gridlines, id: \.self) { price in
                     let line = y(NSDecimalNumber(decimal: price).doubleValue)
@@ -42,14 +48,13 @@ struct ChartReferenceLayer: View {
                     Text(NumberFormat.price(price))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
+                        .amountLine()
                         // On a canvas plate, so the series never runs through a price (as on web).
                         .padding(.horizontal, Spacing.s2)
                         .background(
                             Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)
                         )
-                        .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
+                        .frame(width: references.labelGutter - 4, alignment: .trailing)
                         // Centred on its gridline in the gutter, held inside the chart at the top and bottom.
                         .offset(x: plot, y: min(max(line - 8, 0), proxy.size.height - 16))
                 }
@@ -62,6 +67,9 @@ struct ChartReferenceLayer: View {
                 liquidation(plot: max(0, plot - 8), height: proxy.size.height, entryLabel: entry - 18)
             }
         }
+        // Drawn inside the plot, so they keep their size: at large text the same prices are in the rows below, and
+        // VoiceOver reads them with the chart.
+        .dynamicTypeSize(...DynamicTypeSize.large)
         .accessibilityHidden(true)
     }
 

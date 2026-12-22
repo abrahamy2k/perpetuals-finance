@@ -137,6 +137,8 @@ private struct PendingWalletRow: View {
     let item: PendingWalletItem
     let stillChecking: Bool
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         HStack(alignment: .top, spacing: Spacing.s12) {
             CoinMark(ticker: "USDC")
@@ -146,15 +148,20 @@ private struct PendingWalletRow: View {
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
+                // As the history rows: the value goes under the text at accessibility sizes.
+                if typeSize.isAccessibilitySize { value }
             }
             Spacer(minLength: Spacing.s8)
-            VStack(alignment: .trailing, spacing: Spacing.s2) {
-                Text(item.value).textStyle(.widePrice).foregroundStyle(Color.textSecondary)
-                Text(item.note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+            if !typeSize.isAccessibilitySize {
+                VStack(alignment: .trailing, spacing: Spacing.s2) { value }.fixedSize()
             }
-            .fixedSize()
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("wallet.pending")
+    }
+
+    @ViewBuilder private var value: some View {
+        Text(item.value).textStyle(.widePrice).foregroundStyle(Color.textSecondary).amountLine()
+        Text(item.note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
     }
 }

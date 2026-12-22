@@ -217,16 +217,22 @@ struct PositionDetailView: View {
     }
 
     private func pnl(_ snapshot: PositionSnapshot) -> some View {
-        let pnl = snapshot.unrealisedPnL.cents
-        return VStack(spacing: Spacing.s4) {
+        VStack(spacing: Spacing.s4) {
             Text("Unrealised PnL, before fees").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-            HStack(spacing: Spacing.s8) {
-                Text(NumberFormat.signedDollars(pnl)).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-                ChangeChip(text: NumberFormat.signedPercent(snapshot.returnOnMargin), isGain: pnl == 0 ? nil : pnl > 0)
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s8) { pnlFigures(snapshot) }
+                VStack(spacing: Spacing.s4) { pnlFigures(snapshot) }
             }
         }
+        .multilineTextAlignment(.center)
         .frame(maxWidth: .infinity)
         .accessibilityElement(children: .combine)
+    }
+
+    @ViewBuilder private func pnlFigures(_ snapshot: PositionSnapshot) -> some View {
+        let pnl = snapshot.unrealisedPnL.cents
+        Text(NumberFormat.signedDollars(pnl)).textStyle(.widePrice).foregroundStyle(Color.textPrimary).amountLine()
+        ChangeChip(text: NumberFormat.signedPercent(snapshot.returnOnMargin), isGain: pnl == 0 ? nil : pnl > 0)
     }
 
     private func figures(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -323,10 +329,7 @@ struct PositionDistanceCard: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                DistanceFigure(text: reading.distanceText, state: reading.state, size: .display)
-                Text("to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
-            }
+            DistanceLine(text: reading.distanceText, state: reading.state, size: .display, words: .wideLabel)
             HStack(spacing: Spacing.s8) {
                 if reading.state == .danger {
                     Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)

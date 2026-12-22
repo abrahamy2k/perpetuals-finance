@@ -18,6 +18,7 @@ struct AddedMarginResult: View {
 
     @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The state whose style the after figure takes: the one before until the step, its own from the first frame
     /// under Reduce Motion.
@@ -27,6 +28,10 @@ struct AddedMarginResult: View {
 
     var body: some View {
         let copy = AddMarginResultCopy(amount: added.amount, before: added.before, after: added.after)
+        let layout =
+            typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s8))
         VStack(spacing: Spacing.s16) {
             Image(systemName: "checkmark")
                 .font(.system(size: 22, weight: .medium))
@@ -42,19 +47,20 @@ struct AddedMarginResult: View {
                 .accessibilityIdentifier("addMargin.result")
             // The after figure at display size (40 pt, capped at 64) in its state width; the before figure smaller
             // and grey, the past.
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state, color: .textSecondary)
-                Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                // The row reserves the final width, so the arrow and the before figure stay still as it widens.
-                DistanceFigure(text: copy.afterFigure, state: added.after.assessment.state, size: .display)
-                    .hidden()
-                    .overlay(alignment: .leading) {
-                        DistanceFigure(text: copy.afterFigure, state: shownState, size: .display)
-                    }
+            layout {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+                    DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state, color: .textSecondary)
+                    Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                    // The row reserves the final width, so the arrow and the before figure stay still as it widens.
+                    DistanceFigure(text: copy.afterFigure, state: added.after.assessment.state, size: .display)
+                        .hidden()
+                        .overlay(alignment: .leading) {
+                            DistanceFigure(text: copy.afterFigure, state: shownState, size: .display)
+                        }
+                }
                 Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
+            .amountLine()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
             .accessibilityIdentifier("addMargin.change")

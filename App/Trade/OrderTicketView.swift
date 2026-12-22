@@ -104,6 +104,8 @@ struct OrderTicketView: View {
                 .padding(.bottom, Spacing.s16)
             }
             .scrollIndicators(.hidden)
+            // With a notice the rows go under the Review bar: they fade into it instead of being cut (as on web).
+            .bottomScrollEdge()
 
             VStack(spacing: Spacing.s16) {
                 if stale { WritesPausedLine() }
@@ -297,104 +299,5 @@ private struct LimitPriceField: View {
             Text(model.limitCaption).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
         }
         .padding(.bottom, Spacing.s8)
-    }
-}
-
-/// Leverage, Size (with the switch to type size) and Auto close.
-private struct TicketRows: View {
-    let model: TicketModel
-    @Binding var showsLeverage: Bool
-    @Binding var showsAutoClose: Bool
-
-    private var autoCloseSummary: String? {
-        let parts = [
-            model.autoClose.takeProfit.map { "TP \(NumberFormat.price($0))" },
-            model.autoClose.stopLoss.map { "SL \(NumberFormat.price($0))" },
-        ]
-        .compactMap { $0 }
-        return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
-    }
-
-    var body: some View {
-        VStack(spacing: 0) {
-            HStack {
-                Text("Order type").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                Spacer()
-                OrderTypeControl(isLimit: model.isLimit, choose: model.choose(limit:))
-            }
-            .frame(minHeight: 44)
-            Button {
-                showsLeverage = true
-            } label: {
-                row("Leverage", NumberFormat.leverage(model.leverage), symbol: "chevron.down")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Leverage")
-            .accessibilityValue(NumberFormat.leverage(model.leverage))
-            .accessibilityIdentifier("ticket.leverage")
-
-            let other = model.mode == .margin ? model.figures.size : model.figures.margin
-            Button(action: model.switchMode) {
-                row(
-                    model.mode == .margin ? "Size" : "Margin", NumberFormat.dollars(other),
-                    symbol: "arrow.up.arrow.down")
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel(model.mode == .margin ? "Size" : "Margin")
-            .accessibilityValue(NumberFormat.dollars(other))
-            .accessibilityHint("Type the \(model.mode == .margin ? "size" : "margin") instead")
-            .accessibilityIdentifier("ticket.switch")
-
-            // The second position notice sits between Size and Auto close (Figma 1737:11786).
-            if let notice = model.secondPosition {
-                InlineNotice(text: notice, identifier: "ticket.secondPosition").padding(.top, Spacing.s8)
-            }
-
-            HStack {
-                Text("Auto close").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
-                Spacer()
-                if let summary = autoCloseSummary {
-                    Button {
-                        showsAutoClose = true
-                    } label: {
-                        Text(summary).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-                            .frame(minHeight: 44).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityHint("Edit Auto close")
-                }
-                Toggle(
-                    "Auto close",
-                    isOn: Binding(
-                        get: { !model.autoClose.isEmpty },
-                        set: { on in
-                            if on { showsAutoClose = true } else { model.autoClose = .none }
-                        }
-                    )
-                )
-                .labelsHidden()
-                .tint(Color.fillPrimary)
-                .accessibilityIdentifier("ticket.autoClose")
-            }
-            .frame(minHeight: 44)
-        }
-        // The rows card (design-system.md §19.4): opaque glass, radius 20, 16 sides.
-        .padding(.horizontal, Spacing.s16)
-        .padding(.vertical, Spacing.s4)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
-    }
-
-    private func row(_ label: String, _ value: String, symbol: String) -> some View {
-        HStack(spacing: Spacing.s8) {
-            Text(label).foregroundStyle(Color.textSecondary)
-            Spacer()
-            Text(value).foregroundStyle(Color.textPrimary)
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.textPrimary)
-        }
-        .textStyle(.wideLabel)
-        .frame(minHeight: 44)
-        .contentShape(Rectangle())
     }
 }
