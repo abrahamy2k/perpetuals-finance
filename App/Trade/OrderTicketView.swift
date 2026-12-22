@@ -105,7 +105,7 @@ struct OrderTicketView: View {
             }
             .scrollIndicators(.hidden)
             // With a notice the rows go under the Review bar: they fade into it instead of being cut (as on web).
-            .bottomScrollEdge()
+            .bottomScrollEdge(padding: Spacing.s16)
 
             VStack(spacing: Spacing.s16) {
                 if stale { WritesPausedLine() }

@@ -14,9 +14,9 @@ extension View {
     }
 
     /// The bottom edge over a pinned bar: while more content waits below, it fades out over 24 pt. At the end of the
-    /// content, or when everything fits, nothing is drawn.
-    func bottomScrollEdge() -> some View {
-        modifier(BottomScrollEdge())
+    /// content, or when only its bottom padding is left, nothing is drawn.
+    func bottomScrollEdge(padding: CGFloat) -> some View {
+        modifier(BottomScrollEdge(padding: padding))
     }
 }
 
@@ -54,12 +54,13 @@ private struct TopScrollEdge: ViewModifier {
 }
 
 private struct BottomScrollEdge: ViewModifier {
+    let padding: CGFloat
     @State private var hasMore = false
 
     func body(content: Content) -> some View {
         content
-            .onScrollGeometryChange(for: Bool.self) { geometry in
-                geometry.contentOffset.y + geometry.containerSize.height < geometry.contentSize.height - 1
+            .onScrollGeometryChange(for: Bool.self) { [padding] geometry in
+                geometry.contentOffset.y + geometry.containerSize.height < geometry.contentSize.height - padding - 1
             } action: { _, more in
                 hasMore = more
             }

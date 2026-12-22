@@ -115,6 +115,8 @@ struct TicketRows: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            // One label, on one line or two.
+            .accessibilityLabel(parts.joined(separator: " \u{00B7} "))
             .accessibilityHint("Edit Auto close")
         }
     }
