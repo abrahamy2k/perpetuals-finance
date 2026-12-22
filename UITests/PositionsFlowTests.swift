@@ -29,6 +29,27 @@ final class PositionsFlowTests: XCTestCase {
         XCTAssertTrue(element(containing: "$35.00", in: app).waitForExistence(timeout: 5))
     }
 
+    /// DOGE goes from 4.3% to 5.2%: in the return band the card stays, with no state word.
+    @MainActor
+    func testTheCardStaysInTheReturnBand() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = [
+            "-home-state", "standard", "-fixture-move", "DOGE=0.2234", "-fixture-after", "12",
+        ]
+        app.launch()
+        XCTAssertTrue(app.buttons["Positions"].waitForExistence(timeout: 10))
+        app.buttons["Positions"].tap()
+        let doge = app.buttons["positions.row.DOGE"]
+        XCTAssertTrue(doge.waitForExistence(timeout: 5))
+        XCTAssertTrue(doge.label.contains("Caution"), doge.label)
+        let height = doge.frame.height
+        XCTAssertTrue(doge.waitForLabel(containing: "5.2%", timeout: 20), doge.label)
+        XCTAssertFalse(doge.label.contains("Caution"), doge.label)
+        XCTAssertEqual(doge.frame.height, height, accuracy: 0.5)
+        keepScreenshot(named: "positions-card-in-band")
+    }
+
     /// Danger leads with its triangle and colour, on the same card.
     @MainActor
     func testDangerCardLeadsTheList() {

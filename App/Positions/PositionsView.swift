@@ -14,6 +14,11 @@ struct PositionsView: View {
 
     /// The opening whose row has come in.
     @State private var arrivedID: String?
+    /// Forms and order as they are on screen.
+    @State private var held = HeldPositions()
+    @State private var isPressed = false
+    @State private var release: Task<Void, Never>?
+    @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
         let snapshots = model.snapshots
@@ -76,6 +81,11 @@ struct PositionsView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
+            .animation(settle, value: shown(snapshots).map(\.form))
+        }
+        .onScrollPhaseChange { _, phase in touched(phase == .tracking || phase == .interacting) }
+        .onChange(of: snapshots, initial: true) { _, new in
+            if !isPressed { held = held.next(new) }
         }
         .scrollIndicators(.hidden)
         .titleScrollEdge("Positions")
@@ -112,24 +122,51 @@ struct PositionsView: View {
     }
 
     /// The state decides the form: Caution and Danger are cards with the distance at their head, Safe positions are
-    /// quiet rows in one group under them. The core sorts them, riskiest first.
+    /// quiet rows in one group under them. All of them are one list, riskiest first, so a position that changes form
+    /// stays the same button.
     private func openPositions(_ snapshots: [PositionSnapshot]) -> some View {
-        let cards = snapshots.filter { $0.assessment.state != .safe }
-        let rows = snapshots.filter { $0.assessment.state == .safe }
-        return VStack(spacing: Spacing.s12) {
-            ForEach(cards, id: \.position.id) { snapshot in
-                link(snapshot) { PositionCardView(row: $0, note: note(snapshot)) }
-            }
-            if !rows.isEmpty {
-                VStack(spacing: 0) {
-                    ForEach(rows, id: \.position.id) { snapshot in
-                        if snapshot.position.id != rows.first?.position.id {
-                            Rectangle().fill(Color.borderSubtle).frame(height: 0.5)
-                        }
-                        link(snapshot) { PositionQuietRow(row: $0, note: note(snapshot)) }
+        let shown = shown(snapshots)
+        let cards = shown.filter(\.row.isCard).count
+        return VStack(spacing: 0) {
+            ForEach(Array(shown.enumerated()), id: \.element.row.id) { index, item in
+                link(item.snapshot) { row in
+                    if item.row.isCard {
+                        PositionCardView(row: row, note: note(item.snapshot))
+                    } else {
+                        PositionQuietRow(row: row, note: note(item.snapshot))
+                            .quietGroupRow(isFirst: index == cards, isLast: index == shown.count - 1)
                     }
                 }
-                .quietGroup()
+                .padding(.top, index > 0 && index <= cards ? Spacing.s12 : 0)
+            }
+        }
+    }
+
+    /// The rows on screen with their readings now. While a finger is down only the readings follow.
+    private func shown(_ snapshots: [PositionSnapshot]) -> [ShownPosition] {
+        let list = isPressed ? held : held.next(snapshots)
+        return list.rows.compactMap { row in
+            snapshots.first { $0.position.id == row.id }.map { ShownPosition(row: row, snapshot: $0) }
+        }
+    }
+
+    /// One step for a change of form or order.
+    private var settle: Animation? {
+        reduceMotion ? nil : .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24)
+    }
+
+    /// Forms and order hold still while a finger is on the list and for one step after, so a tap lands on what was
+    /// under it.
+    private func touched(_ isDown: Bool) {
+        release?.cancel()
+        if isDown {
+            isPressed = true
+        } else if isPressed {
+            release = Task {
+                try? await Task.sleep(for: .milliseconds(240))
+                guard !Task.isCancelled else { return }
+                isPressed = false
+                held = held.next(model.snapshots)
             }
         }
     }
@@ -174,6 +211,14 @@ struct PositionsView: View {
     private func sectionTitle(_ title: String) -> some View {
         Text(title).textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
     }
+}
+
+/// A row of the list and its reading now.
+private struct ShownPosition {
+    let row: HeldPositions.Row
+    let snapshot: PositionSnapshot
+
+    var form: String { row.form }
 }
 
 func base(_ symbol: String) -> String {

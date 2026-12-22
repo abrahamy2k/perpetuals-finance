@@ -4,6 +4,9 @@ import TradingCore
 
 /// The corner of the cards and of the quiet group, as the ticket's rows card.
 private let positionRadius: CGFloat = 20
+/// Between a card's lines, and around its figure.
+private let lineGap: CGFloat = 6
+private let figureGap: CGFloat = 10
 
 /// A position in Caution or Danger: the distance to liquidation is its headline. Caution is a grey word with its
 /// threshold; only Danger takes colour and the triangle, and the figure itself stays white.
@@ -16,7 +19,7 @@ struct PositionCardView: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
+        VStack(alignment: .leading, spacing: 0) {
             if typeSize.isAccessibilitySize {
                 PositionName(row: row, style: .wideTicker)
                 figure
@@ -24,15 +27,17 @@ struct PositionCardView: View {
                 PositionResult(row: row, alignment: .leading)
             } else {
                 HStack(alignment: .top, spacing: Spacing.s12) {
-                    CoinMark(ticker: row.ticker, size: 24)
-                    PositionName(row: row, style: .wideTicker).padding(.top, Spacing.s2)
+                    HStack(spacing: Spacing.s8) {
+                        CoinMark(ticker: row.ticker, size: 24)
+                        PositionName(row: row, style: .wideTicker)
+                    }
                     Spacer(minLength: 0)
-                    PositionResult(row: row, alignment: .trailing)
+                    PositionResult(row: row, alignment: .trailing).padding(.top, Spacing.s2)
                 }
-                figure
-                state
+                figure.padding(.top, lineGap)
+                state.padding(.top, figureGap)
             }
-            if let note { PositionNote(text: note) }
+            if let note { PositionNote(text: note).padding(.top, lineGap) }
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -49,7 +54,7 @@ struct PositionCardView: View {
         let layout =
             typeSize.isAccessibilitySize
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
-            : AnyLayout(HStackLayout(alignment: .center, spacing: Spacing.s12))
+            : AnyLayout(HStackLayout(alignment: .center, spacing: figureGap))
         return layout {
             Text(row.distanceText).textStyle(.wideFigure).foregroundStyle(Color.textPrimary)
             VStack(alignment: .leading, spacing: 0) {
@@ -62,9 +67,14 @@ struct PositionCardView: View {
         .amountLine()
     }
 
-    @ViewBuilder private var state: some View {
+    /// The word is what the price says now. On its way back to Safe the card stays, with this line empty.
+    private var state: some View {
+        stateWord.frame(minHeight: TextStyleToken.wideCaption.lineHeight, alignment: .leading)
+    }
+
+    @ViewBuilder private var stateWord: some View {
         if let label = row.rowLabel {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            HStack(alignment: .firstTextBaseline, spacing: lineGap) {
                 if row.state == .danger {
                     Image(systemName: "exclamationmark.triangle.fill")
                         .font(.system(size: 12, weight: .semibold))
@@ -74,6 +84,8 @@ struct PositionCardView: View {
                 Text(label).textStyle(.wideCaption).accessibilityLabel(row.stateWord ?? label)
             }
             .foregroundStyle(row.state == .danger ? dangerColor : Color.textSecondaryStrong)
+        } else {
+            Color.clear.frame(width: 1, height: 1).accessibilityHidden(true)
         }
     }
 }
@@ -103,7 +115,7 @@ struct PositionQuietRow: View {
             }
         }
         .padding(.horizontal, Spacing.s16)
-        .padding(.vertical, Spacing.s12)
+        .padding(.vertical, 14)
         .frame(minHeight: 64)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
@@ -135,7 +147,7 @@ private struct PositionName: View {
 
     @ViewBuilder private var words: some View {
         Text(row.symbol).textStyle(style).foregroundStyle(Color.textPrimary).lineLimit(1)
-        Text(row.sideText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong).lineLimit(1)
+        Text(row.sideText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong).lineLimit(1)
     }
 }
 
@@ -171,10 +183,49 @@ private struct PositionNote: View {
 }
 
 extension View {
+    /// One row of the open positions' quiet group: the group is drawn by its rows, so a position that changes form
+    /// stays the same element, for the eye and for VoiceOver.
+    func quietGroupRow(isFirst: Bool, isLast: Bool) -> some View {
+        let edge = QuietGroupEdge(isFirst: isFirst, isLast: isLast)
+        return background(Color.bgRaised.opacity(0.55), in: edge)
+            .overlay { edge.stroke(Color.borderSubtle, lineWidth: 0.5) }
+    }
+
     /// The quiet group: lesser than a card, for what needs no attention now.
     func quietGroup() -> some View {
         let shape = RoundedRectangle(cornerRadius: positionRadius, style: .continuous)
         return background(Color.bgRaised.opacity(0.55), in: shape)
             .overlay { shape.stroke(Color.borderSubtle, lineWidth: 0.5) }
+    }
+}
+
+/// A row's share of the group's rim: both sides, the top as rim or divider, and the bottom under the last row only.
+private struct QuietGroupEdge: Shape {
+    let isFirst: Bool
+    let isLast: Bool
+
+    nonisolated func path(in rect: CGRect) -> Path {
+        let top = isFirst ? positionRadius : 0
+        let bottom = isLast ? positionRadius : 0
+        return Path { path in
+            path.move(to: CGPoint(x: rect.minX, y: rect.maxY - bottom))
+            turn(&path, at: CGPoint(x: rect.minX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.minY), radius: top)
+            turn(&path, at: CGPoint(x: rect.maxX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.maxY), radius: top)
+            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - bottom))
+            guard isLast else { return }
+            turn(
+                &path, at: CGPoint(x: rect.maxX, y: rect.maxY), to: CGPoint(x: rect.minX, y: rect.maxY), radius: bottom)
+            turn(
+                &path, at: CGPoint(x: rect.minX, y: rect.maxY), to: CGPoint(x: rect.minX, y: rect.minY), radius: bottom)
+        }
+    }
+
+    /// Goes to a corner and round it, towards the next one.
+    nonisolated private func turn(_ path: inout Path, at corner: CGPoint, to next: CGPoint, radius: CGFloat) {
+        if radius > 0 {
+            path.addArc(tangent1End: corner, tangent2End: next, radius: radius)
+        } else {
+            path.addLine(to: corner)
+        }
     }
 }
