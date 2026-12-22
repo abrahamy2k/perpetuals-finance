@@ -86,6 +86,8 @@ jobs:
           xcodegen --version | grep -q "2.49.1"
           xcodegen generate
       - name: Test package on macOS
+        # Seconds in a normal run. A hung test stops here, before the Simulator is paid for.
+        timeout-minutes: 5
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator
         # iPhone 17 Pro is 402 x 874 pt, the size of the Figma frames; any iPhone when it is missing.
