@@ -346,11 +346,14 @@ private struct TicketRows: View {
                 Text("Auto close").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
                 Spacer()
                 if let summary = autoCloseSummary {
-                    Button(summary) { showsAutoClose = true }
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textPrimary)
-                        .buttonStyle(.plain)
-                        .accessibilityHint("Edit Auto close")
+                    Button {
+                        showsAutoClose = true
+                    } label: {
+                        Text(summary).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                            .frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityHint("Edit Auto close")
                 }
                 Toggle(
                     "Auto close",

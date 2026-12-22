@@ -8,6 +8,9 @@ struct MarketDetailView: View {
     let market: LiveMarket
     let available: Decimal
     let activity: [ActivityEntry]
+    /// The open positions in this market, riskiest first.
+    let positions: [PositionSnapshot]
+    let openPosition: (String) -> Void
     /// While prices are Stale, Long and Short are off with their line.
     var stale = false
     var lastUpdate = Date()
@@ -28,6 +31,7 @@ struct MarketDetailView: View {
                         .frame(height: 200)
                         .accessibilityLabel("Price chart, last 24 hours")
                         .accessibilityValue("\(row.changeText)")
+                    if !positions.isEmpty { openPositions }
                     HStack(spacing: Spacing.s4) {
                         Text("Available to trade:").foregroundStyle(Color.textSecondary)
                         Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft)
@@ -70,6 +74,20 @@ struct MarketDetailView: View {
         }
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    private var openPositions: some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            Text("Your position")
+                .textStyle(.wideSection)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+            ForEach(positions, id: \.position.id) { snapshot in
+                MarketPositionCard(row: PositionRow(snapshot: snapshot, baseAsset: market.listing.baseAsset)) {
+                    openPosition(snapshot.position.id)
+                }
+            }
+        }
     }
 
     @ViewBuilder private var tradeButtons: some View {

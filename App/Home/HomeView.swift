@@ -18,9 +18,9 @@ struct HomeView: View {
     var retry: () -> Void = {}
     /// View on an away event line: one event opens its position, two or more open Positions.
     var viewAway: (HomeSlot) -> Void = { _ in }
-    /// What ended while the app was closed: the While you were away card, until dismissed.
+    /// What ended while the app was closed: the While you were away card, until View is tapped.
     var whileAway: [AwayEvent] = []
-    var dismissWhileAway: () -> Void = {}
+    var viewWhileAway: () -> Void = {}
     /// Opens a market's detail by its ticker: reward cards, movers, the banner and the market rows.
     var openMarket: (String) -> Void = { _ in }
     /// View all: the Markets tab.
@@ -44,7 +44,7 @@ struct HomeView: View {
                     )
                     ActionRow(actions: overview.actions, perform: perform)
                     if !whileAway.isEmpty {
-                        WhileAwayCard(events: whileAway, dismiss: dismissWhileAway).padding(.bottom, Spacing.s8)
+                        WhileAwayCard(events: whileAway, view: viewWhileAway).padding(.bottom, Spacing.s8)
                     }
                     switch slot {
                     case .risk(let line)?:

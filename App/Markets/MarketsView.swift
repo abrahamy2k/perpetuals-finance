@@ -43,7 +43,8 @@ struct MarketsView: View {
             .scrollIndicators(.hidden)
             if feed == .stale { StaleNote(lastUpdate: lastUpdate) }
             ScrollView {
-                LazyVStack(spacing: Spacing.s24) {
+                // Rows are 36 pt drawn in 44 pt targets: 16 pt here is 24 pt between what is seen.
+                LazyVStack(spacing: Spacing.s16) {
                     if feed == .error {
                         FeedErrorNote(retry: retry)
                     } else if shown.isEmpty {
@@ -62,13 +63,15 @@ struct MarketsView: View {
                         Button {
                             open(market.listing.baseAsset)
                         } label: {
-                            MarketRowView(row: HomeOverview.row(for: market)).contentShape(Rectangle())
+                            MarketRowView(row: HomeOverview.row(for: market))
+                                .padding(.vertical, Spacing.s4)
+                                .contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("markets.market.\(market.listing.baseAsset)")
                     }
                 }
-                .padding(.vertical, Spacing.s8)
+                .padding(.vertical, Spacing.s4)
             }
             .scrollIndicators(.hidden)
             .bannerScrollSpace()

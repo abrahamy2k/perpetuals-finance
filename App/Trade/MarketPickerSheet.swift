@@ -50,7 +50,7 @@ struct MarketPickerSheet: View {
             .padding(.horizontal, Spacing.s16)
 
             ScrollView {
-                LazyVStack(alignment: .leading, spacing: Spacing.s24) {
+                LazyVStack(alignment: .leading, spacing: Spacing.s20) {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
                         section("Recent", rows(TradeDemo.recent))
                         section("Top movers", rows(movers))
@@ -75,19 +75,24 @@ struct MarketPickerSheet: View {
     }
 
     private func section(_ title: String, _ markets: [LiveMarket]) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.s16) {
+        // Rows are 36 pt drawn in 44 pt targets: 12, 8 and the list's 20 pt keep 16, 16 and 24 between what is seen.
+        VStack(alignment: .leading, spacing: Spacing.s12) {
             Text(title)
                 .textStyle(.wideSection)
                 .foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(markets) { market in
-                Button {
-                    pick(market.listing.baseAsset)
-                } label: {
-                    MarketRowView(row: HomeOverview.row(for: market)).contentShape(Rectangle())
+            VStack(alignment: .leading, spacing: Spacing.s8) {
+                ForEach(markets) { market in
+                    Button {
+                        pick(market.listing.baseAsset)
+                    } label: {
+                        MarketRowView(row: HomeOverview.row(for: market))
+                            .padding(.vertical, Spacing.s4)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("picker.market.\(market.listing.baseAsset)")
                 }
-                .buttonStyle(.plain)
-                .accessibilityIdentifier("picker.market.\(market.listing.baseAsset)")
             }
         }
         .padding(.horizontal, Spacing.s16)

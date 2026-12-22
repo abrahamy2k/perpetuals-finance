@@ -9,6 +9,8 @@ struct AddFundsSheet: View {
     let fails: Bool
     let add: (Decimal) -> Void
     let close: () -> Void
+    /// Opens the Wallet, where an add with no answer shows as Pending.
+    let viewWallet: () -> Void
     /// `-add-funds-unknown`: no answer, so the add is handed to the account and shows in Wallet as Pending.
     var unknown = false
     var pending: (Decimal) -> Void = { _ in }
@@ -25,6 +27,7 @@ struct AddFundsSheet: View {
         fails: Bool,
         add: @escaping (Decimal) -> Void,
         close: @escaping () -> Void,
+        viewWallet: @escaping () -> Void,
         unknown: Bool = false,
         pending: @escaping (Decimal) -> Void = { _ in }
     ) {
@@ -34,6 +37,7 @@ struct AddFundsSheet: View {
         self.fails = fails
         self.add = add
         self.close = close
+        self.viewWallet = viewWallet
         // No preset is selected: the primary waits for a chosen amount (flows.md §5 H).
         _input = State(initialValue: AmountInput())
     }
@@ -98,7 +102,7 @@ struct AddFundsSheet: View {
                     .accessibilityIdentifier("addFunds.failed")
             }
             Button {
-                if isUnknown { return close() }
+                if isUnknown { return viewWallet() }
                 guard case .valid = state, let amount = input.value else { return }
                 Task { await submit(amount) }
             } label: {

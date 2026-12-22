@@ -98,31 +98,35 @@ struct HomeStatusBanner: View {
 }
 
 /// Card / WhileYouWereAway (design-system.md §18.5): what ended while the app was closed, in the event's sentence.
+/// View opens it and takes the card away.
 struct WhileAwayCard: View {
     let events: [AwayEvent]
-    let dismiss: () -> Void
+    let view: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack {
-                Text("While you were away").textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer()
-                Button("Dismiss", action: dismiss)
-                    .textStyle(.brandLink)
-                    .foregroundStyle(Color.brandAccentSoft)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("home.whileAway.dismiss")
-            }
+            Text("While you were away").textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
             ForEach(events) { event in
                 Text(event.whileAwayText)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)
             }
+            Button(action: view) {
+                Text("View")
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .frame(minWidth: 44, minHeight: 44, alignment: .leading)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(events.count == 1 ? "View position" : "View positions")
+            .accessibilityIdentifier("home.whileAway.view")
         }
-        .padding(Spacing.s16)
+        .padding(.horizontal, Spacing.s16)
+        .padding(.top, Spacing.s16)
+        .padding(.bottom, Spacing.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .contain)

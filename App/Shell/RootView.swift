@@ -2,34 +2,6 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-enum AppTab: String, CaseIterable, Identifiable {
-    case home
-    case markets
-    case positions
-    case wallet
-
-    var id: Self { self }
-
-    var title: String {
-        switch self {
-        case .home: "Home"
-        case .markets: "Markets"
-        case .positions: "Positions"
-        case .wallet: "Wallet"
-        }
-    }
-
-    /// Asset name of the tab icon (Abraham's Tabler set), swappable in one place.
-    var icon: String {
-        switch self {
-        case .home: "UI/home"
-        case .markets: "UI/markets"
-        case .positions: "UI/stack-2"
-        case .wallet: "UI/wallet"
-        }
-    }
-}
-
 /// Registers Archivo once per process, for the app and for previews.
 enum BundledFonts {
     static let registered = Archivo.register()
@@ -145,6 +117,7 @@ struct RootView: View {
                         addingFunds = false
                     },
                     close: { addingFunds = false },
+                    viewWallet: showWallet,
                     unknown: configuration.addFundsUnknown,
                     pending: { model.beginPending(.addFunds(amount: $0)) }
                 )
@@ -205,7 +178,8 @@ struct RootView: View {
             case .positions:
                 PositionsView(
                     model: model, openPosition: { path.append(.position($0)) },
-                    openPending: { path.append(.pending($0)) }
+                    openPending: { path.append(.pending($0)) },
+                    browseMarkets: { selection = .markets }
                 )
             case .wallet:
                 WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
@@ -220,7 +194,7 @@ struct RootView: View {
             slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
             lastUpdate: model.lastUpdate, retry: model.retry,
             viewAway: { viewAway($0) },
-            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
+            whileAway: model.whileAway, viewWhileAway: viewWhileAway,
             openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets }
         )
     }
@@ -269,6 +243,8 @@ struct RootView: View {
                     market: market,
                     available: model.overview.available,
                     activity: model.history,
+                    positions: model.snapshots.filter { $0.position.marketSymbol == market.listing.symbol },
+                    openPosition: { path.append(.position($0)) },
                     stale: model.isStale,
                     lastUpdate: model.lastUpdate,
                     back: { path.removeLast() },
@@ -377,6 +353,24 @@ extension RootView {
             model.markSeen()
             selection = .positions
         }
+    }
+
+    /// View on While you were away: the card goes, and one event opens its position, two or more open Positions.
+    private func viewWhileAway() {
+        let events = model.whileAway
+        model.dismissWhileAway()
+        if events.count == 1, let event = events.first {
+            path.append(.position(event.id))
+        } else {
+            selection = .positions
+        }
+    }
+
+    /// The Wallet tab from any screen, for funds still being checked.
+    private func showWallet() {
+        addingFunds = false
+        path.removeAll()
+        selection = .wallet
     }
 
     private var bannerBottom: CGFloat {

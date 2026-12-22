@@ -143,6 +143,8 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["autoClose.sl.price"].tap()
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
+        // The error takes three lines: the fields scroll and the keypad's last row stays whole on screen.
+        XCTAssertLessThan(app.buttons["autoClose.key.0"].frame.maxY, app.windows.firstMatch.frame.maxY)
         keepScreenshot(named: "trade-autoclose-error")
         app.buttons["\u{2212}25%"].tap()
         XCTAssertTrue(app.staticTexts["Lose $17.50 before fees"].waitForExistence(timeout: 5))

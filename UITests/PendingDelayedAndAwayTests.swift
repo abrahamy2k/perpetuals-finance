@@ -69,6 +69,12 @@ final class PendingDelayedAndAwayTests: XCTestCase {
             card.staticTexts["While the app was closed, DOGE long was liquidated at $0.2118. $0.00 back to available."]
                 .exists)
         keepScreenshot(named: "home-while-away-ended")
+        // View opens how the position ended and takes the card away.
+        app.buttons["home.whileAway.view"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["home.whileAway.view"].exists)
     }
 
     /// The trade result reads the one phrase.

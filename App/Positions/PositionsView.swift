@@ -10,6 +10,8 @@ struct PositionsView: View {
     let openPosition: (String) -> Void
     /// Opens P2 Pending order for an order whose outcome is being checked.
     var openPending: (String) -> Void = { _ in }
+    /// Opens the Markets tab, from the empty list.
+    let browseMarkets: () -> Void
 
     var body: some View {
         let snapshots = model.snapshots
@@ -42,9 +44,18 @@ struct PositionsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("Open positions")
                     if snapshots.isEmpty {
-                        Text("No open positions. Your history is below.")
+                        Text("No open positions. Pick a market to open one.")
                             .textStyle(.wideLabel)
                             .foregroundStyle(Color.textSecondary)
+                        Button(action: browseMarkets) {
+                            Text("Browse markets")
+                                .textStyle(.brandLink)
+                                .foregroundStyle(Color.brandAccentSoft)
+                                .frame(minHeight: 44)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        .accessibilityIdentifier("positions.browse")
                     } else {
                         Text(PositionRow.summary(snapshots))
                             .textStyle(.wideCaption)

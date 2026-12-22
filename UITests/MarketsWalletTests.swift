@@ -53,6 +53,56 @@ final class MarketsWalletTests: XCTestCase {
         XCTAssertEqual(app.buttons["banner"].label, "$500.00 added.")
     }
 
+    /// No answer: the button says View wallet and opens it, with the add shown as Pending.
+    @MainActor
+    func testUnknownAddFundsOpensTheWallet() {
+        let app = launch(extra: ["-add-funds-unknown", "-resolve", "stuck"])
+        app.buttons["home.action.addFunds"].tap()
+        XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
+        app.buttons["$500"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["addFunds.unknown"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.buttons["addFunds.confirm"].label, "View wallet")
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["wallet.available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["wallet.pending"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "wallet-pending-add-funds")
+    }
+
+    /// An open position shows on its market's detail and opens; Back returns to the market.
+    @MainActor
+    func testMarketDetailOpensThePosition() {
+        let app = launch()
+        app.buttons["Markets"].tap()
+        XCTAssertTrue(app.buttons["markets.market.SOL"].waitForExistence(timeout: 5))
+        app.buttons["markets.market.SOL"].tap()
+        let card = app.buttons["market.position"]
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.label.contains("21.4% to liquidation"), card.label)
+        XCTAssertTrue(card.label.contains("Liquidation at $146.84"), card.label)
+        keepScreenshot(named: "market-detail-open-position")
+        card.tap()
+        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+    }
+
+    /// With no positions, Positions leads to the Markets tab.
+    @MainActor
+    func testEmptyPositionsBrowsesMarkets() {
+        continueAfterFailure = false
+        let app = XCUIApplication()
+        app.launchArguments = ["-home-state", "zeroBalance"]
+        app.launch()
+        XCTAssertTrue(app.buttons["home.action.addFunds"].waitForExistence(timeout: 10))
+        app.buttons["Positions"].tap()
+        let browse = app.buttons["positions.browse"]
+        XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        keepScreenshot(named: "positions-empty")
+        browse.tap()
+        XCTAssertTrue(app.buttons["markets.market.BTC"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     func testAddFundsFromTheTicketKeepsTheAmount() {
         let app = launch()

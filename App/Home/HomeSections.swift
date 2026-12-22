@@ -201,15 +201,17 @@ struct MarketsSection: View {
             HStack(spacing: Spacing.s8) {
                 SectionTitle(title: "Markets")
                 Spacer(minLength: 0)
-                Button("View all", action: viewAll)
-                    .textStyle(.brandLink)
-                    .foregroundStyle(Color.brandAccentSoft)
-                    .buttonStyle(.plain)
-                    .padding(.horizontal, Spacing.s16)
-                    .frame(minWidth: 44, minHeight: 44)
-                    .contentShape(Rectangle())
-                    .accessibilityLabel("View all markets")
-                    .accessibilityIdentifier("home.viewAll")
+                Button(action: viewAll) {
+                    Text("View all")
+                        .textStyle(.brandLink)
+                        .foregroundStyle(Color.brandAccentSoft)
+                        .padding(.horizontal, Spacing.s16)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityLabel("View all markets")
+                .accessibilityIdentifier("home.viewAll")
             }
             // The 44 pt target reaches past the 20 pt title without moving the rows.
             .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -Spacing.s12)
@@ -218,7 +220,7 @@ struct MarketsSection: View {
                     Button {
                         open(row.ticker)
                     } label: {
-                        MarketRowView(row: row).frame(minHeight: 44).contentShape(Rectangle())
+                        MarketRowView(row: row).padding(.vertical, Spacing.s4).contentShape(Rectangle())
                     }
                     .buttonStyle(.plain)
                     .accessibilityIdentifier("home.market.\(row.ticker)")
