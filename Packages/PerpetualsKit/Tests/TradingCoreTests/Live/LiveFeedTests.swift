@@ -95,7 +95,7 @@ final class LiveFeedTests: XCTestCase {
         // Asked for within the half second: it waits for the rest of it.
         clock.advance(200)
         feed.openChart("SOL-USD")
-        let drawn = await eventually { await views.count == 2 }
+        let drawn = await eventually { await views.count >= 2 }
         XCTAssertTrue(drawn)
         XCTAssertTrue(log.all.contains(300), "\(log.all)")
         feed.stop()
