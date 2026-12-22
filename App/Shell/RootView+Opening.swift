@@ -18,6 +18,8 @@ extension RootView {
     func withOpening(_ content: some View) -> some View {
         content
             .accessibilityHidden(opened != nil)
+            // The result's ground lets touches through: nothing under it may take one, nor a second tap on Done.
+            .allowsHitTesting(opened == nil)
             .overlay {
                 if let opened {
                     OpenedResultView(
