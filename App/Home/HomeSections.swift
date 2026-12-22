@@ -18,13 +18,26 @@ struct SectionTitle: View {
 
 struct RewardsSection: View {
     let rewards: [HomeOverview.Reward]
+    /// Opens a market's detail by its ticker, paid or not.
+    let open: (String) -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             SectionTitle(title: "Your rewards")
             ScrollView(.horizontal) {
                 HStack(spacing: Spacing.s12) {
-                    ForEach(rewards) { RewardCard(reward: $0) }
+                    ForEach(rewards) { reward in
+                        Button {
+                            open(reward.ticker)
+                        } label: {
+                            RewardCard(reward: reward).contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
+                        // From the core: a paid card reads "Paid" on screen and keeps its market here.
+                        .accessibilityLabel(reward.accessibilityLabel)
+                        .accessibilityHint("Opens \(reward.ticker)-USD")
+                        .accessibilityIdentifier("home.reward.\(reward.ticker)")
+                    }
                 }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.vertical, Spacing.s8)
@@ -60,10 +73,6 @@ struct RewardCard: View {
         .padding(.trailing, Spacing.s16)
         .padding(.vertical, Spacing.s8)
         .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
-        // The label comes from the core: a paid card reads "Paid" on screen and keeps its market here.
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(reward.accessibilityLabel)
-        .accessibilityIdentifier("home.reward.\(reward.ticker)")
     }
 }
 
@@ -88,21 +97,39 @@ struct RewardArt: View {
 struct MoversSection: View {
     let title: String
     let movers: [HomeOverview.Mover]
-
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let open: (String) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s20) {
+        // 16 pt to the 44 pt targets is 20 pt to the 36 pt coins and text inside them.
+        VStack(alignment: .leading, spacing: Spacing.s16) {
             SectionTitle(title: title)
-            let layout =
-                typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(alignment: .leading, spacing: Spacing.s16))
-                : AnyLayout(HStackLayout(spacing: Spacing.s32))
-            layout {
-                ForEach(movers) { MoverView(mover: $0) }
+            // Three across, spread over the width with at least 8 pt between them; one under the other when the text
+            // is too large for that, so no change is ever cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 0) {
+                    ForEach(movers) { mover in
+                        if mover.id != movers.first?.id { Spacer(minLength: Spacing.s8) }
+                        button(mover)
+                    }
+                }
+                VStack(alignment: .leading, spacing: Spacing.s16) {
+                    ForEach(movers) { button($0) }
+                }
             }
             .padding(.horizontal, Spacing.s16)
         }
+        .padding(.bottom, -Spacing.s4)
+    }
+
+    private func button(_ mover: HomeOverview.Mover) -> some View {
+        Button {
+            open(mover.ticker)
+        } label: {
+            MoverView(mover: mover).frame(minHeight: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(mover.ticker)-USD, \(mover.changeText) in 24 hours")
+        .accessibilityIdentifier("home.mover.\(mover.ticker)")
     }
 }
 
@@ -111,7 +138,7 @@ struct MoverView: View {
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
-            CoinMark(ticker: mover.ticker)
+            CoinMark(ticker: mover.ticker, size: 32)
             VStack(alignment: .leading, spacing: 0) {
                 Text(mover.ticker)
                     .textStyle(.wideTicker)
@@ -122,7 +149,6 @@ struct MoverView: View {
             }
             .fixedSize()
         }
-        .accessibilityElement(children: .combine)
     }
 }
 
@@ -157,18 +183,46 @@ struct TradeBanner: View {
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 116)
         .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
-        .accessibilityElement(children: .combine)
+        .contentShape(Rectangle())
     }
 }
 
 struct MarketsSection: View {
     let rows: [HomeOverview.MarketRow]
+    let open: (String) -> Void
+    /// Opens the Markets tab.
+    let viewAll: () -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s32) {
-            SectionTitle(title: "Markets")
-            VStack(spacing: Spacing.s32) {
-                ForEach(rows) { MarketRowView(row: $0) }
+        // The rows are 36 pt drawn in 44 pt targets, so 28 and 24 pt here keep 32 pt between what is seen.
+        VStack(alignment: .leading, spacing: Spacing.s28) {
+            HStack(spacing: Spacing.s8) {
+                SectionTitle(title: "Markets")
+                Spacer(minLength: 0)
+                Button("View all", action: viewAll)
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .buttonStyle(.plain)
+                    .padding(.horizontal, Spacing.s16)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+                    .accessibilityLabel("View all markets")
+                    .accessibilityIdentifier("home.viewAll")
+            }
+            // The 44 pt target reaches past the 20 pt title without moving the rows.
+            .padding(.vertical, typeSize.isAccessibilitySize ? 0 : -Spacing.s12)
+            VStack(spacing: Spacing.s24) {
+                ForEach(rows) { row in
+                    Button {
+                        open(row.ticker)
+                    } label: {
+                        MarketRowView(row: row).frame(minHeight: 44).contentShape(Rectangle())
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityIdentifier("home.market.\(row.ticker)")
+                }
             }
             .padding(.horizontal, Spacing.s16)
         }
@@ -224,7 +278,6 @@ struct MarketRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.ticker), up to \(row.leverageText)")
         .accessibilityValue("\(row.priceText), \(row.changeText) in 24 hours")
-        .accessibilityIdentifier("home.market.\(row.ticker)")
     }
 }
 

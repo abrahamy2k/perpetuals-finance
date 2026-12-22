@@ -6,8 +6,8 @@ final class RewardsAndScrollTests: XCTestCase {
     @MainActor
     func testOpeningXRPPaysItsReward() {
         let app = launch()
-        let card = app.descendants(matching: .any)["home.reward.XRP"]
-        let next = app.descendants(matching: .any)["home.reward.JUP"]
+        let card = app.buttons["home.reward.XRP"]
+        let next = app.buttons["home.reward.JUP"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(card.label, "+5 USDC, Trade XRP")
         let nextBefore = next.frame.minX
@@ -34,6 +34,13 @@ final class RewardsAndScrollTests: XCTestCase {
         XCTAssertEqual(card.label, "+5 USDC, XRP, Paid")
         XCTAssertEqual(next.frame.minX, nextBefore, accuracy: 0.5)
         keepScreenshot(named: "home-reward-paid")
+
+        // A paid card still opens its market.
+        card.tap()
+        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+        XCTAssertTrue(rewardRow(in: app).waitForExistence(timeout: 5))
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(card.waitForExistence(timeout: 5))
 
         app.buttons["Wallet"].tap()
         XCTAssertTrue(app.staticTexts["wallet.available"].waitForExistence(timeout: 5))

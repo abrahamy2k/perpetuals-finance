@@ -220,7 +220,8 @@ struct RootView: View {
             slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
             lastUpdate: model.lastUpdate, retry: model.retry,
             viewAway: { viewAway($0) },
-            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway
+            whileAway: model.whileAway, dismissWhileAway: model.dismissWhileAway,
+            openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets }
         )
     }
 

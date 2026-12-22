@@ -21,6 +21,10 @@ struct HomeView: View {
     /// What ended while the app was closed: the While you were away card, until dismissed.
     var whileAway: [AwayEvent] = []
     var dismissWhileAway: () -> Void = {}
+    /// Opens a market's detail by its ticker: reward cards, movers, the banner and the market rows.
+    var openMarket: (String) -> Void = { _ in }
+    /// View all: the Markets tab.
+    var viewAllMarkets: () -> Void = {}
 
     @State private var isBalanceHidden = false
 
@@ -55,13 +59,13 @@ struct HomeView: View {
                 }
                 .padding(.horizontal, Spacing.s16)
 
-                RewardsSection(rewards: overview.rewards)
-                MoversSection(title: "Top gainers", movers: overview.gainers)
-                MoversSection(title: "Top losers", movers: overview.losers)
+                RewardsSection(rewards: overview.rewards, open: openMarket)
+                MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
+                MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
                     .padding(.top, Spacing.s16)
-                TradeBanner(banner: overview.banner)
+                banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
-                MarketsSection(rows: overview.markets)
+                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
             }
             .padding(.top, Spacing.s40)
             .padding(.bottom, Spacing.s32)
@@ -72,6 +76,18 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .topScrollEdge()
         .bannerScrollSpace()
+    }
+
+    private func banner(_ banner: HomeOverview.Banner) -> some View {
+        Button {
+            openMarket(banner.ticker)
+        } label: {
+            TradeBanner(banner: banner)
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(banner.title). \(banner.body)")
+        .accessibilityHint("Opens \(banner.ticker)-USD")
+        .accessibilityIdentifier("home.banner")
     }
 }
 

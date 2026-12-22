@@ -90,7 +90,7 @@ final class HomeScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         app.swipeUp()
         app.swipeUp()
-        XCTAssertTrue(app.descendants(matching: .any)["home.market.LTC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.market.LTC"].waitForExistence(timeout: 5))
         keepScreenshot(named: "home-default-markets")
     }
 
