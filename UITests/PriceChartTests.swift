@@ -78,6 +78,52 @@ final class PriceChartTests: XCTestCase {
         keepScreenshot(named: "chart-ax5")
     }
 
+    /// A tap on the chart shows the price at that point, with its change and its time, then the price of now comes back.
+    @MainActor
+    func testReadingTheMarketChart() {
+        let app = launch()
+        openMarket("SOL", in: app)
+        let price = app.descendants(matching: .any)["market.price"]
+        XCTAssertTrue(price.label.contains("$187.01"), price.label)
+        let plot = app.descendants(matching: .any)["chart.point"]
+        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        XCTAssertEqual(plot.label, "Price over the last hour")
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        keepScreenshot(named: "chart-reading-market")
+        XCTAssertTrue(price.label.contains(" at "), price.label)
+        XCTAssertTrue(price.waitForLabel(containing: "$187.01", timeout: 6), price.label)
+        XCTAssertFalse(price.label.contains(" at "), price.label)
+    }
+
+    /// Sideways reads the chart; up and down the page scrolls, even from the chart.
+    @MainActor
+    func testReadingAndScrollingOnAPosition() {
+        let app = launch()
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        let plot = app.descendants(matching: .any)["chart.point"]
+        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        let left = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
+        let right = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
+        left.press(forDuration: 0.05, thenDragTo: right)
+        XCTAssertTrue(app.buttons["position.close"].exists)
+        right.tap()
+        keepScreenshot(named: "chart-reading-position")
+        let before = plot.frame.minY
+        plot.swipeUp(velocity: .slow)
+        XCTAssertLessThan(plot.frame.minY, before - 40)
+    }
+
+    @MainActor
+    func testReadingAtAccessibility5() {
+        let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
+        openMarket("BTC", in: app)
+        let plot = app.descendants(matching: .any)["chart.point"]
+        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
+        keepScreenshot(named: "chart-reading-ax5")
+    }
+
     // MARK: Helpers
 
     @MainActor

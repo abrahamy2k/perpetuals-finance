@@ -21,7 +21,7 @@ struct MarketDetailView: View {
     /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
     var reportClearance: (CGFloat) -> Void = { _ in }
 
-    @Environment(\.dynamicTypeSize) private var typeSize
+    @State private var reader = ChartReader()
 
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
@@ -33,7 +33,8 @@ struct MarketDetailView: View {
                     if stale { StaleNote(lastUpdate: lastUpdate) }
                     if let priceHistory {
                         PriceChartSection(
-                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale)
+                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale,
+                            reader: reader)
                     }
                     if !positions.isEmpty { openPositions }
                     ViewThatFits(in: .horizontal) {
@@ -101,12 +102,6 @@ struct MarketDetailView: View {
         Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft).amountLine()
     }
 
-    private var change: some View { ChangeChip(text: row.changeText, isGain: row.isGain) }
-
-    private var price: some View {
-        Text(row.priceText).textStyle(.wideBalance).foregroundStyle(Color.textPrimary)
-    }
-
     @ViewBuilder private var tradeButtons: some View {
         Button("Long") { trade(.long) }
             .buttonStyle(PrimaryButtonStyle())
@@ -133,29 +128,7 @@ struct MarketDetailView: View {
                     Spacer()
                 }
             }
-            Group {
-                if typeSize.isAccessibilitySize {
-                    // Side by side only at full size: a price that had to shrink takes a line of its own instead.
-                    ViewThatFits(in: .horizontal) {
-                        HStack(alignment: .center, spacing: Spacing.s12) {
-                            price.fixedSize()
-                            change
-                        }
-                        VStack(spacing: Spacing.s8) {
-                            price.amountLine()
-                            change
-                        }
-                    }
-                } else {
-                    HStack(alignment: .center, spacing: Spacing.s12) {
-                        price.amountLine()
-                        change
-                    }
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityIdentifier("market.price")
+            MarketPriceView(row: row, reader: reader)
         }
         .padding(.top, Spacing.s8)
     }

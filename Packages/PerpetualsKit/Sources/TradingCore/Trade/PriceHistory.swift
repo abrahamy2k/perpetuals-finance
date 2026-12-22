@@ -97,7 +97,8 @@ public struct PriceHistory: Hashable, Sendable {
         return (decimal(low), decimal(high))
     }
 
-    private static func decimal(_ value: Double) -> Decimal {
+    /// A chart's number as the exact figure a screen formats.
+    public static func decimal(_ value: Double) -> Decimal {
         Decimal(string: String(format: "%.8f", value), locale: Locale(identifier: "en_US_POSIX")) ?? 0
     }
 }

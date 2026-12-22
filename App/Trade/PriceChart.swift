@@ -13,17 +13,29 @@ struct PriceChartSection: View {
     /// While prices are Stale the path stops and turns grey. The chips still work.
     var stale = false
 
+    /// Given by a screen whose big price follows the finger. Without it the label of the point carries the price.
+    var reader: ChartReader?
+
     @State private var range = ChartRange.oneHour
+    @State private var ownReader = ChartReader()
 
     var body: some View {
-        let points = history.points(in: range, now: Date())
-        let lines = references(points)
+        let reader = reader ?? ownReader
+        let shown = shown(reader)
         VStack(spacing: Spacing.s12) {
-            PriceChart(points: points, references: lines, stale: stale)
-                .frame(height: height)
+            PriceChart(series: shown, reader: reader, stale: stale)
                 .accessibilityElement(children: .ignore)
-                .accessibilityLabel(summary(points, lines))
+                .accessibilityLabel(summary(shown.points, shown.references))
                 .accessibilityIdentifier("chart")
+                .overlay(alignment: .topLeading) {
+                    GeometryReader { proxy in
+                        ChartPointLayer(
+                            reader: reader, shown: shown,
+                            plotter: ChartPlotter(points: shown.points, references: shown.references, in: proxy.size),
+                            showsPrice: self.reader == nil)
+                    }
+                }
+                .frame(height: height)
             // One row, or two when the chips do not fit whole.
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s8) { chips(ChartRange.allCases) }
@@ -34,6 +46,15 @@ struct PriceChartSection: View {
             }
             .frame(maxWidth: .infinity)
         }
+    }
+
+    /// What is on screen: the series as it stood when the finger came, or the one of now.
+    private func shown(_ reader: ChartReader) -> ChartSeries {
+        if reader.isOn {
+            return ChartSeries(points: reader.points, references: reader.references, range: reader.range)
+        }
+        let points = history.points(in: range, now: Date())
+        return ChartSeries(points: points, references: references(points), range: range)
     }
 
     private func references(_ points: [PricePoint]) -> ChartReferences? {
@@ -57,6 +78,7 @@ struct PriceChartSection: View {
         ForEach(options, id: \.self) { option in
             let selected = option == range
             Button {
+                (reader ?? ownReader).end()
                 range = option
             } label: {
                 Text(option.rawValue)
@@ -79,74 +101,52 @@ struct PriceChartSection: View {
 
 /// The price line in the brand teal with a soft fill, ending on a dot at the mark. Grey while prices are Stale.
 struct PriceChart: View {
-    let points: [PricePoint]
-    /// P2 only: gridlines, entry and liquidation (flows.md §5 N). Without it the chart keeps its own fit.
-    var references: ChartReferences?
+    let series: ChartSeries
+    let reader: ChartReader
     var stale = false
 
-    private static let dot: CGFloat = 6
-
     var body: some View {
-        let color = stale ? Color.textSecondary : Color.brandAccent
-        let domain = priceDomain
         GeometryReader { proxy in
-            let line = plotted(in: proxy.size, domain: domain)
+            let plotter = ChartPlotter(points: series.points, references: series.references, in: proxy.size)
             ZStack(alignment: .topLeading) {
-                if let references {
-                    ChartReferenceLayer(references: references) { y($0, domain: domain, height: proxy.size.height) }
+                if let references = series.references {
+                    ChartReferenceLayer(references: references, clearsTop: reader.isOn, y: plotter.y)
                 }
-                if let last = line.last {
-                    Path { path in
-                        path.addLines(line)
-                        path.addLine(to: CGPoint(x: last.x, y: proxy.size.height))
-                        path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
-                        path.closeSubpath()
-                    }
-                    .fill(
-                        LinearGradient(
-                            colors: [color.opacity(stale ? 0.16 : 0.42), color.opacity(0)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    Path { path in path.addLines(line) }
-                        .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                    Circle()
-                        .fill(Color.textPrimary)
-                        .frame(width: Self.dot, height: Self.dot)
-                        // Whole inside the plot at its right edge.
-                        .position(x: min(last.x, proxy.size.width - Self.dot / 2), y: last.y)
-                }
+                line(plotter)
+                    .mask(alignment: .leading) { ChartDimMask(reader: reader, plotter: plotter) }
             }
         }
         // A new range or a new mark redraws at once.
         .transaction { $0.animation = nil }
     }
 
-    /// The prices the plot spans: the references' domain when set, else the line's own.
-    private var priceDomain: (low: Double, high: Double) {
-        if let references { return (references.domainLow, references.domainHigh) }
-        let prices = points.map(\.price)
-        return (prices.min() ?? 0, prices.max() ?? 0)
-    }
-
-    /// The vertical position of a price. The line's own fit leaves room for the dot at the top and bottom.
-    private func y(_ price: Double, domain: (low: Double, high: Double), height: CGFloat) -> CGFloat {
-        guard domain.high > domain.low else { return height / 2 }
-        let inset = references == nil ? Self.dot : 0
-        return inset + (height - 2 * inset) * CGFloat(1 - (price - domain.low) / (domain.high - domain.low))
-    }
-
-    private func plotted(in size: CGSize, domain: (low: Double, high: Double)) -> [CGPoint] {
-        guard points.count > 1, let first = points.first, let last = points.last else { return [] }
-        let time = max(last.time.timeIntervalSince(first.time), 1)
-        // With references a right gutter holds the gridline prices. The series and its dot end 12 pt before it, so no
-        // label sits on the line and the dot ends whole inside the plot.
-        let width = references.map { max(0, size.width - $0.labelGutter - 12) } ?? size.width
-        return points.map { point in
-            CGPoint(
-                x: width * CGFloat(point.time.timeIntervalSince(first.time) / time),
-                y: y(point.price, domain: domain, height: size.height))
+    @ViewBuilder private func line(_ plotter: ChartPlotter) -> some View {
+        let color = stale ? Color.textSecondary : Color.brandAccent
+        let points = series.points.count > 1 ? series.points.map(plotter.place) : []
+        ZStack(alignment: .topLeading) {
+            if let last = points.last {
+                Path { path in
+                    path.addLines(points)
+                    path.addLine(to: CGPoint(x: last.x, y: plotter.size.height))
+                    path.addLine(to: CGPoint(x: 0, y: plotter.size.height))
+                    path.closeSubpath()
+                }
+                .fill(
+                    LinearGradient(
+                        colors: [color.opacity(stale ? 0.16 : 0.42), color.opacity(0)],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                )
+                Path { path in path.addLines(points) }
+                    .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
+                Circle()
+                    .fill(Color.textPrimary)
+                    .frame(width: ChartPlotter.dot, height: ChartPlotter.dot)
+                    // Whole inside the plot at its right edge.
+                    .position(x: last.x - ChartPlotter.dot / 2, y: last.y)
+            }
         }
+        .frame(width: plotter.size.width, height: plotter.size.height, alignment: .topLeading)
     }
 }

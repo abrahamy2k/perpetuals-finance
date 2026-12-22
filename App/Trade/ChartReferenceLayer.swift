@@ -33,6 +33,8 @@ struct ChartReferences: Equatable {
 struct ChartReferenceLayer: View {
     @Environment(\.dangerColor) private var dangerColor
     let references: ChartReferences
+    /// The label of a point being read sits at the top of the plot: a label up there gives it the room.
+    let clearsTop: Bool
     let y: (Double) -> CGFloat
 
     var body: some View {
@@ -64,6 +66,7 @@ struct ChartReferenceLayer: View {
                     .stroke(Color.textMuted, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
                 label("Entry \(NumberFormat.price(references.entry))", color: .textSecondaryStrong)
                     .offset(x: 4, y: entryLabelY(entry: entry, height: proxy.size.height))
+                    .opacity(isUnderReading(entryLabelY(entry: entry, height: proxy.size.height)) ? 0 : 1)
                 liquidation(plot: max(0, plot - 8), height: proxy.size.height, entryLabel: entry - 18)
             }
         }
@@ -82,6 +85,8 @@ struct ChartReferenceLayer: View {
             .background(Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
     }
 
+    private func isUnderReading(_ top: CGFloat) -> Bool { clearsTop && top < 20 }
+
     /// The entry label sits 4 pt above its line, and never within 20 pt of the liquidation edge label.
     private func entryLabelY(entry: CGFloat, height: CGFloat) -> CGFloat {
         guard references.scale.edgeLabel != nil else { return entry - 18 }
@@ -94,6 +99,7 @@ struct ChartReferenceLayer: View {
         if let edge = references.scale.edgeLabel {
             label(edge, color: .textSecondaryStrong)
                 .offset(x: 4, y: references.direction == .long ? height - 18 : 0)
+                .opacity(isUnderReading(references.direction == .long ? height - 18 : 0) ? 0 : 1)
         } else {
             let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
             Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: plot, y: line)]) }
@@ -106,6 +112,7 @@ struct ChartReferenceLayer: View {
             let belowLine = references.direction == .long || abs(above - entryLabel) < 20
             label(text, color: color)
                 .offset(x: 4, y: belowLine ? line + 3 : above)
+                .opacity(isUnderReading(belowLine ? line + 3 : above) ? 0 : 1)
         }
     }
 }
