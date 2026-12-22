@@ -1,20 +1,26 @@
 name: CI
 
-# Lint and the core on Linux run on every push. The macOS job costs far more a minute, so it runs only when a pull
-# request opens or by hand (see the `apple` job).
+# Lint and the core on Linux run on every push and pull request. The macOS job costs far more a minute, so it runs only
+# by hand: Run workflow, with `build` to compile the app and every test in a few minutes, or `full` to run them too.
 on:
   # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
     branches: ["**"]
   pull_request:
   workflow_dispatch:
+    inputs:
+      macos:
+        description: "build: compile the app and all tests. full: compile, then run them on the Simulator."
+        type: choice
+        options: [build, full]
+        default: build
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # A pull request's run includes the paid macOS job: a later push waits, it never cancels it.
+  # A run by hand includes the paid macOS job: it has a group of its own, so a later push never cancels it.
+  group: ci-${{ github.event_name == 'workflow_dispatch' && 'macos-' || '' }}${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
@@ -60,16 +66,13 @@ jobs:
 
   apple:
     name: App and all tests on macOS
-    # Never on a push: not to a branch, not to a branch whose pull request is already open (`synchronize`), not on
-    # the merge into main. To check a later commit, run the workflow by hand.
-    if: >-
-      github.event_name == 'workflow_dispatch' ||
-      (github.event_name == 'pull_request' && github.event.action != 'synchronize')
+    # Never by itself: not on a push, not when a pull request opens, not on the merge into main.
+    if: github.event_name == 'workflow_dispatch'
     # The cheap checks first: a lint or core failure never reaches the macOS runner.
     needs: [lint, core-linux]
     runs-on: macos-26
-    # A full run takes up to 30 minutes. A hung Simulator stops here.
-    timeout-minutes: 40
+    # A full run takes up to 45 minutes, a build about 10. A hung Simulator stops here.
+    timeout-minutes: ${{ inputs.macos == 'full' && 60 || 20 }}
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
@@ -100,11 +103,13 @@ jobs:
           exact = [d for d in phones if d["name"] == "iPhone 17 Pro"]
           print((exact or phones)[0]["udid"])')
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
-      - name: Build app
+      - name: Build the app and all tests
+        # Goes on after an error, so one pass lists the errors of every file.
         run: >
-          xcodebuild build
+          xcodebuild build-for-testing
           -project Perpetuals.xcodeproj -scheme Perpetuals
           -destination "id=$SIMULATOR_UDID"
+          -IDEBuildingContinueBuildingAfterErrors=YES
           CODE_SIGNING_ALLOWED=NO
       - name: Print the app icon and launch screen
         # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
@@ -120,6 +125,7 @@ jobs:
           echo
           xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|LaunchBackground|UIAppearance|NSAppearance|1024)' || true
       - name: Status bar at 9:41
+        if: inputs.macos == 'full'
         # Captures show the Figma status bar: 9:41, full bars and battery.
         run: |
           xcrun simctl boot "$SIMULATOR_UDID" || true
@@ -128,6 +134,7 @@ jobs:
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
       - name: Test on iOS Simulator
         id: tests
+        if: inputs.macos == 'full'
         run: >
           xcodebuild test
           -project Perpetuals.xcodeproj -scheme Perpetuals
@@ -167,7 +174,7 @@ jobs:
           fi
           exit 0
       - name: Export screenshots
-        if: always()
+        if: ${{ always() && inputs.macos == 'full' }}
         run: |
           mkdir -p "$RUNNER_TEMP/screenshots"
           if [ -d "$RUNNER_TEMP/Tests.xcresult" ]; then
@@ -177,7 +184,7 @@ jobs:
           xcrun simctl list devices | grep "$SIMULATOR_UDID" > "$RUNNER_TEMP/screenshots/device.txt" || true
       - name: Print screenshots as text
         # A small copy in the log, for review tools that can read logs but not artifacts.
-        if: always()
+        if: ${{ always() && inputs.macos == 'full' }}
         run: |
           mkdir -p "$RUNNER_TEMP/small"
           find "$RUNNER_TEMP/screenshots" -name '*.png' | while read -r file; do
@@ -189,7 +196,7 @@ jobs:
           tar -czf - -C "$RUNNER_TEMP/small" . | base64 | fold -w 76
           echo "SCREENSHOTS-END"
       - name: Upload screenshots
-        if: always()
+        if: ${{ always() && inputs.macos == 'full' }}
         uses: actions/upload-artifact@v4
         with:
           name: simulator-screenshots

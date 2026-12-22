@@ -15,7 +15,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Stack: Swift package, app target, tooling, CI | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, Trade, market detail, a price chart with five ranges, 1m to 1d, that reads point by point under a finger, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and a result that draws the new position's distance, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator before a merge |
+| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, Trade, market detail, a price chart with five ranges, 1m to 1d, that reads point by point under a finger, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and a result that draws the new position's distance, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator, by hand, before a merge |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
 The app opens on the splash and goes on to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
@@ -43,8 +43,8 @@ The app opens on the splash and goes on to Home on the demo account, with a bala
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 305 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
-* **On macOS, when a pull request opens or by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
+* **On every push, on Linux:** `TradingCore` and its 320 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
+* **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
 * The accessibility audit fails CI on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed.
@@ -132,7 +132,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has three jobs. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a macOS runner costs about ten times a Linux one. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
+The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of two passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles and then runs them on the Simulator. It waits for the other two jobs to pass.
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
