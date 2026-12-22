@@ -2,7 +2,7 @@ import Foundation
 
 @testable import TradingCore
 
-/// Brief 19 sections: pending writes, away events, Home delayed, the ticket side and the meter style.
+/// Pending writes, away events, Home delayed, the ticket side and the meter style.
 extension VectorRunner {
     func runCycle19() {
         runPendingLifecycle()

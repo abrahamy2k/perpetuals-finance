@@ -158,6 +158,7 @@ enum ActivityText {
         case .stopLoss(let direction, _, _, _, _): "Stop loss \u{00B7} \(direction.rawValue)"
         case .funding: "Funding"
         case .deposit: "Add funds"
+        case .reward: "Reward"
         case .sent: "Sent USDC"
         case .marginAdded: "Margin added"
         case .liquidated(let direction, _): "Liquidated \u{00B7} \(direction.rawValue)"

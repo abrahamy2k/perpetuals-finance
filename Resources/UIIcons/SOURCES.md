@@ -25,7 +25,7 @@ These are Abraham's own icons, taken from his original Home in Figma (file JvOn1
 
 The show balance state (eye off) has no icon in Abraham's file; it still uses SF `eye.slash`.
 
-## Banner icons (brief 19, 21 Dec 2026)
+## Banner icons (21 Dec 2026)
 Verbatim from `@tabler/icons` 3.60.0 (`icons/outline/`), tarball SHA-1 `08b184e39c188a2bea18a3417de5e862f279a8f7`, MIT (`LICENSE` here). Outline, 2 pt stroke on 24, round caps and joins.
 
 | File | Tabler name | Use | SHA-256 | Library component |

@@ -87,4 +87,23 @@ final class DemoAccountTests: XCTestCase {
         XCTAssertEqual(NumberFormat.dollars(account.available), "$1,879.96")
         XCTAssertEqual(account.positions.count, 4)
     }
+
+    /// The worked example: $1,950.14 less $70.18, plus $5.00. The reward sits above the open, belongs to no position
+    /// and leaves the open row as it was.
+    func testOpeningXRPPaysItsReward() throws {
+        let xrp = try XCTUnwrap(DemoData.market("XRP-USD"))
+        let preview = OrderPreview(
+            ticket: OrderTicket(market: xrp, direction: .long, leverage: 5), amount: 70, rules: DemoData.rules)
+        var account = DemoAccount()
+        let position = account.open(preview)
+        XCTAssertEqual(NumberFormat.dollars(account.available), "$1,884.96")
+        let reward = account.history[0]
+        XCTAssertEqual(reward.kind, .reward)
+        XCTAssertEqual(reward.note, "To available")
+        XCTAssertEqual(
+            reward.cash, LedgerRow(title: "Reward", detail: "XRP-USD", value: "+$5.00", note: "To available"))
+        XCTAssertEqual(account.history[1].cash?.value, "\u{2212}$70.18")
+        XCTAssertEqual(account.activity(positionID: position.id).count, 1)
+        XCTAssertEqual(account.paidRewards, ["XRP-USD"])
+    }
 }

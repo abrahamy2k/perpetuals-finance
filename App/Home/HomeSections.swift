@@ -46,7 +46,11 @@ struct RewardCard: View {
                 Text(reward.amountText)
                     .textStyle(.wideCardTitle)
                     .foregroundStyle(Color.textPrimary)
-                Text(reward.title)
+                // "Paid" is shorter than "Trade XRP": the card keeps the width of its condition at every text size,
+                // so neither it nor its neighbours move when a reward is paid.
+                Text(reward.condition)
+                    .hidden()
+                    .overlay(alignment: .leading) { Text(reward.title).fixedSize() }
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
             }
@@ -56,7 +60,10 @@ struct RewardCard: View {
         .padding(.trailing, Spacing.s16)
         .padding(.vertical, Spacing.s8)
         .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
-        .accessibilityElement(children: .combine)
+        // The label comes from the core: a paid card reads "Paid" on screen and keeps its market here.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(reward.accessibilityLabel)
+        .accessibilityIdentifier("home.reward.\(reward.ticker)")
     }
 }
 

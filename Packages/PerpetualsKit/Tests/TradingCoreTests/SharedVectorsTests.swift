@@ -72,6 +72,11 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runDemoAccount() }
     }
 
+    /// The Home rewards: which fills pay, which do not, once per card.
+    func testRewards() throws {
+        try run { $0.runRewards() }
+    }
+
     func testTicket() throws {
         try run { $0.runTicket() }
     }
@@ -100,18 +105,18 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAmountInput() }
     }
 
-    /// Brief 18: chip order, the Add margin preview, activity order and ownership, Auto close on the margin now,
+    /// Chip order, the Add margin preview, activity order and ownership, Auto close on the margin now,
     /// and the count aware and margin added copy.
     func testRound2() throws {
         try run { $0.runRound2() }
     }
 
-    /// Brief 19: pending writes, away events, Home delayed, the ticket side and the meter style.
+    /// Pending writes, away events, Home delayed, the ticket side and the meter style.
     func testCycle19() throws {
         try run { $0.runCycle19() }
     }
 
-    /// Brief 20: the cash ledger, history results, the P2 chart scale and the context panel.
+    /// The cash ledger, history results, the P2 chart scale and the context panel.
     func testCycle20() throws {
         try run { $0.runCycle20() }
     }

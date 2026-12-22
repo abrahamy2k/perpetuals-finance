@@ -2,7 +2,7 @@ import Foundation
 
 @testable import TradingCore
 
-/// Brief 20 sections: the cash ledger, history results, the P2 chart scale and the context panel.
+/// The cash ledger, history results, the P2 chart scale and the context panel.
 /// One cash ledger case: the Wallet row and available around it.
 struct CashCase {
     let move: CashMove?
@@ -91,7 +91,9 @@ extension VectorRunner {
         let lastMove: (DemoAccount) -> CashMove? = { $0.history.first?.cashMove }
         switch item["kind"].text {
         case "open":
-            account = DemoAccount(available: start, positions: [], history: [])
+            // The seeded opens came before the reward cards, so the row is read with no reward left to pay.
+            let cards = Set(HomeOverview.rewardOffers.map { "\($0.ticker)-USD" })
+            account = DemoAccount(available: start, positions: [], history: [], paidRewards: cards)
             account.open(accountPreview(inputs, kind: .market, price: inputs["entryPrice"].text))
             return CashCase(move: lastMove(account), before: start, after: account.available)
         case "limitPlaced":

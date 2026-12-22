@@ -315,7 +315,7 @@ final class HomeModel {
         return estimate
     }
 
-    /// Adds margin. The Add margin sheet shows its own result (proposal A), so it asks for no banner.
+    /// Adds margin. The Add margin sheet shows its own result, so it asks for no banner.
     @discardableResult
     func addMargin(positionID: String, amount: Decimal, announce: Bool = true) -> PositionSnapshot? {
         account.addMargin(positionID: positionID, amount: amount)
@@ -368,7 +368,7 @@ final class HomeModel {
         // Equity keeps what is reserved for orders and held while checking (flows.md §7).
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules,
-            reserved: account.reserved + account.held
+            reserved: account.reserved + account.held, paidRewards: account.paidRewards
         )
     }
 }

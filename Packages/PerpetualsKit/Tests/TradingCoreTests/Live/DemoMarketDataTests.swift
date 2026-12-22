@@ -25,8 +25,8 @@ final class DemoMarketDataTests: XCTestCase {
         let markets = await data.markets()
         XCTAssertEqual(markets.map(\.listing.baseAsset), LiveMarkets.catalogue.map(\.baseAsset))
         let ranked = LiveMarkets.gainersAndLosers(markets)
-        XCTAssertEqual(ranked.gainers.map(\.listing.baseAsset), ["SUI", "RAY", "NEAR"])
-        XCTAssertEqual(ranked.losers.map(\.listing.baseAsset), ["RENDER", "HIVE", "TIA"])
+        XCTAssertEqual(ranked.gainers.map(\.listing.baseAsset), ["SUI", "AVAX", "NEAR"])
+        XCTAssertEqual(ranked.losers.map(\.listing.baseAsset), ["RENDER", "LDO", "TIA"])
         let tia = await data.market("TIA-USD")
         XCTAssertEqual(tia.map { NumberFormat.price($0.markPrice) }, "$1.62")
     }

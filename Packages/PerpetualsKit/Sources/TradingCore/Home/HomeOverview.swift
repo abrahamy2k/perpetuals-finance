@@ -78,8 +78,16 @@ public struct HomeOverview: Hashable, Sendable {
     public struct Reward: Identifiable, Hashable, Sendable {
         public let ticker: String
         public let amountText: String
-        public let title: String
+        public let isPaid: Bool
+        /// What earns it: `Trade XRP`.
+        public var condition: String { "Trade \(ticker)" }
+        /// The condition, or `Paid` once the reward has been credited. The card stays either way.
+        public var title: String { isPaid ? "Paid" : condition }
         public var id: String { ticker }
+        /// `+5 USDC, Trade XRP`, or `+5 USDC, XRP, Paid`: a paid card keeps its market for VoiceOver.
+        public var accessibilityLabel: String {
+            isPaid ? "\(amountText), \(ticker), \(title)" : "\(amountText), \(title)"
+        }
     }
 
     public struct Banner: Hashable, Sendable {
@@ -111,12 +119,18 @@ public struct HomeOverview: Hashable, Sendable {
         ("XRP", 5), ("JUP", 10), ("ETH", 15), ("DOT", 10),
     ]
 
+    /// What the first position in a market pays, or `nil` when it has no card.
+    public static func rewardAmount(for symbol: String) -> Decimal? {
+        rewardOffers.first { "\($0.ticker)-USD" == symbol }.map { Decimal($0.amount) }
+    }
+
     public init(
         account: Account,
         positions: [Position],
         markets: [LiveMarket],
         rules: TradingRules,
         reserved: Decimal = 0,
+        paidRewards: Set<String> = [],
         riskRule: RiskRule = .standard
     ) {
         let bySymbol = Dictionary(markets.map { ($0.listing.symbol, $0) }, uniquingKeysWith: { first, _ in first })
@@ -147,7 +161,9 @@ public struct HomeOverview: Hashable, Sendable {
             }
 
         rewards = Self.rewardOffers.map { offer in
-            Reward(ticker: offer.ticker, amountText: "+\(offer.amount) USDC", title: "Trade \(offer.ticker)")
+            Reward(
+                ticker: offer.ticker, amountText: "+\(offer.amount) USDC",
+                isPaid: paidRewards.contains("\(offer.ticker)-USD"))
         }
         banner = Banner(
             ticker: "ETH",

@@ -49,6 +49,9 @@ public struct DemoAccount: Hashable, Sendable {
     public internal(set) var closed: [String: ClosedSummary] = [:]
     /// When each position opened, for telling two positions in one market apart.
     public private(set) var openedAt: [String: Date] = [:]
+    /// Markets whose Home reward has been paid, by symbol. Every card starts unpaid: the seeded ETH position and
+    /// XRP history predate the cards.
+    public private(set) var paidRewards: Set<String>
     private var sequence = 0
 
     /// Offsets of the seeded ledger from the visit (flows.md §7, v2.4): funding 1h, ETH open 26h, SOL open 48h,
@@ -98,9 +101,11 @@ public struct DemoAccount: Hashable, Sendable {
         positions: [Position] = DemoData.positions,
         orders: [LimitOrder] = [],
         history: [ActivityEntry] = DemoData.history,
+        paidRewards: Set<String> = [],
         now: Date = Date()
     ) {
         self.available = available
+        self.paidRewards = paidRewards
         self.positions = positions
         self.orders = orders
         for position in positions {
@@ -140,7 +145,8 @@ public struct DemoAccount: Hashable, Sendable {
         return "\(prefix)-\(sequence)"
     }
 
-    /// An opened position: margin and fee (in cents) leave available.
+    /// An opened position: margin and fee (in cents) leave available. Every fill comes through here (a market order,
+    /// a resting limit, an unknown order that resolves to filled), so the market's reward is paid here too.
     @discardableResult
     public mutating func open(_ preview: OrderPreview, id: String? = nil, fromLimit: Bool = false) -> Position {
         let position = Position(
@@ -172,7 +178,16 @@ public struct DemoAccount: Hashable, Sendable {
                     title: "Opened \(Self.base(preview.marketSymbol)) \(preview.direction.rawValue)",
                     amount: -(preview.margin + preview.fee.cents), note: CashMove.fee(preview.fee.cents))
         )
+        payReward(for: preview.marketSymbol)
         return position
+    }
+
+    /// The Home reward of a market, paid once on the first position opened in it while its card is unpaid: a step of
+    /// its own after the open and its fee. Closing, losing or liquidation never takes it back.
+    private mutating func payReward(for symbol: String) {
+        guard let amount = HomeOverview.rewardAmount(for: symbol), paidRewards.insert(symbol).inserted else { return }
+        available += amount
+        record(.reward, symbol: symbol, amount: amount, cash: .reward(amount))
     }
 
     /// A placed limit reserves its margin; the fee is charged at the fill.

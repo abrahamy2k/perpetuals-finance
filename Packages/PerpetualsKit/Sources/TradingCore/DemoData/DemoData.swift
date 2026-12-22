@@ -29,20 +29,21 @@ public enum DemoData {
     ]
 
     /// Every market of the product specification's demo dataset, in its order: the ten above plus the Home rewards,
-    /// banner and Top gainers and losers markets. The demo session walks all of them.
+    /// banner and Top gainers and losers markets. The demo session walks all of them, by position in this list.
+    /// Maximum leverage is a demo figure, not a venue's limit.
     public static let specMarkets: [Market] =
         markets + [
             market("JUP", "Jupiter", price: "0.5120", change: "0.0012", maxLeverage: 10),
             market("DOT", "Polkadot", price: "3.72", change: "-0.0115", maxLeverage: 25),
             market("BNB", "BNB", price: "812.52", change: "-0.0103", maxLeverage: 40),
-            market("OM", "MANTRA", price: "0.2700", change: "0.0180", maxLeverage: 10),
+            market("LINK", "Chainlink", price: "18.42", change: "0.0180", maxLeverage: 10),
             market("ARB", "Arbitrum", price: "0.4800", change: "0.0218", maxLeverage: 80),
             market("SUSHI", "Sushi", price: "0.8500", change: "0.0144", maxLeverage: 25),
             market("SUI", "Sui", price: "3.86", change: "0.1745", maxLeverage: 10),
-            market("RAY", "Raydium", price: "2.84", change: "0.1231", maxLeverage: 20),
+            market("AVAX", "Avalanche", price: "24.36", change: "0.1420", maxLeverage: 10),
             market("NEAR", "NEAR Protocol", price: "2.71", change: "0.1199", maxLeverage: 10),
             market("RENDER", "Render", price: "3.48", change: "-0.1567", maxLeverage: 10),
-            market("HIVE", "Hive", price: "0.2410", change: "-0.1491", maxLeverage: 5),
+            market("LDO", "Lido DAO", price: "1.12", change: "-0.1491", maxLeverage: 5),
             market("TIA", "Celestia", price: "1.62", change: "-0.1317", maxLeverage: 10),
         ]
 

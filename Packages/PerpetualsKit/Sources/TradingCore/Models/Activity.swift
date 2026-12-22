@@ -8,6 +8,8 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         case stopLoss(direction: Direction, leverage: Int, margin: Decimal, entryPrice: Decimal, exitPrice: Decimal)
         case funding
         case deposit
+        /// A Home reward credited to available, once per account and card. It carries its market and no position.
+        case reward
         /// Margin added to an open position. The amount is the margin moved, negative for available.
         case marginAdded(direction: Direction, leverage: Int)
         /// The mark reached the liquidation price: the margin is lost.

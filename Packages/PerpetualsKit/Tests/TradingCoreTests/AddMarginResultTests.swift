@@ -2,7 +2,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// Proposal A (approved 21 Dec 2026): the Add margin result shows the room coming back.
+/// The Add margin result shows the room coming back.
 final class AddMarginResultTests: XCTestCase {
     func testDOGECautionPlusFifty() throws {
         let doge = try XCTUnwrap(DemoData.positions.first { $0.id == "demo-doge-long" })

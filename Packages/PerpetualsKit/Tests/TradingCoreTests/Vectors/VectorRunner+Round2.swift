@@ -2,7 +2,7 @@ import Foundation
 
 @testable import TradingCore
 
-/// Brief 18 sections: chip order, the Add margin preview, activity order and ownership, return on the margin
+/// Chip order, the Add margin preview, activity order and ownership, return on the margin
 /// now for Auto close, and the count aware and margin added copy.
 extension VectorRunner {
     func runRound2() {

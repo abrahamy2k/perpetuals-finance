@@ -11,7 +11,7 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertEqual(home.safetyLine?.state, .caution)
     }
 
-    /// Danger moves DOGE to $0.2150 and keeps SOL's stop loss (flows.md §7, brief 18 item 14).
+    /// Danger moves DOGE to $0.2150 and keeps SOL's stop loss (flows.md §7).
     func testDangerAddsOneSafetyLineForDOGE() throws {
         let home = HomeOverview.demo(.danger)
         XCTAssertEqual(home.equityText, "$2,237.05")
@@ -61,9 +61,9 @@ final class HomeOverviewTests: XCTestCase {
 
     func testMoversComeFromTheTwentyTwoMarkets() {
         let home = HomeOverview.demo(.standard)
-        XCTAssertEqual(home.gainers.map(\.ticker), ["SUI", "RAY", "NEAR"])
-        XCTAssertEqual(home.gainers.map(\.changeText), ["+17.45%", "+12.31%", "+11.99%"])
-        XCTAssertEqual(home.losers.map(\.ticker), ["RENDER", "HIVE", "TIA"])
+        XCTAssertEqual(home.gainers.map(\.ticker), ["SUI", "AVAX", "NEAR"])
+        XCTAssertEqual(home.gainers.map(\.changeText), ["+17.45%", "+14.20%", "+11.99%"])
+        XCTAssertEqual(home.losers.map(\.ticker), ["RENDER", "LDO", "TIA"])
         XCTAssertEqual(home.losers.map(\.changeText), ["\u{2212}15.67%", "\u{2212}14.91%", "\u{2212}13.17%"])
         XCTAssertTrue(home.gainers.allSatisfy(\.isGain))
         XCTAssertFalse(home.losers.contains(where: \.isGain))
@@ -81,8 +81,27 @@ final class HomeOverviewTests: XCTestCase {
         let home = HomeOverview.demo(.standard)
         XCTAssertEqual(home.rewards.map(\.amountText), ["+5 USDC", "+10 USDC", "+15 USDC", "+10 USDC"])
         XCTAssertEqual(home.rewards.map(\.title), ["Trade XRP", "Trade JUP", "Trade ETH", "Trade DOT"])
+        XCTAssertEqual(home.rewards.first?.accessibilityLabel, "+5 USDC, Trade XRP")
         XCTAssertEqual(home.banner.title, "Trade ETH perpetuals")
         XCTAssertEqual(home.banner.body, "Long or short ETH-USD from $10 of margin.")
+    }
+
+    func testAPaidCardKeepsItsAmountAndItsMarketInTheLabel() {
+        let home = HomeOverview(
+            account: DemoData.account, positions: DemoData.positions, markets: HomeOverview.demoMarkets(.standard),
+            rules: DemoData.rules, paidRewards: ["XRP-USD"]
+        )
+        XCTAssertEqual(home.rewards.map(\.title), ["Paid", "Trade JUP", "Trade ETH", "Trade DOT"])
+        XCTAssertEqual(home.rewards.first?.amountText, "+5 USDC")
+        XCTAssertEqual(home.rewards.first?.accessibilityLabel, "+5 USDC, XRP, Paid")
+    }
+
+    /// New trade's Top movers from the listing, SOL and ETH left out as recent.
+    func testPickerTopMovers() {
+        let markets = HomeOverview.demoMarkets(.standard)
+            .map { (ticker: $0.listing.baseAsset, change: $0.change24h) }
+        XCTAssertEqual(
+            TradeDemo.topMovers(markets, excluding: TradeDemo.recent), ["SUI", "RENDER", "LDO", "AVAX"])
     }
 
     func testFlatChangeHasNoColour() {

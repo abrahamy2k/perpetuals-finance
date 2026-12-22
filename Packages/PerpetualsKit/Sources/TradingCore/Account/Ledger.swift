@@ -24,7 +24,7 @@ extension ActivityEntry {
         switch kind {
         case .opened: "Margin \(NumberFormat.dollars(amount))"
         case .closed, .stopLoss, .autoClosed: "After fees"
-        case .deposit: "To available"
+        case .deposit, .reward: "To available"
         case .sent: "Incl. \(NumberFormat.dollars(SendRules.networkFee)) fee"
         case .marginAdded: "To position"
         case .liquidated: "Margin lost"

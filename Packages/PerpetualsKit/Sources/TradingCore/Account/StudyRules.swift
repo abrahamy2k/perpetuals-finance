@@ -172,7 +172,7 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     }
 }
 
-/// The Add margin result (flows.md §5 F; proposal A, approved 21 Dec 2026): the room coming back on one line,
+/// The Add margin result (flows.md §5 F): the room coming back on one line,
 /// "4.3% → 6.9% to liquidation", each figure in its state's style, then the headline, the rows and the note.
 public struct AddMarginResultCopy: Hashable, Sendable {
     public let beforeFigure: String
