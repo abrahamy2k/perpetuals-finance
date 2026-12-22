@@ -43,7 +43,7 @@ The app opens on the splash and goes on to Home on the demo account, with a bala
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 303 tests. Every one of the 645 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
+* **On every push, on Linux:** `TradingCore` and its 305 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
 * **On macOS, when a pull request opens or by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
@@ -184,7 +184,7 @@ The captures the UI tests keep (142): `chart-ax5`, `chart-market-1d`, `chart-mar
 
 ## Shared test vectors
 
-The Swift core here and the TypeScript core of the web demo carry the same file of expectations, `test-vectors.json` (version 2, 645 cases), so neither can drift from the other unnoticed. It is generated from the product specification, whose figures a script checks. The `source` block names the specification, that script and the generator with their SHA-256; they are not published. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core here and the TypeScript core of the web demo carry the same file of expectations, `test-vectors.json` (version 2, 678 cases), so neither can drift from the other unnoticed. It is generated from the product specification, whose figures a script checks. The `source` block names the specification, that script and the generator with their SHA-256; they are not published. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.

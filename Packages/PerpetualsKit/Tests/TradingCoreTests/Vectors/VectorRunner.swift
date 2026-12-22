@@ -201,5 +201,7 @@ final class VectorRunner {
         runAmountInput()
         runFeed()
         runLive()
+        runLiveSeed()
+        runVenueStates()
     }
 }

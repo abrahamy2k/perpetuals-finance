@@ -129,12 +129,16 @@ public enum DemoData {
             title: title, amount: trade.margin + legs.gross - legs.closeFee, note: CashMove.after(legs.closeFee))
     }
 
-    public static var history: [ActivityEntry] {
-        let fee = rules.feeRate
+    public static var history: [ActivityEntry] { history(positions: positions, feeRate: rules.feeRate) }
+
+    /// The six rows from before the visit. Their amounts come from size and fee, so they are right under any rules;
+    /// XRP and TRX keep the move of their trade.
+    static func history(positions: [Position], feeRate fee: Decimal) -> [ActivityEntry] {
+        func entry(_ id: String) -> Decimal { positions.first { $0.id == id }?.entryPrice ?? 0 }
         return [
             ActivityEntry(
                 id: "demo-activity-1",
-                kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")),
+                kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: entry("demo-sol-long")),
                 marketSymbol: "SOL-USD",
                 amount: 70,
                 positionID: "demo-sol-long",
@@ -142,7 +146,7 @@ public enum DemoData {
             ),
             ActivityEntry(
                 id: "demo-activity-2",
-                kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50")),
+                kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: entry("demo-eth-short")),
                 marketSymbol: "ETH-USD",
                 amount: 150,
                 positionID: "demo-eth-short",

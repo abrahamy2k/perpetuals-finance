@@ -18,7 +18,7 @@ let package = Package(
         .library(name: "DesignSystem", targets: ["DesignSystem"]),
     ],
     targets: [
-        .target(name: "TradingCore", swiftSettings: strictConcurrency),
+        .target(name: "TradingCore", resources: [.process("Resources")], swiftSettings: strictConcurrency),
         .target(
             name: "DesignSystem",
             resources: [.process("Resources")],

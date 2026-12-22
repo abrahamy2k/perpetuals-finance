@@ -129,6 +129,16 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runLive() }
     }
 
+    /// The example positions, placed around a price under the venue's rules.
+    func testLiveSeed() throws {
+        try run { $0.runLiveSeed() }
+    }
+
+    /// Where the states start under each of the venue's maximums, and Add margin on them.
+    func testVenueStates() throws {
+        try run { $0.runVenueStates() }
+    }
+
     func testOrderIsSentWithTheSlippageLimit() throws {
         let runner = try VectorRunner(asserting: true)
         let flow = OrderFlow()
