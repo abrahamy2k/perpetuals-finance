@@ -31,23 +31,43 @@ struct AddMarginSheet: View {
         )
     }
 
+    /// One sheet for the form and the result: the content cross fades in place and the system moves the height.
     var body: some View {
-        if let added {
-            AddedMarginResult(added: added, done: cancel)
-                .padding(.horizontal, Spacing.s16)
-                .padding(.top, Spacing.s24)
-                .padding(.bottom, Spacing.s8)
-                .presentationDetents([.medium, .large])
-                .sheetMaterial()
-                .presentationCornerRadius(Radius.sheet)
-        } else {
-            form
+        ZStack(alignment: .top) {
+            if let added {
+                AddedMarginResult(added: added, done: cancel)
+                    .padding(.horizontal, Spacing.s16)
+                    .padding(.top, Spacing.s24)
+                    .padding(.bottom, Spacing.s8)
+                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                    .transition(crossFade)
+            } else {
+                form.transition(crossFade)
+            }
         }
+        .presentationDetents(detents)
+        .sheetMaterial()
+        .presentationCornerRadius(Radius.sheet)
+    }
+
+    private var detents: Set<PresentationDetent> {
+        if added != nil { return [.medium, .large] }
+        return [typeSize.isAccessibilitySize ? .large : .height(contentHeight)]
+    }
+
+    /// The form leaves in 160 ms, then the result arrives in 200 ms.
+    private var crossFade: AnyTransition {
+        .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: 0.2).delay(0.16)),
+            removal: .opacity.animation(.easeOut(duration: 0.16)))
     }
 
     private func apply(_ amount: Decimal) {
         let before = position.snapshot(markPrice: markPrice, rules: DemoData.rules)
-        if let after = confirm(amount) { added = AddedMargin(amount: amount, before: before, after: after) }
+        guard let after = confirm(amount) else { return }
+        withAnimation(.easeOut(duration: 0.36)) {
+            added = AddedMargin(amount: amount, before: before, after: after)
+        }
     }
 
     private var form: some View {
@@ -118,9 +138,6 @@ struct AddMarginSheet: View {
             contentHeight = ceil($0 / 4) * 4
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .sheetMaterial()
-        .presentationCornerRadius(Radius.sheet)
         .onDisappear { write?.detach() }
     }
 
@@ -314,68 +331,5 @@ private struct StateChangeRow: View {
             Text(text)
         }
         .foregroundStyle(MeterLine.color(state, danger: dangerColor))
-    }
-}
-
-struct AddedMargin: Equatable {
-    let amount: Decimal
-    let before: PositionSnapshot
-    let after: PositionSnapshot
-}
-
-/// P4 Added (Figma 1737:11650, proposal A): the room coming back, confirmed in the type. "4.3% → 6.9% to
-/// liquidation": the before figure in its state style and text/secondary (the past), the after figure in
-/// text/primary stepping once from the before style to its own on arrival. Then the headline, the rows and the note.
-private struct AddedMarginResult: View {
-    let added: AddedMargin
-    let done: () -> Void
-
-    @State private var arrived = false
-
-    var body: some View {
-        let copy = AddMarginResultCopy(amount: added.amount, before: added.before, after: added.after)
-        VStack(spacing: Spacing.s16) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.brandAccentSoft)
-                .frame(width: 52, height: 52)
-                .background(Color.surfaceGlass, in: Circle())
-                .accessibilityHidden(true)
-            Text(copy.headline)
-                .textStyle(.brandButton)
-                .foregroundStyle(Color.textPrimary)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("addMargin.result")
-            // The after figure at display size (40 pt, capped at 64) in its state width; the before figure smaller
-            // and grey, the past.
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state, color: .textSecondary)
-                Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                DistanceFigure(
-                    text: copy.afterFigure,
-                    state: arrived ? added.after.assessment.state : added.before.assessment.state,
-                    size: .display)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            .lineLimit(1)
-            .minimumScaleFactor(0.8)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
-            .accessibilityIdentifier("addMargin.change")
-            VStack(spacing: Spacing.s12) {
-                FigureRow(label: "Margin", value: copy.marginRow)
-                FigureRow(label: "Leverage", value: copy.leverageRow)
-                FigureRow(label: "State", value: copy.stateRow)
-            }
-            Text(copy.note)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Done", action: done)
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("addMargin.done")
-        }
-        .onAppear { arrived = true }
     }
 }
