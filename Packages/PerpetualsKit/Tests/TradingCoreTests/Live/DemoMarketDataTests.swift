@@ -25,15 +25,16 @@ final class DemoMarketDataTests: XCTestCase {
         let markets = await data.markets()
         XCTAssertEqual(markets.map(\.listing.baseAsset), LiveMarkets.catalogue.map(\.baseAsset))
         let ranked = LiveMarkets.gainersAndLosers(markets)
-        XCTAssertEqual(ranked.gainers.map(\.listing.baseAsset), ["POLS", "RAY", "MINA"])
-        XCTAssertEqual(ranked.losers.map(\.listing.baseAsset), ["RARI", "HIVE", "FUN"])
-        let fun = await data.market("FUN-USD")
-        XCTAssertEqual(fun.map { NumberFormat.price($0.markPrice) }, "$0.004120")
+        XCTAssertEqual(ranked.gainers.map(\.listing.baseAsset), ["SUI", "AVAX", "NEAR"])
+        XCTAssertEqual(ranked.losers.map(\.listing.baseAsset), ["RENDER", "LDO", "TIA"])
+        let tia = await data.market("TIA-USD")
+        XCTAssertEqual(tia.map { NumberFormat.price($0.markPrice) }, "$1.62")
     }
 
     func testEveryDemoMarketCanBeLookedUp() {
         XCTAssertEqual(DemoData.specMarkets.compactMap { DemoData.market($0.symbol) }.count, 22)
-        XCTAssertEqual(DemoData.market("POLS-USD")?.price, .exact("0.4127"))
+        XCTAssertEqual(DemoData.market("SUI-USD")?.price, .exact("3.86"))
+        XCTAssertNil(DemoData.market("POLS-USD"))
         XCTAssertNil(DemoData.market("HYPE-USD"))
     }
 

@@ -126,6 +126,110 @@ extension TextStyleToken {
     )
 }
 
+// MARK: - Wide and Brand (Home v7)
+
+/// Text styles of the Home v7 library. Wide styles (`wdth` 125) are what you read; Brand styles
+/// (`wdth` 100) are what you press. Tracking is the Figma pixel value as a percentage of the size.
+extension TextStyleToken {
+    public static let wideBalance = TextStyleToken(
+        size: 44, lineHeight: 52, width: 125, weight: 480,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let wideLabel = TextStyleToken(
+        size: 14, lineHeight: 18, width: 125, weight: 450, trackingPercent: 0.15 / 14 * 100,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideSection = TextStyleToken(
+        size: 16, lineHeight: 20, width: 125, weight: 550, trackingPercent: 0.8 / 16 * 100,
+        relativeTo: .headline, maximumSize: 36
+    )
+    public static let wideCardTitle = TextStyleToken(
+        size: 14, lineHeight: 18, width: 125, weight: 550, trackingPercent: 0.1 / 14 * 100,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideCaption = TextStyleToken(
+        size: 13, lineHeight: 16, width: 125, weight: 450, trackingPercent: 0.15 / 13 * 100,
+        relativeTo: .footnote, maximumSize: 30
+    )
+    public static let wideTicker = TextStyleToken(
+        size: 16, lineHeight: 20, width: 125, weight: 550, trackingPercent: 0.2 / 16 * 100,
+        relativeTo: .callout, maximumSize: 36
+    )
+    public static let wideChange = TextStyleToken(
+        size: 12, lineHeight: 16, width: 125, weight: 480, trackingPercent: 0.1 / 12 * 100,
+        usesTabularFigures: true, relativeTo: .caption, maximumSize: 28
+    )
+    public static let widePrice = TextStyleToken(
+        size: 15, lineHeight: 20, width: 125, weight: 480,
+        usesTabularFigures: true, relativeTo: .subheadline, maximumSize: 34
+    )
+    public static let wideBanner = TextStyleToken(
+        size: 17, lineHeight: 22, width: 125, weight: 550, trackingPercent: 0.1 / 17 * 100,
+        relativeTo: .headline, maximumSize: 38
+    )
+    public static let labelTag = TextStyleToken(
+        size: 11, lineHeight: 14, width: 125, weight: 600, trackingPercent: 0.2 / 11 * 100,
+        relativeTo: .caption2, maximumSize: 24
+    )
+    public static let brandTabLabel = TextStyleToken(
+        size: 11, lineHeight: 12, width: 100, weight: 600,
+        relativeTo: .caption2, maximumSize: 16
+    )
+    /// The leverage value in the Leverage sheet.
+    public static let wideLeverage = TextStyleToken(
+        size: 40, lineHeight: 44, width: 125, weight: 600,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    /// Distance/Full: the distance figure steps narrower and heavier as risk rises (Safe, Caution, Danger).
+    public static let distanceFullSafe = TextStyleToken(
+        size: 20, lineHeight: 24, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
+    public static let distanceFullCaution = TextStyleToken(
+        size: 20, lineHeight: 24, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
+    public static let distanceFullDanger = TextStyleToken(
+        size: 20, lineHeight: 24, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
+    )
+    /// Distance/Display: the position's figure on P2, in the same three width steps.
+    public static let distanceDisplaySafe = TextStyleToken(
+        size: 40, lineHeight: 44, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let distanceDisplayCaution = TextStyleToken(
+        size: 40, lineHeight: 44, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let distanceDisplayDanger = TextStyleToken(
+        size: 40, lineHeight: 44, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.
+    public static let keypadDigit = TextStyleToken(
+        size: 28, lineHeight: 32, width: 100, weight: 400,
+        usesTabularFigures: true, relativeTo: .title2, maximumSize: 28
+    )
+    public static let keypadLetters = TextStyleToken(
+        size: 10, lineHeight: 12, width: 100, weight: 600, trackingPercent: 15,
+        relativeTo: .caption2, maximumSize: 10
+    )
+    /// Buttons: normal width, because what you press is not wide.
+    public static let brandButton = TextStyleToken(
+        size: 17, lineHeight: 22, width: 100, weight: 600,
+        relativeTo: .headline, maximumSize: 34
+    )
+    public static let brandSheetTitle = TextStyleToken(
+        size: 17, lineHeight: 22, width: 100, weight: 600,
+        relativeTo: .headline, maximumSize: 34
+    )
+    public static let brandLink = TextStyleToken(
+        size: 15, lineHeight: 20, width: 100, weight: 600,
+        relativeTo: .subheadline, maximumSize: 34
+    )
+}
+
 // MARK: - Font
 
 /// The bundled Archivo variable font (SIL Open Font License 1.1).

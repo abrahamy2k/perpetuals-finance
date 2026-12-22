@@ -110,7 +110,11 @@ public struct PositionSnapshot: Hashable, Sendable {
         let share = min(max(share, 0), 1)
         let keep = 1 - share
         let gross = unrealisedPnL * share
-        let fee = TradingMath.fee(notional: quantity * share * markPrice, rate: rules.feeRate)
+        // The closed notional from the size, multiplying before dividing so exact results stay exact:
+        // S × c × K ÷ P equals Q × c × K without the repeating quantity (an open and a close at one price pay
+        // equal fees).
+        let notional = position.entryPrice > 0 ? position.size * share * markPrice / position.entryPrice : 0
+        let fee = TradingMath.fee(notional: notional, rate: rules.feeRate)
         let net = gross - fee
         return CloseEstimate(
             share: share,
@@ -121,7 +125,8 @@ public struct PositionSnapshot: Hashable, Sendable {
             remaining: CloseEstimate.Remaining(
                 margin: position.margin * keep, size: position.size * keep, quantity: quantity * keep
             ),
-            liquidationPrice: liquidationPrice
+            liquidationPrice: liquidationPrice,
+            openFee: TradingMath.fee(notional: position.size * share, rate: rules.feeRate)
         )
     }
 }
@@ -142,11 +147,40 @@ public struct CloseEstimate: Hashable, Sendable {
     }
 
     public let share: Decimal
+    /// What a close puts back in available, each leg in cents (flows.md §7 v2.6 cash ledger): the closed margin,
+    /// plus the gross result, minus the close fee. `+$134.77` for XRP ($100.00 + $35.29 − $0.52).
+    public var cashBack: Decimal {
+        (returnedToAvailable - netPnL).cents + grossPnL.cents - fee.cents
+    }
+
+    /// The one result after fees of a close (flows.md §7 v2.6): gross − close fee − the open fee of the closed
+    /// share, each in cents, so it is the sum of the position's cash rows. SOL 50% at $187.01: +$4.24; in full +$8.49.
+    /// The Close sheet row and button, the history row and the closed summary all read this.
+    public var resultAfterFees: Decimal {
+        grossPnL.cents - fee.cents - openFee.cents
+    }
+
+    /// The Close sheet's fees row, so the sheet adds up (gross − fees = result after fees): the close fee now plus
+    /// the closed share of the open fee, each in cents. SOL 50%: $0.09 + $0.09 = $0.18.
+    public var feesOpenAndClose: Decimal { fee.cents + openFee.cents }
+    public static let feesLabel = "Fees, open and close"
+
+    /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
+    public var confirmTitle: String {
+        "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
+    }
+
+    /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.
+    public var feeCents: Decimal { fee.cents }
+
     /// `c × PnL`, before the closing fee.
     public let grossPnL: Decimal
     /// `f × c × Q × K`: the fee on the closed quantity at the exit price.
     public let fee: Decimal
+    /// Gross minus the close fee, exact. Not the result after fees: that also carries the open fee.
     public let netPnL: Decimal
+    /// The open fee paid on the closed share when the position opened, `f × c × S`.
+    public let openFee: Decimal
     /// The closed share of the margin plus the net result.
     public let returnedToAvailable: Decimal
     public let remaining: Remaining
@@ -159,8 +193,10 @@ public struct CloseEstimate: Hashable, Sendable {
         netPnL: Decimal,
         returnedToAvailable: Decimal,
         remaining: Remaining,
-        liquidationPrice: Decimal
+        liquidationPrice: Decimal,
+        openFee: Decimal = 0
     ) {
+        self.openFee = openFee
         self.share = share
         self.grossPnL = grossPnL
         self.fee = fee

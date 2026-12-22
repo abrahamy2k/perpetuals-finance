@@ -183,7 +183,26 @@ public enum TradingMath {
         }
     }
 
-    /// Result of a closed trade after both fees: `f × S` on open, `f × Q × exit` on close.
+    /// A closed trade's legs in cents (flows.md §7 v2.6): the gross result, the open fee and the close fee, each
+    /// rounded on its own, as each moved available. The result after fees is their sum: XRP +$34.27, TRX −$5.65.
+    public static func cashLegs(_ trade: ClosedTrade, feeRate: Decimal) -> CashLegs {
+        let openSize = size(margin: trade.margin, leverage: trade.leverage)
+        let units = quantity(size: openSize, price: trade.entryPrice)
+        let gross = unrealisedPnL(
+            direction: trade.direction, quantity: units, entryPrice: trade.entryPrice, markPrice: trade.exitPrice)
+        return CashLegs(
+            gross: gross.cents, openFee: fee(notional: openSize, rate: feeRate).cents,
+            closeFee: fee(notional: units * trade.exitPrice, rate: feeRate).cents
+        )
+    }
+
+    /// The result after both fees, from the legs in cents.
+    public static func realisedResult(_ trade: ClosedTrade, feeRate: Decimal) -> Decimal {
+        let legs = cashLegs(trade, feeRate: feeRate)
+        return legs.gross - legs.openFee - legs.closeFee
+    }
+
+    /// Result of a closed trade after both fees, exact: `f × S` on open, `f × Q × exit` on close.
     public static func realisedPnL(_ trade: ClosedTrade, feeRate: Decimal) -> Decimal {
         let openSize = size(margin: trade.margin, leverage: trade.leverage)
         let units = quantity(size: openSize, price: trade.entryPrice)
@@ -229,4 +248,11 @@ public struct ClosedTrade: Hashable, Sendable {
         self.entryPrice = entryPrice
         self.exitPrice = exitPrice
     }
+}
+
+/// A closed trade's legs in cents: the gross result, the open fee and the close fee.
+public struct CashLegs: Hashable, Sendable {
+    public let gross: Decimal
+    public let openFee: Decimal
+    public let closeFee: Decimal
 }

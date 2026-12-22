@@ -26,6 +26,12 @@ public enum AddMarginState: Hashable, Sendable {
         return []
     }
 
+    /// `You can add up to $280.00. Margin cannot be more than the $350.00 size.`
+    public static func aboveSizeText(maximum: Decimal, size: Decimal) -> String {
+        "You can add up to \(NumberFormat.dollars(maximum)). "
+            + "Margin cannot be more than the \(NumberFormat.dollars(size)) size."
+    }
+
     /// Evaluates adding `amount` to a position at the current mark price.
     public static func evaluate(
         _ position: Position,

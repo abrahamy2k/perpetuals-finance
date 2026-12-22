@@ -1,12 +1,13 @@
 import SwiftUI
 
-/// Entry point. The interface is built once the design is approved; until then the app
-/// launches to an empty window and exists so the stack, signing and CI can be proven.
+/// Entry point. Home opens on the demo account with a balance; the other screens follow in the build order.
 @main
 struct PerpetualsApp: App {
+    private let configuration = LaunchConfiguration(arguments: ProcessInfo.processInfo.arguments)
+
     var body: some Scene {
         WindowGroup {
-            EmptyView()
+            RootView(configuration: configuration)
         }
     }
 }

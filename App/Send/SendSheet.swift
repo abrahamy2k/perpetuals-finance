@@ -1,0 +1,216 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// The Send USDC sheet: Amount, Address and Review on fitted detents (Figma 1667:8508).
+struct SendSheet: View {
+    @Bindable var model: SendModel
+    let close: () -> Void
+    let finished: (SendOutcome, SendQuote) -> Void
+
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var detent: PresentationDetent {
+        if typeSize.isAccessibilitySize { return .large }
+        switch model.step {
+        case .amount: return .height(590)
+        case .address: return .height(model.addressState == .empty ? 470 : 500)
+        // Taller by the notice when the balance falls below the send.
+        case .review: return .height(model.canSend ? 520 : 584)
+        }
+    }
+
+    var body: some View {
+        VStack(spacing: Spacing.s24) {
+            SheetHeader(title: model.step == .review ? "Review send" : "Send USDC", close: close)
+            switch model.step {
+            case .amount: SendAmountStep(model: model)
+            case .address: SendAddressStep(model: model)
+            case .review: SendReviewStep(model: model, finished: finished)
+            }
+        }
+        .padding(.horizontal, Spacing.s16)
+        .padding(.top, Spacing.s16)
+        .padding(.bottom, Spacing.s8)
+        .frame(maxHeight: .infinity, alignment: .top)
+        .animation(.snappy, value: model.step)
+        .presentationDetents([detent])
+        .sheetMaterial()
+        .presentationCornerRadius(Radius.sheet)
+        .interactiveDismissDisabled(model.isSending)
+    }
+}
+
+// MARK: - Amount
+
+private struct SendAmountStep: View {
+    let model: SendModel
+
+    var body: some View {
+        VStack(spacing: Spacing.s16) {
+            VStack(spacing: Spacing.s4) {
+                Text(model.input.display)
+                    .textStyle(.wideBalance)
+                    .foregroundStyle(Color.textPrimary)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.5)
+                    .contentTransition(.numericText())
+                    .accessibilityLabel("Amount, \(model.input.display)")
+                    .accessibilityIdentifier("send.amount")
+                Text("\(NumberFormat.dollars(model.available)) available")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
+                    .accessibilityIdentifier("send.available")
+            }
+
+            Button(action: model.selectMax) {
+                Text("Max")
+                    .textStyle(.labelChip)
+                    .foregroundStyle(model.isMaxSelected ? Color.bgCanvas : Color.textPrimary)
+                    .padding(.horizontal, Spacing.s16)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(model.isMaxSelected ? Color.brandAccentSoft : Color.fillSecondary))
+                    .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(model.isMaxSelected ? .isSelected : [])
+
+            if model.isMaxSelected {
+                Text("\(NumberFormat.dollars(SendRules.networkFee)) network fee comes out of your available balance.")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondary)
+                    .multilineTextAlignment(.center)
+            } else if let message = model.amountState.message(available: model.available) {
+                Label {
+                    Text(message).fixedSize(horizontal: false, vertical: true)
+                } icon: {
+                    Image(systemName: "info.circle")
+                }
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textPrimary)
+                .padding(Spacing.s12)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+                .accessibilityIdentifier("send.amount.message")
+            }
+
+            Button("Continue", action: model.continueFromAmount)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(!model.amountState.canContinue)
+                .padding(.top, Spacing.s8)
+
+            Spacer(minLength: 0)
+            Keypad(press: model.press)
+        }
+    }
+}
+
+// MARK: - Address
+
+private struct SendAddressStep: View {
+    @Bindable var model: SendModel
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: Spacing.s16) {
+            Text("\(model.input.value.map { NumberFormat.dollars($0) } ?? "") \u{00B7} \(SendRules.network)")
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textPrimary)
+                .frame(maxWidth: .infinity)
+
+            AddressField(text: $model.addressText, state: model.addressState)
+
+            Text(
+                "Arbitrum is the network this USDC moves on. Send only to an address that accepts USDC on Arbitrum, "
+                    + "or the funds can be lost. Sends cannot be reversed."
+            )
+            .textStyle(.wideLabel)
+            .foregroundStyle(Color.textSecondary)
+            .fixedSize(horizontal: false, vertical: true)
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+
+            Spacer(minLength: 0)
+            if let notice = model.duplicateNotice {
+                InlineNotice(text: notice, identifier: "send.duplicate")
+            }
+            Button("Continue", action: model.continueFromAddress)
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(model.addressState.address == nil || model.duplicateNotice != nil)
+        }
+    }
+}
+
+// MARK: - Review
+
+private struct SendReviewStep: View {
+    let model: SendModel
+    @Environment(\.pricesStale) private var stale
+    let finished: (SendOutcome, SendQuote) -> Void
+
+    @State private var showsFullAddress = false
+
+    var body: some View {
+        if let quote = model.quote {
+            VStack(spacing: Spacing.s16) {
+                VStack(spacing: Spacing.s4) {
+                    Text(NumberFormat.wholeOrCents(quote.amount))
+                        .textStyle(.wideBalance)
+                        .foregroundStyle(Color.textPrimary)
+                    Text(SendRules.network)
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                }
+                .accessibilityElement(children: .combine)
+
+                VStack(spacing: Spacing.s12) {
+                    FigureRow(label: "Amount", value: NumberFormat.dollars(quote.amount))
+                    FigureRow(label: "Network fee", value: NumberFormat.dollars(quote.fee))
+                    FigureRow(label: "To", value: showsFullAddress ? quote.address.text : quote.address.short)
+                        .onLongPressGesture(minimumDuration: 0.3) { showsFullAddress.toggle() }
+                        .accessibilityValue(quote.address.text)
+                        .accessibilityHint("Hold to see the address in full")
+                    FigureRow(label: "Network", value: SendRules.network)
+                    FigureRow(label: "Total", value: NumberFormat.dollars(quote.total))
+                }
+                .padding(Spacing.s16)
+                .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+
+                if !showsFullAddress {
+                    Text("Hold the address to see it in full.")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
+                        .multilineTextAlignment(.center)
+                }
+
+                Spacer(minLength: 0)
+                // The balance fell below this send while it was open: the same line as on the amount.
+                if !model.canSend, !model.isSending, let message = model.amountState.message(available: model.available)
+                {
+                    InlineNotice(text: message, identifier: "send.review.message")
+                }
+                Button {
+                    Task {
+                        if let outcome = await model.send() { finished(outcome, quote) }
+                    }
+                } label: {
+                    if model.isSending {
+                        HStack(spacing: Spacing.s8) {
+                            ProgressView().tint(Color.textPrimary)
+                            Text("Sending\u{2026}")
+                        }
+                    } else {
+                        Text(quote.sendTitle)
+                    }
+                }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled((stale || !model.canSend) && !model.isSending)
+                .allowsHitTesting(!model.isSending)
+                .accessibilityIdentifier("send.submit")
+                if stale && !model.isSending { WritesPausedLine() }
+            }
+        }
+    }
+}

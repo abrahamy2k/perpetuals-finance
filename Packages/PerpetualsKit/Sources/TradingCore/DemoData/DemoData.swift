@@ -8,6 +8,9 @@ import Foundation
 public enum DemoData {
     public static let label = "Demo data"
 
+    /// The demo walk's seed, shared with the web demo (flows.md §7).
+    public static let seed: UInt64 = 7
+
     public static let rules = TradingRules.demo
 
     public static let account = Account(available: .exact("1950.14"))
@@ -26,21 +29,22 @@ public enum DemoData {
     ]
 
     /// Every market of the product specification's demo dataset, in its order: the ten above plus the Home rewards,
-    /// banner and Top gainers and losers markets. The demo session walks all of them.
+    /// banner and Top gainers and losers markets. The demo session walks all of them, by position in this list.
+    /// Maximum leverage is a demo figure, not a venue's limit.
     public static let specMarkets: [Market] =
         markets + [
             market("JUP", "Jupiter", price: "0.5120", change: "0.0012", maxLeverage: 10),
             market("DOT", "Polkadot", price: "3.72", change: "-0.0115", maxLeverage: 25),
             market("BNB", "BNB", price: "812.52", change: "-0.0103", maxLeverage: 40),
-            market("OM", "MANTRA", price: "0.2700", change: "0.0180", maxLeverage: 10),
+            market("LINK", "Chainlink", price: "18.42", change: "0.0180", maxLeverage: 10),
             market("ARB", "Arbitrum", price: "0.4800", change: "0.0218", maxLeverage: 80),
             market("SUSHI", "Sushi", price: "0.8500", change: "0.0144", maxLeverage: 25),
-            market("POLS", "Polkastarter", price: "0.4127", change: "0.1745", maxLeverage: 10),
-            market("RAY", "Raydium", price: "2.84", change: "0.1231", maxLeverage: 20),
-            market("MINA", "Mina", price: "0.5536", change: "0.1199", maxLeverage: 10),
-            market("RARI", "Rarible", price: "1.62", change: "-0.1567", maxLeverage: 5),
-            market("HIVE", "Hive", price: "0.2410", change: "-0.1491", maxLeverage: 5),
-            market("FUN", "FUNToken", price: "0.004120", change: "-0.1317", maxLeverage: 5),
+            market("SUI", "Sui", price: "3.86", change: "0.1745", maxLeverage: 10),
+            market("AVAX", "Avalanche", price: "24.36", change: "0.1420", maxLeverage: 10),
+            market("NEAR", "NEAR Protocol", price: "2.71", change: "0.1199", maxLeverage: 10),
+            market("RENDER", "Render", price: "3.48", change: "-0.1567", maxLeverage: 10),
+            market("LDO", "Lido DAO", price: "1.12", change: "-0.1491", maxLeverage: 5),
+            market("TIA", "Celestia", price: "1.62", change: "-0.1317", maxLeverage: 10),
         ]
 
     /// A market of the demo dataset by symbol, among all 22.
@@ -104,6 +108,27 @@ public enum DemoData {
     static let xrpClosedMargin: Decimal = 100
     static let trxStoppedMargin: Decimal = 50
 
+    static let xrpTrade = ClosedTrade(
+        direction: .long, margin: xrpClosedMargin, leverage: 10, entryPrice: .exact("3.40"), exitPrice: .exact("3.52"))
+    static let trxTrade = ClosedTrade(
+        direction: .short, margin: trxStoppedMargin, leverage: 5, entryPrice: .exact("0.3340"),
+        exitPrice: .exact("0.3412"))
+
+    /// `Opened SOL long · −$70.18 · Incl. $0.18 fee`: margin plus the open fee in cents.
+    static func openCash(
+        _ base: String, margin: Decimal, size: Decimal, fee rate: Decimal, direction: Direction = .long
+    ) -> CashMove {
+        let fee = TradingMath.fee(notional: size, rate: rate).cents
+        return CashMove(title: "Opened \(base) \(direction.rawValue)", amount: -(margin + fee), note: CashMove.fee(fee))
+    }
+
+    /// `Margin and result back · +$134.77 · After $0.52 fee`: margin + gross − close fee, each in cents.
+    static func closeCash(_ title: String, _ trade: ClosedTrade, fee rate: Decimal) -> CashMove {
+        let legs = TradingMath.cashLegs(trade, feeRate: rate)
+        return CashMove(
+            title: title, amount: trade.margin + legs.gross - legs.closeFee, note: CashMove.after(legs.closeFee))
+    }
+
     public static var history: [ActivityEntry] {
         let fee = rules.feeRate
         return [
@@ -111,13 +136,17 @@ public enum DemoData {
                 id: "demo-activity-1",
                 kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")),
                 marketSymbol: "SOL-USD",
-                amount: 70
+                amount: 70,
+                positionID: "demo-sol-long",
+                cashMove: openCash("SOL", margin: 70, size: 350, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-2",
                 kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50")),
                 marketSymbol: "ETH-USD",
-                amount: 150
+                amount: 150,
+                positionID: "demo-eth-short",
+                cashMove: openCash("ETH", margin: 150, size: 1500, fee: fee, direction: .short)
             ),
             ActivityEntry(
                 id: "demo-activity-3",
@@ -126,13 +155,8 @@ public enum DemoData {
                     entryPrice: .exact("3.40"), exitPrice: .exact("3.52")
                 ),
                 marketSymbol: "XRP-USD",
-                amount: TradingMath.realisedPnL(
-                    ClosedTrade(
-                        direction: .long, margin: xrpClosedMargin, leverage: 10,
-                        entryPrice: .exact("3.40"), exitPrice: .exact("3.52")
-                    ),
-                    feeRate: fee
-                ).cents
+                amount: TradingMath.realisedResult(xrpTrade, feeRate: fee),
+                cashMove: closeCash("Margin and result back", xrpTrade, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-4",
@@ -141,13 +165,8 @@ public enum DemoData {
                     entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412")
                 ),
                 marketSymbol: "TRX-USD",
-                amount: TradingMath.realisedPnL(
-                    ClosedTrade(
-                        direction: .short, margin: trxStoppedMargin, leverage: 5,
-                        entryPrice: .exact("0.3340"), exitPrice: .exact("0.3412")
-                    ),
-                    feeRate: fee
-                ).cents
+                amount: TradingMath.realisedResult(trxTrade, feeRate: fee),
+                cashMove: closeCash("Stop loss", trxTrade, fee: fee)
             ),
             ActivityEntry(
                 id: "demo-activity-5",
@@ -155,7 +174,13 @@ public enum DemoData {
                 marketSymbol: "ETH-USD",
                 amount: TradingMath.fundingPerHour(
                     direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
-                ).cents
+                ).cents,
+                cashMove: CashMove(
+                    title: "Funding",
+                    amount: TradingMath.fundingPerHour(
+                        direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
+                    ).cents,
+                    note: "On $1,500.00")
             ),
             ActivityEntry(
                 id: "demo-activity-6",

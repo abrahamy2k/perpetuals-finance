@@ -56,6 +56,27 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAccount() }
     }
 
+    func testAddMarginChips() throws {
+        try run { $0.runAddMarginChips() }
+    }
+
+    func testReserve() throws {
+        try run { $0.runReserve() }
+    }
+
+    func testCopy() throws {
+        try run { $0.runCopy() }
+    }
+
+    func testDemoAccount() throws {
+        try run { $0.runDemoAccount() }
+    }
+
+    /// The Home rewards: which fills pay, which do not, once per card.
+    func testRewards() throws {
+        try run { $0.runRewards() }
+    }
+
     func testTicket() throws {
         try run { $0.runTicket() }
     }
@@ -84,6 +105,22 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runAmountInput() }
     }
 
+    /// Chip order, the Add margin preview, activity order and ownership, Auto close on the margin now,
+    /// and the count aware and margin added copy.
+    func testAddMarginPreviewAndActivity() throws {
+        try run { $0.runAddMarginPreviewAndActivity() }
+    }
+
+    /// Pending writes, away events, Home delayed, the ticket side and the meter style.
+    func testPendingAndAway() throws {
+        try run { $0.runPendingAndAway() }
+    }
+
+    /// The cash ledger, history results, the P2 chart scale and the context panel.
+    func testLedgerAndChart() throws {
+        try run { $0.runLedgerAndChart() }
+    }
+
     func testFeed() throws {
         try run { $0.runFeed() }
     }
@@ -104,8 +141,10 @@ final class SharedVectorsTests: XCTestCase {
     }
 
     /// Every case in the file is run and compares at least one value, and the number of cases matches the file's count.
+    /// The pass asserts as it goes, so a section that is run but has no asserting test of its own still fails here
+    /// on any mismatch: no section can be covered without being asserted.
     func testEveryVectorIsCovered() throws {
-        let runner = try VectorRunner(asserting: false)
+        let runner = try VectorRunner(asserting: true)
         runner.runAll()
         let ids = runner.vectors.vectorIds
         XCTAssertEqual(ids.count, runner.vectors["count"].int)

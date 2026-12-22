@@ -1,17 +1,21 @@
 name: CI
 
+# Lint and the core on Linux run on every push. The macOS job costs far more a minute, so it runs only when a pull
+# request opens or by hand (see the `apple` job).
 on:
-  # Every branch, so a feature branch gets CI without a pull request.
+  # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
     branches: ["**"]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's run includes the paid macOS job: a later push waits, it never cancels it.
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
   PACKAGE_PATH: Packages/PerpetualsKit
@@ -43,6 +47,12 @@ jobs:
           App "$PACKAGE_PATH/Package.swift" "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
       - name: Verify the vectors and fixtures against their recorded SHA-256
         run: scripts/sync-vectors.sh --check
+      - name: Verify the coin marks in the asset catalog against their licensed sources
+        run: scripts/check-coin-assets.sh
+      - name: One Danger colour (risk/danger through the environment)
+        run: scripts/check-danger-colour.sh
+      - name: Check formatting of the UI tests
+        run: swift format lint --strict --recursive UITests
       - name: Build, tests included
         run: swift build --package-path "$PACKAGE_PATH" --build-tests -Xswiftc -warnings-as-errors
       - name: Test
@@ -50,7 +60,16 @@ jobs:
 
   apple:
     name: App and all tests on macOS
+    # Never on a push: not to a branch, not to a branch whose pull request is already open (`synchronize`), not on
+    # the merge into main. To check a later commit, run the workflow by hand.
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event_name == 'pull_request' && github.event.action != 'synchronize')
+    # The cheap checks first: a lint or core failure never reaches the macOS runner.
+    needs: [lint, core-linux]
     runs-on: macos-26
+    # A full run takes up to 30 minutes. A hung Simulator stops here.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
@@ -67,14 +86,19 @@ jobs:
           xcodegen --version | grep -q "2.49.1"
           xcodegen generate
       - name: Test package on macOS
+        # Seconds in a normal run. A hung test stops here, before the Simulator is paid for.
+        timeout-minutes: 5
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator
+        # iPhone 17 Pro is 402 x 874 pt, the size of the Figma frames; any iPhone when it is missing.
         run: |
           udid=$(xcrun simctl list devices available --json | python3 -c '
           import json, sys
           devices = json.load(sys.stdin)["devices"]
-          print(next(d["udid"] for runtime, items in devices.items() if "iOS" in runtime
-                     for d in items if d["name"].startswith("iPhone")))')
+          phones = [d for runtime, items in devices.items() if "iOS" in runtime
+                    for d in items if d["name"].startswith("iPhone")]
+          exact = [d for d in phones if d["name"] == "iPhone 17 Pro"]
+          print((exact or phones)[0]["udid"])')
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: Build app
         run: >
@@ -82,9 +106,94 @@ jobs:
           -project Perpetuals.xcodeproj -scheme Perpetuals
           -destination "id=$SIMULATOR_UDID"
           CODE_SIGNING_ALLOWED=NO
+      - name: Print the app icon and launch screen
+        # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
+        continue-on-error: true
+        run: |
+          app=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -name Perpetuals.app \
+            -path '*iphonesimulator*' | head -1)
+          echo "App: $app"
+          ls -l "$app" | grep -i AppIcon || echo "No AppIcon files"
+          plutil -extract CFBundleIcons json -o - "$app/Info.plist" || echo "No CFBundleIcons"
+          echo
+          plutil -extract UILaunchScreen json -o - "$app/Info.plist" || echo "No UILaunchScreen"
+          echo
+          xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|LaunchBackground|UIAppearance|NSAppearance|1024)' || true
+      - name: Status bar at 9:41
+        # Captures show the Figma status bar: 9:41, full bars and battery.
+        run: |
+          xcrun simctl boot "$SIMULATOR_UDID" || true
+          xcrun simctl bootstatus "$SIMULATOR_UDID" -b
+          xcrun simctl status_bar "$SIMULATOR_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
+            --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
       - name: Test on iOS Simulator
+        id: tests
         run: >
           xcodebuild test
           -project Perpetuals.xcodeproj -scheme Perpetuals
           -destination "id=$SIMULATOR_UDID"
+          -resultBundlePath "$RUNNER_TEMP/Tests.xcresult"
           CODE_SIGNING_ALLOWED=NO
+      - name: Film Add margin
+        # A recording of one UI test, to judge the sheet's movement, which stills cannot show. It never fails the run.
+        if: ${{ !cancelled() && steps.tests.conclusion != 'skipped' }}
+        continue-on-error: true
+        timeout-minutes: 5
+        run: |
+          set +e
+          mkdir -p "$RUNNER_TEMP/film"
+          clip="$RUNNER_TEMP/film/add-margin.mp4"
+          xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --force "$clip" &
+          recorder=$!
+          sleep 3
+          xcodebuild test-without-building \
+            -project Perpetuals.xcodeproj -scheme Perpetuals \
+            -destination "id=$SIMULATOR_UDID" \
+            -only-testing:PerpetualsUITests/RewardsAndScrollTests/testAddMarginFromDangerToSafe \
+            CODE_SIGNING_ALLOWED=NO | tail -5
+          kill -INT "$recorder"
+          wait "$recorder"
+          ls -l "$clip"
+          # A copy small enough for the log; the full one is in the artifact.
+          small="$RUNNER_TEMP/film/add-margin-small.mp4"
+          avconvert --preset Preset960x540 --source "$clip" --output "$small" --replace || small="$clip"
+          size=$(stat -f %z "$small")
+          if [ "${size:-0}" -gt 0 ] && [ "$size" -lt 12000000 ]; then
+            echo "CLIP-BEGIN"
+            base64 -i "$small" | fold -w 76
+            echo "CLIP-END"
+          else
+            echo "The clip is $size bytes: see the artifact"
+          fi
+          exit 0
+      - name: Export screenshots
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/screenshots"
+          if [ -d "$RUNNER_TEMP/Tests.xcresult" ]; then
+            xcrun xcresulttool export attachments \
+              --path "$RUNNER_TEMP/Tests.xcresult" --output-path "$RUNNER_TEMP/screenshots"
+          fi
+          xcrun simctl list devices | grep "$SIMULATOR_UDID" > "$RUNNER_TEMP/screenshots/device.txt" || true
+      - name: Print screenshots as text
+        # A small copy in the log, for review tools that can read logs but not artifacts.
+        if: always()
+        run: |
+          mkdir -p "$RUNNER_TEMP/small"
+          find "$RUNNER_TEMP/screenshots" -name '*.png' | while read -r file; do
+            sips -s format jpeg -s formatOptions 70 -Z 1311 "$file" \
+              --out "$RUNNER_TEMP/small/$(basename "${file%.png}").jpg" > /dev/null
+          done
+          cp "$RUNNER_TEMP/screenshots/manifest.json" "$RUNNER_TEMP/small/" 2>/dev/null || true
+          echo "SCREENSHOTS-BEGIN"
+          tar -czf - -C "$RUNNER_TEMP/small" . | base64 | fold -w 76
+          echo "SCREENSHOTS-END"
+      - name: Upload screenshots
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: simulator-screenshots
+          path: |
+            ${{ runner.temp }}/screenshots
+            ${{ runner.temp }}/film
+          if-no-files-found: warn

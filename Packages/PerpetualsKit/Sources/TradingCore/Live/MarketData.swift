@@ -1,6 +1,6 @@
 import Foundation
 
-/// Shown while writes are disabled in live mode (product decision, 16 Dec 2026).
+/// Shown while writes are disabled in live mode.
 public let pricesDelayedMessage = "Prices delayed. Trading resumes when prices update."
 
 /// Where a session's prices come from. A session picks one when it starts and never mixes them.
@@ -55,7 +55,7 @@ public enum MarketDataSessions {
     public static func make(
         _ source: MarketDataSource,
         client: @autoclosure () -> HyperliquidClient,
-        demoSeed: UInt64 = 1,
+        demoSeed: UInt64 = DemoData.seed,
         openPositions: @escaping @Sendable (String) async -> [Position] = { _ in [] }
     ) -> any MarketData {
         switch source {

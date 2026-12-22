@@ -156,11 +156,13 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
             for await symbol in feed.stale(for: ["SOL-USD"]) { return symbol }
             return ""
         }
+        _ = await eventually { await data.hasListeners }
+        // A reader that joins late gets the latest price only, so each one reads until the last price of the script.
         let first = Task {
             var ticks: [PriceTick] = []
             for await tick in feed.ticks(for: ["SOL-USD"]) {
                 ticks.append(tick)
-                if ticks.count == 2 { break }
+                if tick.price == .exact("187.34") { break }
             }
             return ticks
         }
@@ -168,14 +170,16 @@ final class LiveMarketDataTests: XCTestCase, LiveSessionTesting {
             var ticks: [PriceTick] = []
             for await tick in feed.ticks(for: ["BTC-USD"]) {
                 ticks.append(tick)
-                if ticks.count == 2 { break }
+                if tick.price == .exact("118150.0") { break }
             }
             return ticks
         }
         let solTicks = await first.value
         let btcTicks = await second.value
-        XCTAssertEqual(solTicks.map(\.price), [.exact("187.01"), .exact("187.34")])
-        XCTAssertEqual(btcTicks.map(\.price), [.exact("118142.72"), .exact("118150.0")])
+        let sol: [Decimal] = [.exact("187.01"), .exact("187.34")]
+        let btc: [Decimal] = [.exact("118142.72"), .exact("118150.0")]
+        XCTAssertEqual(solTicks.map(\.price), Array(sol.suffix(solTicks.count)))
+        XCTAssertEqual(btcTicks.map(\.price), Array(btc.suffix(btcTicks.count)))
         let opened = await sockets.opened.count
         XCTAssertEqual(opened, 1)
 
