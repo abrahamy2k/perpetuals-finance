@@ -240,7 +240,7 @@ struct RootView: View {
             .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
         } else if let banner = model.banner {
             ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
-                // A new identity per confirmation, so a replacing banner is announced again (M1).
+                // A new identity per confirmation, so a replacing banner is announced again.
                 .id(model.bannerSerial)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
                 .padding(.bottom, bannerBottom)
