@@ -101,7 +101,7 @@ final class HyperliquidClientTests: XCTestCase {
                     clock.advance(milliseconds)
                 case .backoff:
                     throw Stop()
-                case .ping, .refresh:
+                case .ping, .refresh, .answer:
                     try await WaitLog.forever()
                 }
             }
@@ -162,6 +162,52 @@ final class HyperliquidClientTests: XCTestCase {
             if case .refreshFailed = event { break }
         }
         XCTAssertFalse(events.contains { if case .disconnected = $0 { true } else { false } })
+        let opened = await sockets.opened.count
+        XCTAssertEqual(opened, 1)
+    }
+
+    /// A reconnection whose request hangs is lost after 15 seconds, and the next one runs.
+    func testAnAttemptThatNeverAnswersIsLost() async throws {
+        let clock = FakeClock()
+        let sockets = ScriptedSockets([[.message(solMark), .drop]], clock: clock)
+        let endpoint = try FakeEndpoint(hangSnapshotFromCall: 2)
+        let log = WaitLog()
+        let events = await Self.run(
+            try client(sockets, clock: clock, endpoint: endpoint) { wait in
+                let seen = log.record(wait)
+                switch wait {
+                case .backoff: if seen + log.backoffs.count > 5 { throw Stop() }
+                case .answer:
+                    // The first attempt opens at once; the ones that hang are given their time.
+                    try await Task.sleep(nanoseconds: 60_000_000)
+                default: try await WaitLog.forever()
+                }
+            })
+        XCTAssertEqual(ClientWait.answer.milliseconds, 15_000)
+        XCTAssertGreaterThanOrEqual(log.backoffs.count, 3)
+        let asked = await endpoint.snapshotCalls
+        XCTAssertGreaterThanOrEqual(asked, 3)
+        XCTAssertEqual(events.filter { if case .snapshot = $0 { true } else { false } }.count, 1)
+    }
+
+    /// A refresh that never answers is dropped, the socket is kept, and the next refresh runs.
+    func testARefreshThatNeverAnswersIsDropped() async throws {
+        let clock = FakeClock()
+        let sockets = ScriptedSockets([[.hang]], clock: clock)
+        let endpoint = try FakeEndpoint(hangSnapshotFromCall: 2)
+        let log = WaitLog()
+        let client = try client(sockets, clock: clock, endpoint: endpoint) { wait in
+            let seen = log.record(wait)
+            if wait == .refresh, seen <= 2 { return }
+            if wait == .answer { return try await Task.sleep(nanoseconds: 60_000_000) }
+            try await WaitLog.forever()
+        }
+        var failures = 0
+        for await event in client.events(coins: ["SOL"]) {
+            if case .refreshFailed = event { failures += 1 }
+            if case .disconnected = event { return XCTFail("The socket must be kept") }
+            if failures == 2 { break }
+        }
         let opened = await sockets.opened.count
         XCTAssertEqual(opened, 1)
     }

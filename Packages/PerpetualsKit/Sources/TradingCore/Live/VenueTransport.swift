@@ -26,6 +26,8 @@ public protocol VenueSocketFactory: Sendable {
 public enum VenueClientError: Error, Hashable, Sendable {
     case badURL
     case httpStatus(Int)
+    /// The venue did not answer in the time it has.
+    case noAnswer
     /// Nothing arrived on the socket, pong included, for the liveness window.
     case silentSocket
 }

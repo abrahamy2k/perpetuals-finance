@@ -71,6 +71,9 @@ actor FakeEndpoint: VenueHTTP {
     private let snapshotTakes: Int64
     private(set) var snapshotCalls = 0
     private(set) var candleCalls = 0
+    /// From this call on the snapshot never answers, until its request is cancelled.
+    private let hangSnapshotFromCall: Int?
+    private let failCandles: Bool
     private var holdCandles: Bool
     private var heldCandles: [CheckedContinuation<Void, Never>] = []
 
@@ -78,6 +81,8 @@ actor FakeEndpoint: VenueHTTP {
         failSnapshotFromCall: Int? = nil,
         clock: FakeClock? = nil,
         snapshotTakes: Int64 = 0,
+        hangSnapshotFromCall: Int? = nil,
+        failCandles: Bool = false,
         holdCandles: Bool = false
     ) throws {
         snapshot = try Fixtures.response("meta-and-asset-ctxs")
@@ -85,17 +90,21 @@ actor FakeEndpoint: VenueHTTP {
         self.failSnapshotFromCall = failSnapshotFromCall
         self.clock = clock
         self.snapshotTakes = snapshotTakes
+        self.hangSnapshotFromCall = hangSnapshotFromCall
+        self.failCandles = failCandles
         self.holdCandles = holdCandles
     }
 
     func post(_ body: Data) async throws -> Data {
         if String(bytes: body, encoding: .utf8)?.contains("candleSnapshot") == true {
             candleCalls += 1
+            if failCandles { throw URLError(.timedOut) }
             if holdCandles { await withCheckedContinuation { heldCandles.append($0) } }
             return candles
         }
         snapshotCalls += 1
         clock?.advance(snapshotTakes)
+        if let hang = hangSnapshotFromCall, snapshotCalls >= hang { try await WaitLog.forever() }
         if let fail = failSnapshotFromCall, snapshotCalls >= fail { throw URLError(.cannotConnectToHost) }
         return snapshot
     }

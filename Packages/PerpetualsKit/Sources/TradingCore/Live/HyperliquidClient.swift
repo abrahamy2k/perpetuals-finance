@@ -18,6 +18,8 @@ public enum ClientWait: Hashable, Sendable {
     case backoff(seconds: Int)
     case ping
     case refresh
+    /// The longest a connection may take to open, or a refresh to answer.
+    case answer
     /// Until the liveness deadline: 100 seconds after the last frame.
     case liveness(milliseconds: Int64)
 
@@ -26,6 +28,7 @@ public enum ClientWait: Hashable, Sendable {
         case .backoff(let seconds): Int64(seconds) * 1_000
         case .ping: Int64(HyperliquidClient.pingSeconds) * 1_000
         case .refresh: Int64(HyperliquidClient.snapshotRefreshSeconds) * 1_000
+        case .answer: Int64(HyperliquidClient.answerSeconds) * 1_000
         case .liveness(let milliseconds): milliseconds
         }
     }
@@ -43,6 +46,8 @@ public enum ClientWait: Hashable, Sendable {
 ///   and replaced exactly 100 seconds after its last frame.
 /// - A snapshot is stamped with the time it was requested, so a socket mark that arrived while it was
 ///   in flight stays the newer reading.
+/// - An attempt that has not got its snapshot and opened its socket within 15 seconds is lost, and the next one runs.
+///   The periodic snapshot has the same 15 seconds. Neither can hold a visit on delayed prices.
 /// - A failed periodic snapshot is reported and retried at the next minute; it never closes the socket.
 /// - Stopping (cancelling the consumer) closes the socket at once, whether or not `receive()` honours
 ///   task cancellation, and cancels any request in flight.
@@ -51,6 +56,8 @@ public struct HyperliquidClient: Sendable {
     public static let snapshotRefreshSeconds = 60
     /// Twice the ping interval.
     public static let silenceLimitSeconds = 100
+    /// How long an attempt, or a periodic snapshot, waits for the venue.
+    public static let answerSeconds = 15
     /// How long a connection must stay open, after a valid mark, before the backoff resets.
     public static let holdSeconds = 30
 
@@ -116,25 +123,23 @@ public struct HyperliquidClient: Sendable {
         select: @escaping @Sendable (VenueSnapshot) -> [String],
         continuation: AsyncStream<VenueClientEvent>.Continuation
     ) async -> Bool {
-        var first: VenueSnapshot
-        let socket: any VenueSocket
+        let coins = SubscribedCoins()
+        var opened: (any VenueSocket)?
         do {
-            first = try await stampedSnapshot(continuation)
             // With nothing to subscribe, no socket: refresh the snapshot until a market is listed.
-            while select(first).isEmpty {
+            while true {
+                opened = try await limited { try await open(coins, select: select, continuation: continuation) }
+                guard opened == nil else { break }
                 try await wait(.refresh)
-                first = try await stampedSnapshot(continuation)
             }
-            socket = try await sockets.connect()
         } catch {
             return false
         }
+        guard let socket = opened else { return false }
         let health = ConnectionHealth(openedAt: now())
         defer { socket.close() }
         do {
             try await withTaskCancellationHandler {
-                let coins = SubscribedCoins()
-                try await coins.subscribe(select(first), on: socket)
                 try await withThrowingTaskGroup(of: Void.self) { group in
                     group.addTask { try await receiveLoop(socket, health: health, continuation: continuation) }
                     group.addTask {
@@ -161,6 +166,46 @@ public struct HyperliquidClient: Sendable {
             // Closed, failed or silent: the caller reconnects with backoff.
         }
         return await health.held(at: now())
+    }
+
+    /// The snapshot, then a socket subscribed to its markets; no socket when there is nothing to subscribe. Closed
+    /// again if it fails or takes too long, which also releases a send the venue never takes.
+    private func open(
+        _ coins: SubscribedCoins,
+        select: @Sendable (VenueSnapshot) -> [String],
+        continuation: AsyncStream<VenueClientEvent>.Continuation
+    ) async throws -> (any VenueSocket)? {
+        let wanted = select(try await stampedSnapshot(continuation))
+        guard !wanted.isEmpty else { return nil }
+        let socket = try await sockets.connect()
+        do {
+            try await withTaskCancellationHandler {
+                try await coins.subscribe(wanted, on: socket)
+                try Task.checkCancellation()
+            } onCancel: {
+                socket.close()
+            }
+        } catch {
+            socket.close()
+            throw error
+        }
+        return socket
+    }
+
+    /// `work`, or an error once the venue has had its 15 seconds.
+    private func limited<Value: Sendable>(
+        _ work: @escaping @Sendable () async throws -> Value
+    ) async throws -> Value {
+        try await withThrowingTaskGroup(of: Value.self) { group in
+            group.addTask { try await work() }
+            group.addTask {
+                try await wait(.answer)
+                throw VenueClientError.noAnswer
+            }
+            defer { group.cancelAll() }
+            guard let value = try await group.next() else { throw VenueClientError.noAnswer }
+            return value
+        }
     }
 
     /// A snapshot, reported with the time it was requested.
@@ -211,7 +256,7 @@ public struct HyperliquidClient: Sendable {
     ) async throws {
         let latest: VenueSnapshot
         do {
-            latest = try await stampedSnapshot(continuation)
+            latest = try await limited { try await stampedSnapshot(continuation) }
         } catch {
             if Task.isCancelled { throw CancellationError() }
             continuation.yield(.refreshFailed(at: now()))

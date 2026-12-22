@@ -35,6 +35,17 @@ final class FeedStateTests: XCTestCase {
         XCTAssertEqual(feed.receiveMark(.exact("152.10"), symbol: "SOL-USD", at: 33_000), [])
     }
 
+    /// The clock slept: no market was turned Stale, and the mark ends a gap all the same.
+    func testAMarkAfterASleepEndsAGap() {
+        var feed = FeedStateMachine(symbols: ["SOL-USD"])
+        _ = feed.receiveMark(.exact("187.01"), symbol: "SOL-USD", at: 1_000)
+        XCTAssertEqual(feed.receiveMark(.exact("187.02"), symbol: "SOL-USD", at: 10_999), [])
+        let restored = feed.receiveMark(.exact("152.00"), symbol: "SOL-USD", at: 7_200_000)
+        let gap = StaleGap(staleSince: 10_999, restoredAt: 7_200_000, firstRestoredMark: .exact("152.00"))
+        XCTAssertEqual(restored, [.restored(symbol: "SOL-USD", gap: gap)])
+        XCTAssertEqual(feed["SOL-USD"]?.status, .live)
+    }
+
     func testInvalidLateAndUnknownMarksAreIgnored() {
         var feed = FeedStateMachine(symbols: ["SOL-USD"])
         XCTAssertEqual(feed.receiveMark(0, symbol: "SOL-USD", at: 0), [])

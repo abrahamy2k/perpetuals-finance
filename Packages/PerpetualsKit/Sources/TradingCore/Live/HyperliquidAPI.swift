@@ -26,9 +26,14 @@ public enum HyperliquidAPI {
         return (try? encoder.encode(request)) ?? Data()
     }
 
-    /// The market detail chart and the 24 hour high: 15 minute candles over the last 24 hours.
+    /// A chart's first request: the last hour in one minute candles.
+    public static func hourCandlesBody(coin: String, now: Int64) -> Data {
+        candleSnapshotBody(coin: coin, interval: .oneMinute, start: now - 60 * minute, end: now)
+    }
+
+    /// A chart's second request, which also gives the 24 hour high: the last 24 hours in five minute candles.
     public static func dayCandlesBody(coin: String, now: Int64) -> Data {
-        candleSnapshotBody(coin: coin, interval: .fifteenMinutes, start: now - 24 * 60 * minute, end: now)
+        candleSnapshotBody(coin: coin, interval: .fiveMinutes, start: now - 24 * 60 * minute, end: now)
     }
 
     /// Candles covering a Stale gap: one minute candles, or 15 minute ones past 5,000 minutes.
@@ -86,6 +91,7 @@ private struct SubscriptionMessage: Encodable {
 
 public enum CandleInterval: String, Hashable, Sendable {
     case oneMinute = "1m"
+    case fiveMinutes = "5m"
     case fifteenMinutes = "15m"
 }
 

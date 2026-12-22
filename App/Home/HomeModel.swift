@@ -55,7 +55,7 @@ final class HomeModel {
         self.holdsPrices = holdsPrices ?? true
         // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
         // Seed 7, shared with the web demo (flows.md §7).
-        session = DemoMarketData(seed: DemoData.seed, markets: markets.map(\.market), stepSeconds: 3)
+        session = DemoMarketData(seed: DemoData.seed, markets: markets, stepSeconds: 3)
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )

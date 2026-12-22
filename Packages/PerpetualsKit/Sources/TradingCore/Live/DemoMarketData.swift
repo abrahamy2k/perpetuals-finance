@@ -1,7 +1,8 @@
 import Foundation
 
-/// Demo mode: the deterministic walk over the 22 markets of the demo dataset, for the case's scripted scenarios.
-/// Demo data, not real prices. Never mixed with live prices: a session is demo or live from the start.
+/// Scripted prices: a deterministic walk from the demo dataset, for the tests, or from the saved prices of the venue,
+/// for a visit that chose example prices. Not real prices, and never mixed with live ones: a session is one or the
+/// other from the start.
 /// Prices never go Stale here, so writes and fills are always allowed on a shown market.
 public actor DemoMarketData: MarketData {
     nonisolated public let source = MarketDataSource.demo
@@ -17,7 +18,7 @@ public actor DemoMarketData: MarketData {
 
     public init(
         seed: UInt64,
-        markets: [Market] = DemoData.specMarkets,
+        markets: [LiveMarket] = DemoData.specMarkets.map { LiveMarket(demo: $0) },
         stepSeconds: Int = 1,
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) },
         sleep: @escaping @Sendable (Int) async throws -> Void = {
@@ -25,13 +26,11 @@ public actor DemoMarketData: MarketData {
         }
     ) {
         current = Dictionary(
-            markets.map { market in
-                (market.symbol, LiveMarket(demo: market))
-            },
+            markets.map { ($0.id, $0) },
             uniquingKeysWith: { first, _ in first }
         )
-        order = markets.map(\.symbol)
-        walk = DemoPriceWalk(markets: markets, seed: seed)
+        order = markets.map(\.id)
+        walk = DemoPriceWalk(markets: markets.map(\.market), seed: seed)
         self.now = now
         self.sleep = sleep
         self.stepSeconds = max(stepSeconds, 1)

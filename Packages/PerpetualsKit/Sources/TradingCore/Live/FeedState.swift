@@ -92,7 +92,12 @@ public struct FeedStateMachine: Hashable, Sendable {
             let gap = StaleGap(staleSince: feed.lastMarkAt ?? time, restoredAt: time, firstRestoredMark: price)
             events.append(.restored(symbol: symbol, gap: gap))
         case .live:
-            break
+            // Ten seconds after the last mark a gap ends, also when the clock that turns a market Stale did not run
+            // meanwhile: an app in the background, a phone locked.
+            if let last = feed.lastMarkAt, time - last >= Self.staleAfter {
+                let gap = StaleGap(staleSince: last, restoredAt: time, firstRestoredMark: price)
+                events.append(.restored(symbol: symbol, gap: gap))
+            }
         }
         feed.lastMark = price
         feed.lastMarkAt = time

@@ -30,6 +30,8 @@ public actor LiveMarketData: MarketData {
     private var listed: [String: LiveMarket] = [:]
     private var feed = FeedStateMachine(symbols: [])
     private var loaded = false
+    /// The socket has brought the price of a listed market since the session started.
+    public private(set) var hasDelivered = false
     private var listeners = Listeners()
     /// True while anyone listens.
     var hasListeners: Bool { !listeners.isEmpty }
@@ -122,6 +124,7 @@ public actor LiveMarketData: MarketData {
     }
 
     private func stopRunning() {
+        hasDelivered = false
         run?.cancel()
         run = nil
         for task in restoreTasks.values.joined() { task.cancel() }
@@ -207,6 +210,7 @@ public actor LiveMarketData: MarketData {
             let symbol = "\(coin)-USD"
             // Only a market the venue lists counts; an unusable or late mark keeps the last reading.
             guard let market = listed[symbol], let updated = market.updated(with: context) else { return [] }
+            hasDelivered = true
             if let last = feed[symbol]?.lastMarkAt, time < last { return [] }
             listed[symbol] = updated
             return await arrived(updated, at: time)

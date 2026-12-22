@@ -36,7 +36,7 @@ final class PriceHistoryTests: XCTestCase {
         XCTAssertEqual(ChartRange.allCases.map(\.rawValue), ["1m", "15m", "1h", "4h", "1d"])
         let history = try history("SOL-USD")
         XCTAssertEqual(
-            ChartRange.allCases.map { history.points(in: $0, now: now).count }, [3, 17, 62, 242, 1_441])
+            ChartRange.allCases.map { history.points(in: $0, now: now).count }, [3, 17, 62, 50, 289])
         for range in ChartRange.allCases {
             XCTAssertEqual(history.points(in: range, now: now).last?.price ?? 0, 187.01, accuracy: 1e-9)
         }
@@ -47,7 +47,7 @@ final class PriceHistoryTests: XCTestCase {
         let history = try history("SOL-USD")
         let later = now.addingTimeInterval(360)
         XCTAssertEqual(
-            ChartRange.allCases.map { history.points(in: $0, now: later).count }, [2, 11, 56, 236, 1_436])
+            ChartRange.allCases.map { history.points(in: $0, now: later).count }, [2, 11, 56, 49, 289])
         XCTAssertEqual(history.points(in: .oneHour, now: later).last?.time, now)
     }
 
@@ -68,7 +68,7 @@ final class PriceHistoryTests: XCTestCase {
         let day = history.points(in: .oneDay, now: now)
         XCTAssertEqual(
             PriceHistory.summary(symbol: "SOL-USD", range: .oneDay, points: day),
-            "SOL-USD price, 1d: from $188.42 to $187.01.")
+            "SOL-USD price, 1d: from $188.49 to $187.01.")
         let bounds = try XCTUnwrap(PriceHistory.bounds(day))
         XCTAssertLessThan(bounds.low, .exact("186.61"))
         XCTAssertGreaterThan(bounds.high, .exact("188.64"))

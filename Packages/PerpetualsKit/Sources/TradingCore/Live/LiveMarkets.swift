@@ -91,12 +91,15 @@ public struct LiveMarket: Identifiable, Hashable, Sendable {
         )
     }
 
-    /// The same market at another mark price, for the demo walk.
-    func moved(to price: Decimal) -> LiveMarket {
+    /// The same market at another mark price, for scripted prices. The change follows, against the same price a day
+    /// ago, so it never contradicts the price beside it.
+    public func moved(to price: Decimal) -> LiveMarket {
         LiveMarket(
             listing: listing,
             markPrice: price,
-            change24h: change24h,
+            change24h: change24h.flatMap { change in
+                markPrice > 0 ? (1 + change) * price / markPrice - 1 : change
+            },
             maxLeverage: maxLeverage,
             margin: margin,
             fundingRatePerHour: fundingRatePerHour,
