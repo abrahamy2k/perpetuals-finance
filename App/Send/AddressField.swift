@@ -26,14 +26,17 @@ struct AddressField: View {
                 Text("Valid Arbitrum address")
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
-                Button("Paste a different address") {
+                Button {
                     text = ""
                     isFocused = true
+                } label: {
+                    Text("Paste a different address")
+                        .textStyle(.brandLink)
+                        .foregroundStyle(Color.brandAccentSoft)
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
                 }
-                .textStyle(.brandLink)
-                .foregroundStyle(Color.brandAccentSoft)
                 .buttonStyle(.plain)
-                .frame(minHeight: 44)
             case .invalid:
                 Label {
                     Text("This is not a valid Arbitrum address. Check it and paste it again.")

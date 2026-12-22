@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// Abraham's dock: four labelled tabs in a glass pill and the + for a new trade in its own glass circle.
+/// The dock: four labelled tabs in a glass pill and the + for a new trade in its own glass circle.
 struct Dock: View {
     @Binding var selection: AppTab
     let newTrade: () -> Void

@@ -1,7 +1,7 @@
 import Foundation
 
 extension RiskAssessment {
-    /// The state label with its threshold (flows.md §3, Abraham, 21 Dec 2026): `Caution · under 5% to liquidation`
+    /// The state label with its threshold (flows.md §3): `Caution · under 5% to liquidation`
     /// or `Caution · lost over half of what it can lose`. Danger reads `Danger`; Safe has no label (`nil`).
     public var label: String? {
         switch state {
@@ -85,7 +85,7 @@ extension TicketCopy {
             : "You already have a \(base) \(direction.rawValue). This opens a second position."
     }
 
-    /// Safe's rule, shown only under the Add margin preview when Reach Safe is chosen (Abraham, 21 Dec 2026).
+    /// Safe's rule, shown only under the Add margin preview when Reach Safe is chosen.
     public static let safeRule = "Safe needs at least 5.5% to liquidation and under 45% lost"
 
     /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same. Return % now uses $227.00 of margin.`

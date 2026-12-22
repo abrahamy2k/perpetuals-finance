@@ -144,19 +144,22 @@ struct AutoCloseSheet: View {
             HStack(spacing: Spacing.s8) {
                 ForEach(chips, id: \.self) { target in
                     let selected = inputs[side]?.source == .returnOnMargin && values.ret == target
-                    Button(NumberFormat.signedPercent(target).replacingOccurrences(of: ".00", with: "")) {
+                    Button {
                         var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
                         input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
                         inputs[side] = (.returnOnMargin, input)
                         active = Field(side: side, source: .returnOnMargin)
+                    } label: {
+                        Text(NumberFormat.signedPercent(target).replacingOccurrences(of: ".00", with: ""))
+                            .textStyle(.labelChip)
+                            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                            .padding(.horizontal, Spacing.s12)
+                            .frame(minWidth: 52, minHeight: 36)
+                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .textStyle(.labelChip)
-                    .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                    .padding(.horizontal, Spacing.s12)
-                    .frame(minWidth: 52, minHeight: 36)
-                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                     .buttonStyle(.plain)
-                    .frame(minHeight: 44)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }

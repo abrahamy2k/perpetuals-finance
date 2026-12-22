@@ -44,12 +44,15 @@ struct AwayLineView: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(accessibilityText)
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
-            Button("View", action: view)
-                .textStyle(.brandLink)
-                .foregroundStyle(Color.brandAccentSoft)
-                .buttonStyle(.plain)
-                .padding(.horizontal, Spacing.s12)
-                .frame(minHeight: 44)
+            Button(action: view) {
+                Text("View")
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .padding(.horizontal, Spacing.s12)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
         }
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)
@@ -80,12 +83,7 @@ struct HomeStatusBanner: View {
                 .fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: Spacing.s8)
             if let retry {
-                Button("Try again", action: retry)
-                    .textStyle(.brandLink)
-                    .foregroundStyle(Color.brandAccentSoft)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 44)
-                    .accessibilityIdentifier("feed.retry")
+                TextLink(title: "Try again", identifier: "feed.retry", action: retry)
             }
         }
         .padding(.horizontal, Spacing.s12)

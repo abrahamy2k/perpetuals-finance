@@ -41,6 +41,7 @@ struct MarketPositionCard: View {
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             .contentShape(Rectangle())
+            .accessibilityElement(children: .combine)
         }
         .buttonStyle(.plain)
         .accessibilityHint("Opens the position")

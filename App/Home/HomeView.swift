@@ -95,7 +95,7 @@ struct HomeView: View {
 
 private struct BalanceHeader: View {
     let equityText: String
-    /// `$1,950.14 available`, under the equity while the balance is above zero (Abraham, 21 Dec 2026).
+    /// `$1,950.14 available`, under the equity while the balance is above zero.
     let availableText: String?
     /// While prices are delayed: `Last updated 2 min ago.` under the caption (the oldest reading used).
     var lastUpdate: Date?
@@ -284,14 +284,16 @@ private struct SafetyLineView: View {
                 .accessibilityLabel(line.accessibilityLabel())
                 .accessibilityIdentifier("home.safetyLine.text")
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
-            Button(line.actionTitle, action: open)
-                .textStyle(.brandLink)
-                .foregroundStyle(Color.brandAccentSoft)
-                .buttonStyle(.plain)
-                .padding(.horizontal, Spacing.s12)
-                .frame(minWidth: 44, minHeight: 44)
-                .contentShape(Rectangle())
-                .accessibilityLabel(line.actionAccessibilityLabel)
+            Button(action: open) {
+                Text(line.actionTitle)
+                    .textStyle(.brandLink)
+                    .foregroundStyle(Color.brandAccentSoft)
+                    .padding(.horizontal, Spacing.s12)
+                    .frame(minWidth: 44, minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(line.actionAccessibilityLabel)
         }
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)

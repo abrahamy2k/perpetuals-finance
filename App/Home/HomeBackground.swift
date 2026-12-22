@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// Abraham's licensed backgrounds: Bg2 behind the header, bg1 behind the middle of the page,
+/// The licensed backgrounds: bg2 behind the header, bg1 behind the middle of the page,
 /// faded into the canvas, with the scrims that keep text above them at AA contrast. Positions follow
 /// the Figma frame, measured from the top of the scroll content (62 pt below the screen top).
 struct HomeBackground: View {
@@ -60,7 +60,7 @@ struct HomeBackground: View {
     }
 }
 
-/// The grain field (Figma bg1 1441:8716) behind a full screen such as the trade result: Abraham's bg1 under a
+/// The grain field (Figma bg1 1441:8716) behind a full screen such as the trade result: bg1 under a
 /// canvas scrim that keeps text at AA contrast; stronger under Increase Contrast, solid under Reduce Transparency.
 struct GrainField: View {
     @Environment(\.displayPreferences) private var preferences

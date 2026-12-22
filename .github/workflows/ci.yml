@@ -14,7 +14,8 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: true
+  # A pull request's run includes the paid macOS job: a later push waits, it never cancels it.
+  cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
   PACKAGE_PATH: Packages/PerpetualsKit
@@ -67,8 +68,8 @@ jobs:
     # The cheap checks first: a lint or core failure never reaches the macOS runner.
     needs: [lint, core-linux]
     runs-on: macos-26
-    # A full run takes about 20 minutes. A hung Simulator stops here.
-    timeout-minutes: 35
+    # A full run takes up to 30 minutes. A hung Simulator stops here.
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode

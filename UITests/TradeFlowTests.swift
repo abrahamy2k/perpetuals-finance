@@ -9,7 +9,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-1-picker")
 
-        // The picker opens the ticket, Long preselected (v2.5, Abraham).
+        // The picker opens the ticket, Long preselected.
         app.buttons["picker.market.SOL"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["ticket.side.Long"].isSelected)

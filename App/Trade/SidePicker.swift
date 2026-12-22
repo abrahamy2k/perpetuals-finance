@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Segmented / Side (design-system.md §18.3, Abraham): Long or Short at the top of the ticket, built from the
+/// Segmented / Side (design-system.md §18.3): Long or Short at the top of the ticket, built from the
 /// Market or Limit control. Normal width, sentence case, the selected word in the brand teal; no direction
 /// colour and no glyph, the word carries the side.
 struct SidePicker: View {

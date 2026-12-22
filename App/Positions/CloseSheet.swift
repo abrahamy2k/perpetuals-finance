@@ -180,14 +180,17 @@ struct CloseSheet: View {
         let selected = option == chip
         let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: DemoData.rules)
         let title = "\(NSDecimalNumber(decimal: option * 100).intValue)%"
-        return Button(title) {
+        return Button {
             chip = option
             typed.clear()
+        } label: {
+            Text(title)
+                .textStyle(.labelChip)
+                .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                .frame(maxWidth: .infinity, minHeight: 44)
+                .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                .contentShape(Rectangle())
         }
-        .textStyle(.labelChip)
-        .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-        .frame(maxWidth: .infinity, minHeight: 44)
-        .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
         .buttonStyle(.plain)
         .disabled(!allowed)
         .opacity(allowed ? 1 : 0.4)

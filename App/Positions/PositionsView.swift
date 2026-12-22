@@ -294,14 +294,9 @@ struct OrderRowView: View {
             }
             .accessibilityElement(children: .combine)
             Spacer(minLength: Spacing.s8)
-            Button("Cancel") { confirming = true }
-                .textStyle(.brandLink)
-                .foregroundStyle(Color.brandAccentSoft)
-                .buttonStyle(.plain)
-                .frame(minWidth: 44, minHeight: 44)
+            TextLink(title: "Cancel", identifier: "positions.order.cancel") { confirming = true }
                 .disabled(checkingCancel)
                 .accessibilityLabel("Cancel \(order.title)")
-                .accessibilityIdentifier("positions.order.cancel")
         }
         .alert("Cancel this order?", isPresented: $confirming) {
             Button("Cancel order", role: .destructive, action: cancel)

@@ -69,18 +69,21 @@ struct AddFundsSheet: View {
             HStack(spacing: Spacing.s8) {
                 ForEach(AddFunds.presets, id: \.self) { preset in
                     let selected = input.value == preset
-                    Button(NumberFormat.wholeOrCents(preset)) {
+                    Button {
                         input.clear()
                         input.paste(NumberFormat.fixedPlain(preset, scale: 0))
                         failed = false
+                    } label: {
+                        Text(NumberFormat.wholeOrCents(preset))
+                            .textStyle(.labelChip)
+                            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                            .padding(.horizontal, Spacing.s16)
+                            .frame(minHeight: 36)
+                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .textStyle(.labelChip)
-                    .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                    .padding(.horizontal, Spacing.s16)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                     .buttonStyle(.plain)
-                    .frame(minHeight: 44)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 Spacer(minLength: 0)

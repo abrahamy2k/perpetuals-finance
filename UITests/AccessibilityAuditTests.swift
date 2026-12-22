@@ -44,7 +44,7 @@ final class AccessibilityAuditTests: XCTestCase {
         // inaccessible text are printed and counted, not gated.
         // Contrast is report only: the audit's heuristic misreads glass and Archivo, and every flag so far measured
         // above 4.5:1 on the captures. Each flag is printed in its own A11Y-CONTRAST section of the log, marked
-        // reviewed (with its measured ratio below) or new, for the design system lead to measure.
+        // reviewed (with its measured ratio below) or new, to be measured.
         for line in issues where line.split(separator: "|").dropFirst().first == "1" {
             print("A11Y-CONTRAST|" + (Self.isReviewedContrast(line) ? "reviewed|" : "new|") + line)
         }

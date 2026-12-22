@@ -64,6 +64,8 @@ final class HomeMarketLinksTests: XCTestCase {
             app.swipeUp(velocity: .slow)
             swipes += 1
         }
+        // A tap on a list still moving only stops it.
+        element.waitUntilSettled()
     }
 
     @MainActor

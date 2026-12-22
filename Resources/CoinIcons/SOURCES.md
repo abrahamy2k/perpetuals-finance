@@ -71,13 +71,13 @@ Path is inside the tarball's `package/` folder. SHA-256 is of the SVG file in th
 
 ## Market changes, 20 Dec 2026
 
-Abraham replaced five markets: POLS by DOT (already listed, now a top gainer), MINA by SKY, RARI by RENDER,
+Five markets were replaced: POLS by DOT (already listed, now a top gainer), MINA by SKY, RARI by RENDER,
 FUN by PUMP, and HIVE kept. RENDER uses the package's `RNDR` art, the Render token's earlier ticker.
 `pols.svg`, `mina.svg`, `rari.svg` and `fun.svg` are no longer used; they are kept, unchanged, in `archive/` with the same licence.
 
 ## Market changes, 20 Dec 2026 (later the same day)
 
-Abraham ruled that a market with no openly licensed coin mark is replaced by another real ticker, never shown
+From here on, a market with no openly licensed coin mark is replaced by another real ticker, never shown
 as a letter monogram. SKY and PUMP had no mark and are removed: SUI and NEAR join the top gainers, TIA the top
 losers, and DOT returns to its earlier figure. No SKY or PUMP file was ever added, so nothing is archived for them.
 `sui.svg`, `near.svg` and `tia.svg` were extracted from the same tarball (SHA-1 checked again, `d3f74774…`) with

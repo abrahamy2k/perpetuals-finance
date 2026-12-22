@@ -4,7 +4,7 @@ import XCTest
 
 @testable import DesignSystem
 
-/// Abraham's lock: Safe and Caution have no hue (white 64%); only Danger has colour, heat/500.
+/// Safe and Caution have no hue (white 64%); only Danger has colour, heat/500.
 final class RiskTokenTests: XCTestCase {
     private func components(_ color: Color) -> [Float] {
         let resolved = color.resolve(in: EnvironmentValues())

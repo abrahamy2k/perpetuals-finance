@@ -61,16 +61,19 @@ private struct SendAmountStep: View {
                     .foregroundStyle(Color.textSecondary)
             }
 
-            Button("Max", action: model.selectMax)
-                .textStyle(.labelChip)
-                .foregroundStyle(model.isMaxSelected ? Color.bgCanvas : Color.textPrimary)
-                .padding(.horizontal, Spacing.s16)
-                .frame(minHeight: 32)
-                .background(Capsule().fill(model.isMaxSelected ? Color.brandAccentSoft : Color.fillSecondary))
-                .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
-                .buttonStyle(.plain)
-                .frame(minHeight: 44)
-                .accessibilityAddTraits(model.isMaxSelected ? .isSelected : [])
+            Button(action: model.selectMax) {
+                Text("Max")
+                    .textStyle(.labelChip)
+                    .foregroundStyle(model.isMaxSelected ? Color.bgCanvas : Color.textPrimary)
+                    .padding(.horizontal, Spacing.s16)
+                    .frame(minHeight: 32)
+                    .background(Capsule().fill(model.isMaxSelected ? Color.brandAccentSoft : Color.fillSecondary))
+                    .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(model.isMaxSelected ? .isSelected : [])
 
             if model.isMaxSelected {
                 Text("\(NumberFormat.dollars(SendRules.networkFee)) network fee comes out of your available balance.")

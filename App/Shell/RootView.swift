@@ -157,7 +157,7 @@ struct RootView: View {
     private func openPicked() {
         guard let ticker = pickedAfterSheet else { return }
         pickedAfterSheet = nil
-        // + and Home Trade go straight to the ticket, Long preselected and switchable (v2.5, Abraham).
+        // + and Home Trade go straight to the ticket, Long preselected and switchable.
         path.append(.ticket(ticker, .long))
     }
 

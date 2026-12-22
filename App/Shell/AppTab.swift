@@ -17,7 +17,7 @@ enum AppTab: String, CaseIterable, Identifiable {
         }
     }
 
-    /// Asset name of the tab icon (Abraham's Tabler set), swappable in one place.
+    /// Asset name of the tab icon (Tabler), swappable in one place.
     var icon: String {
         switch self {
         case .home: "UI/home"

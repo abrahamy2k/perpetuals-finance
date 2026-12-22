@@ -50,12 +50,7 @@ struct MarketsView: View {
                     } else if shown.isEmpty {
                         VStack(spacing: Spacing.s12) {
                             Text(filter.emptyMessage).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                            Button("Clear filters") { filter = MarketFilter() }
-                                .textStyle(.brandLink)
-                                .foregroundStyle(Color.brandAccentSoft)
-                                .buttonStyle(.plain)
-                                .frame(minHeight: 44)
-                                .accessibilityIdentifier("markets.clear")
+                            TextLink(title: "Clear filters", identifier: "markets.clear") { filter = MarketFilter() }
                         }
                         .padding(.top, Spacing.s32)
                     }
@@ -81,16 +76,21 @@ struct MarketsView: View {
     }
 
     private func chip(_ title: String, isOn: Binding<Bool>) -> some View {
-        Button(title) { isOn.wrappedValue.toggle() }
-            .textStyle(.labelChip)
-            .foregroundStyle(isOn.wrappedValue ? Color.bgCanvas : Color.textPrimary)
-            .padding(.horizontal, Spacing.s16)
-            .frame(minHeight: 36)
-            .background(Capsule().fill(isOn.wrappedValue ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: isOn.wrappedValue ? 0 : 0.5))
-            .buttonStyle(.plain)
-            .frame(minHeight: 44)
-            .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
-            .accessibilityIdentifier("markets.chip.\(title)")
+        Button {
+            isOn.wrappedValue.toggle()
+        } label: {
+            Text(title)
+                .textStyle(.labelChip)
+                .foregroundStyle(isOn.wrappedValue ? Color.bgCanvas : Color.textPrimary)
+                .padding(.horizontal, Spacing.s16)
+                .frame(minHeight: 36)
+                .background(Capsule().fill(isOn.wrappedValue ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                .overlay(Capsule().stroke(Color.borderGlass, lineWidth: isOn.wrappedValue ? 0 : 0.5))
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
+        .accessibilityIdentifier("markets.chip.\(title)")
     }
 }

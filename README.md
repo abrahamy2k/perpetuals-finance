@@ -26,6 +26,10 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 | `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
 | `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
 | `-add-funds-fails` | The first Add funds fails, to show Failed |
+| `-add-funds-unknown` | Add funds gets no answer and shows in Wallet as Pending |
+| `-resolve filled`, `rejected`, `notSent` or `stuck` | How a write with no answer resolves; `stuck` never does and reads Still checking after 20 s |
+| `-resolve-after 30` | Seconds until it resolves, 2 to 120 (12 by default) |
+| `-while-away` | The launch marks count as prices that moved while the app was closed, to show While you were away (with `-mark DOGE=0.2100`) |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
 | `-reduce-transparency` | The Reduce Transparency treatment (opaque dock and sheets), on top of the system setting |
 | `-feed stale` or `-feed error` | The Stale and feed error states, writes off |
@@ -175,13 +179,13 @@ The captures the UI tests keep (109): `home-away-ax5`, `home-away-liquidated`, `
 
 ## Shared test vectors
 
-The Swift core and the TypeScript core of the case page read the same file of expectations, `test-vectors.json` (version 2, 635 cases). It is generated from the product specification by the script that verifies every figure in it, so neither core can drift from the spec unnoticed. The `source` block of the file names the specification, the verifier and the generator with their SHA-256; they live in the companion web repository. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core here and the TypeScript core of the web demo carry the same file of expectations, `test-vectors.json` (version 2, 635 cases), so neither can drift from the other unnoticed. It is generated from the product specification, whose figures a script checks. The `source` block names the specification, that script and the generator with their SHA-256; they are not published. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.
 * `scripts/sync-vectors.sh --check` never skips. It verifies every copied file against the recorded hashes, and when `../shared` sits next to the repository it also checks that the copies match it.
 * CI runs the check without `../shared`, so the recorded hashes are what CI enforces.
-* The recorded hash of the vectors is the one published with each regenerated file.
+* The recorded hash of the vectors changes only when the file is regenerated.
 
 ## Why XcodeGen
 
@@ -194,6 +198,8 @@ The app target is declared in `project.yml` and the Xcode project is generated, 
 XcodeGen keeps the project as one short, reviewable file. All code that matters lives in the Swift package, so the app target stays thin.
 
 ## Core logic
+
+Comments cite sections of the product specification and the design system (`flows.md §7`, `design-system.md §18`). Those documents are not published.
 
 * **Money is `Decimal`**, created from text (`.exact("187.01")`), never from floating point literals. Rounding happens only at display.
 * **Trading maths** for isolated margin and linear contracts, with the maintenance margin on the entry notional: size and margin from each other, quantity, liquidation price from margin and size (so adding margin moves it), unrealised and realised PnL, return on margin, take profit and stop loss price from a target return and back, largest loss before liquidation, buffer left, distance to liquidation, fees, funding, effective leverage, price move and slippage limit.
@@ -233,6 +239,8 @@ The 22 markets are real tickers with demo prices. Each market's maximum leverage
 * **This repository's own code and documentation:** all rights reserved, copyright 2026 Abraham Toro Gómez (`LICENSE`). You may read it; reuse needs written permission.
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
+* **The interface icons:** [Tabler Icons](https://tabler.io/icons), MIT, with their licence and sources in `Resources/UIIcons/`.
+* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, and the app icon:** not covered by the repository licence. They may not be reused.
 
 ## Typography and third-party assets
 

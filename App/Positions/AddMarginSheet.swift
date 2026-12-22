@@ -45,6 +45,9 @@ struct AddMarginSheet: View {
                 form.transition(crossFade)
             }
         }
+        // The outgoing form is taller than the result's sheet: it never makes the stack taller than the sheet, so the
+        // result does not move when the form leaves.
+        .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .presentationDetents(detents)
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
@@ -150,18 +153,21 @@ struct AddMarginSheet: View {
             HStack(spacing: Spacing.s8) {
                 ForEach(chips, id: \.title) { chip in
                     let selected = chosenChip == chip.title
-                    Button("\(chip.title) \(NumberFormat.wholeOrCents(chip.amount))") {
+                    Button {
                         input.clear()
                         input.paste(NumberFormat.fixedPlain(chip.amount, scale: 0))
                         chosenChip = chip.title
+                    } label: {
+                        Text("\(chip.title) \(NumberFormat.wholeOrCents(chip.amount))")
+                            .textStyle(.labelChip)
+                            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                            .padding(.horizontal, Spacing.s16)
+                            .frame(minHeight: 36)
+                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                            .frame(minHeight: 44)
+                            .contentShape(Rectangle())
                     }
-                    .textStyle(.labelChip)
-                    .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                    .padding(.horizontal, Spacing.s16)
-                    .frame(minHeight: 36)
-                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                     .buttonStyle(.plain)
-                    .frame(minHeight: 44)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("addMargin.chip.\(chip.title)")
                 }
@@ -229,7 +235,7 @@ private struct AfterCard: View {
     let now: PositionSnapshot
     /// The fresh recompute for a valid amount; nil while nothing valid is typed.
     let result: AddMarginResult?
-    /// Safe's rule shows under the card when Reach Safe is chosen (Abraham, 21 Dec 2026).
+    /// Safe's rule shows under the card when Reach Safe is chosen.
     var reachSafeChosen = false
 
     /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."

@@ -16,7 +16,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         let view = line.buttons["View DOGE"]
         XCTAssertTrue(view.exists)
         keepScreenshot(named: "home-caution-line")
-        view.tap()
+        // Near the corner of the 44 pt target, off the text.
+        view.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.15)).tap()
         XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: "Caution \u{00B7} under 5% to liquidation", in: app).exists)
         keepScreenshot(named: "positions-detail-caution-label")
@@ -30,7 +31,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         let chip = app.buttons["addMargin.chip.Reach Safe"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         XCTAssertEqual(chip.label, "Reach Safe $50")
-        chip.tap()
+        // Near the capsule's edge, off the text: the whole chip answers, not only its label.
+        chip.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
         XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add $50")
         XCTAssertEqual(
             app.staticTexts["addMargin.safeRule"].label, "Safe needs at least 5.5% to liquidation and under 45% lost")

@@ -14,7 +14,7 @@ final class TicketModel {
 
     /// The market at its latest price: the ticket and its Review follow the demo tick.
     var market: Market
-    /// Long or Short, switchable on the ticket (Abraham, 21 Dec 2026).
+    /// Long or Short, switchable on the ticket.
     private(set) var direction: Direction
     /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
     private(set) var sideNotice: String?

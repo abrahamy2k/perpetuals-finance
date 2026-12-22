@@ -265,13 +265,15 @@ struct PositionDetailView: View {
                 Text("Auto close").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Spacer()
-                Button(position.autoClose.isEmpty ? "Set" : "Edit") { sheet = .autoClose }
-                    .textStyle(.brandLink)
-                    .foregroundStyle(Color.brandAccentSoft)
-                    .buttonStyle(.plain)
-                    .frame(minHeight: 44)
-                    .disabled(model.pendingWrite(onPosition: position.id) != nil)
-                    .accessibilityIdentifier("position.autoClose")
+                Button {
+                    sheet = .autoClose
+                } label: {
+                    Text(position.autoClose.isEmpty ? "Set" : "Edit").textStyle(.brandLink)
+                        .foregroundStyle(Color.brandAccentSoft).frame(minHeight: 44).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .disabled(model.pendingWrite(onPosition: position.id) != nil)
+                .accessibilityIdentifier("position.autoClose")
             }
             if let tp = position.autoClose.takeProfit {
                 FigureRow(label: "Take profit", value: NumberFormat.price(tp))
