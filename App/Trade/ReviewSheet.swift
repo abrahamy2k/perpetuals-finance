@@ -25,6 +25,8 @@ struct ReviewSheet: View {
 
     @State private var state: OrderFlowState
     @State private var answered = false
+    /// Refused because the balance no longer covers the order.
+    @State private var refused = false
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
@@ -214,6 +216,8 @@ struct ReviewSheet: View {
             "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice)) while you were reviewing. "
                 + "Your liquidation price is now "
                 + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
+        case .rejected where refused || pendingID != nil:
+            "Not placed. Nothing was charged."
         case .rejected:
             "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5% before it filled."
         case .notSent:
@@ -259,10 +263,12 @@ struct ReviewSheet: View {
 
     private func advance() async {
         switch state {
-        case .submitting:
+        case .submitting(let preview, _):
             try? await Task.sleep(for: Self.answerDelay)
             guard !Task.isCancelled else { return }
-            let next: OrderAnswer = answered ? .filled : answer
+            // The balance as it is now: a limit order may have filled and taken its fee meanwhile.
+            if let session { refused = !TicketValidator.covers(preview, available: session.account.available) }
+            let next: OrderAnswer = refused ? .rejected : answered ? .filled : answer
             answered = true
             state = flow.reduce(state, Self.event(for: next))
         case .unknown, .stillChecking:

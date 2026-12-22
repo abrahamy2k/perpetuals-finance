@@ -131,6 +131,26 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-result-limit")
     }
 
+    /// A limit order whose answer comes late, with Review open, reads as placed and waits in Orders, once.
+    @MainActor
+    func testALateLimitReadsAsPlaced() {
+        let app = launch(extra: ["-order-answer", "unknown", "-resolve-after", "5"])
+        openSOLTicket(in: app)
+        app.buttons["ticket.kind.Limit"].tap()
+        type("180", in: app)
+        app.buttons["ticket.amount"].tap()
+        type("70", in: app)
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.buttons["result.view"].waitUntilSettled())
+        XCTAssertEqual(app.buttons["result.view"].label, "View order")
+        app.buttons["result.view"].tap()
+        let cancel = app.buttons.matching(identifier: "positions.order.cancel")
+        XCTAssertTrue(cancel.firstMatch.waitForExistence(timeout: 5))
+        XCTAssertEqual(cancel.count, 1)
+    }
+
     @MainActor
     func testAutoCloseChipsAndError() {
         let app = launch()

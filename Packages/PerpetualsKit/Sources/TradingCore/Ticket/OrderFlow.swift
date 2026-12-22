@@ -5,6 +5,18 @@ public enum OrderOutcome: Hashable, Sendable {
     case limitOrderPlaced(OrderPreview)
     /// Found by the client order ID after no answer: shown with the real figures.
     case openedAfterDelay(OrderPreview)
+
+    public var preview: OrderPreview {
+        switch self {
+        case .positionOpened(let preview), .limitOrderPlaced(let preview), .openedAfterDelay(let preview): preview
+        }
+    }
+
+    /// A limit order waits in Orders, even when its answer came late.
+    public var isLimit: Bool {
+        if case .limit = preview.kind { return true }
+        return false
+    }
 }
 
 /// The path of an order: editing → reviewing → submitting → filled, rejected, not sent or unknown.

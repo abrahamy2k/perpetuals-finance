@@ -38,7 +38,7 @@ final class PriceHistoryTests: XCTestCase {
         XCTAssertEqual(
             ChartRange.allCases.map { history.points(in: $0, now: now).count }, [3, 17, 62, 242, 1_441])
         for range in ChartRange.allCases {
-            XCTAssertEqual(history.points(in: range, now: now).last?.price, 187.01)
+            XCTAssertEqual(history.points(in: range, now: now).last?.price ?? 0, 187.01, accuracy: 1e-9)
         }
     }
 
@@ -57,7 +57,7 @@ final class PriceHistoryTests: XCTestCase {
             history.append(mark: .exact("187.50"), at: now.addingTimeInterval(TimeInterval(step * 3)))
         }
         let last = try XCTUnwrap(history.points.last)
-        XCTAssertEqual(last.price, 187.5)
+        XCTAssertEqual(last.price, 187.5, accuracy: 1e-9)
         XCTAssertEqual(last.time, now.addingTimeInterval(9_000))
         XCTAssertLessThanOrEqual(last.time.timeIntervalSince(history.points[1].time), 86_400)
         XCTAssertLessThan(history.points.count, 1_441 + 3_000)

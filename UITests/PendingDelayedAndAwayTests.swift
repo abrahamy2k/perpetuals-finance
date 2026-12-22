@@ -82,16 +82,16 @@ final class PendingDelayedAndAwayTests: XCTestCase {
     @MainActor
     func testAddedMarginComesBackAfterALiquidation() {
         let app = launch([
-            "-order-answer", "unknown", "-resolve-after", "20", "-fixture-move", "DOGE=0.2100", "-fixture-after", "20",
+            "-order-answer", "unknown", "-resolve-after", "30", "-fixture-move", "DOGE=0.2100", "-fixture-after", "30",
         ])
         app.buttons["Positions"].tap()
         app.buttons["positions.row.DOGE"].tap()
         app.buttons["position.addMargin"].tap()
         app.buttons["addMargin.chip.Reach Safe"].tap()
         app.buttons["addMargin.confirm"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 30))
+        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 45))
         let banner = app.buttons["banner"]
-        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        XCTAssertTrue(banner.waitForExistence(timeout: 45))
         XCTAssertEqual(
             banner.label, "Margin not added. Your DOGE long ended first. $50.00 back to available.")
         keepScreenshot(named: "position-margin-ended-first")

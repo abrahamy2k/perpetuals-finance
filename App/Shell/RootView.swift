@@ -269,7 +269,7 @@ struct RootView: View {
                         path.removeAll()
                         guard view else { return }
                         selection = .positions
-                        if case .limitOrderPlaced = outcome { return }
+                        if outcome.isLimit { return }
                         path.append(.position(id))
                     }
                 )

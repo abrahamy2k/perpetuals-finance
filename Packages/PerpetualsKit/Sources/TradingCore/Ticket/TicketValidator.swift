@@ -96,7 +96,7 @@ public enum TicketValidator {
         var issues: [TicketIssue] = []
         if preview.margin > available {
             issues.append(.aboveAvailable(available: available))
-        } else if preview.margin + preview.fee.cents > available {
+        } else if !covers(preview, available: available) {
             issues.append(.aboveAvailableWithFee(available: available, needed: preview.margin + preview.fee.cents))
         }
         if preview.margin < rules.minimumMargin {
@@ -111,6 +111,12 @@ public enum TicketValidator {
         issues.append(contentsOf: autoCloseIssues(check))
 
         return issues.isEmpty ? .valid(preview) : .invalid(preview: preview, issues: issues)
+    }
+
+    /// Whether available covers the margin and its open fee. The ticket asks it, and Review asks it again when the
+    /// answer comes, because a resting limit can fill meanwhile and take its fee.
+    public static func covers(_ preview: OrderPreview, available: Decimal) -> Bool {
+        preview.margin + preview.fee.cents <= available
     }
 
     /// Take profit and stop loss rules. Long: Liq < SL < reference, TP > reference.

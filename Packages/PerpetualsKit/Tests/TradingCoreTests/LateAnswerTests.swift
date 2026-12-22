@@ -70,6 +70,21 @@ final class LateAnswerTests: XCTestCase {
         XCTAssertFalse(TicketIssue.belowMinimum(minimumMargin: 10).needsFunds)
     }
 
+    /// A limit fills while Review is open and takes its fee, so an order for everything no longer fits: Review asks
+    /// again when the answer comes and refuses it. Without that, available would end below zero.
+    func testAFillWhileReviewIsOpenLeavesTooLittleForTheOrder() throws {
+        var account = DemoAccount()
+        account.place(try limit())
+        let eth = try XCTUnwrap(DemoData.market("ETH-USD"))
+        let ticket = OrderTicket(market: eth, direction: .long, amount: .exact("1875.45"), leverage: 5)
+        let state = TicketValidator.evaluate(ticket, available: account.available, rules: DemoData.rules)
+        guard case .valid(let reviewed) = state else { return XCTFail("Expected a valid ticket, got \(state)") }
+        XCTAssertTrue(TicketValidator.covers(reviewed, available: account.available))
+        account.process(marks: ["SOL-USD": .exact("179.90")])
+        XCTAssertFalse(TicketValidator.covers(reviewed, available: account.available))
+        XCTAssertEqual(account.available - reviewed.margin - reviewed.fee.cents, .exact("-0.18"))
+    }
+
     func testAboveSizeSaysWhy() throws {
         let position = try XCTUnwrap(DemoAccount().positions.first { $0.id == "demo-sol-long" })
         let state = AddMarginState.evaluate(

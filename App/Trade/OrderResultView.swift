@@ -9,16 +9,8 @@ struct OrderResultView: View {
     /// View position, or View order for a placed limit.
     let view: () -> Void
 
-    private var preview: OrderPreview {
-        switch outcome {
-        case .positionOpened(let preview), .limitOrderPlaced(let preview), .openedAfterDelay(let preview): preview
-        }
-    }
-
-    private var isLimit: Bool {
-        if case .limitOrderPlaced = outcome { return true }
-        return false
-    }
+    private var preview: OrderPreview { outcome.preview }
+    private var isLimit: Bool { outcome.isLimit }
 
     var body: some View {
         let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")

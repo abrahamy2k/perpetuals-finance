@@ -31,7 +31,17 @@ final class PriceChartTests: XCTestCase {
         app.buttons["positions.row.SOL"].tap()
         expectRange("1h", in: app)
         XCTAssertFalse(app.buttons["position.close"].isEnabled)
-        app.buttons["chart.range.4h"].tap()
+        let chip = app.buttons["chart.range.4h"]
+        // The paused line sits in its own band above the buttons, at most 72 pt tall.
+        let bar = app.buttons["position.close"].frame.minY - 72
+        var swipes = 0
+        while chip.frame.maxY > bar, swipes < 4 {
+            app.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        // A tap on a page still moving only stops it.
+        chip.waitUntilSettled()
+        chip.tap()
         expectRange("4h", in: app)
         keepScreenshot(named: "chart-stale")
     }

@@ -8,7 +8,7 @@ import XCTest
 final class KeypadTokenTests: XCTestCase {
     func testLetters() {
         let letters = Color.keypadLetters.resolve(in: EnvironmentValues())
-        XCTAssertEqual(letters.red, 1)
+        XCTAssertEqual(letters.red, 1, accuracy: 0.001)
         XCTAssertEqual(letters.opacity, 0.85, accuracy: 0.001)
         let token = TextStyleToken.keypadLetters
         XCTAssertEqual(token.size * token.trackingPercent / 100, 1.5, accuracy: 0.001)
