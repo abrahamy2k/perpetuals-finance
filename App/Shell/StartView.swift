@@ -61,7 +61,7 @@ struct StartView: View {
     private func start() async {
         guard phase == .on, !configuration.holdsSplash else { return }
         isSlow = false
-        async let seen: Void = pause(SplashTimeline.seen(reduceMotion: reduceMotion))
+        let seen = Task { await pause(SplashTimeline.seen(reduceMotion: reduceMotion)) }
         let slow = Task {
             try? await Task.sleep(for: .milliseconds(SplashTimeline.slowLine))
             if !Task.isCancelled { withAnimation(.easeOut(duration: 0.2)) { isSlow = true } }
@@ -69,7 +69,7 @@ struct StartView: View {
         let isReady = await visit.prepare()
         slow.cancel()
         guard isReady else { return }
-        await seen
+        await seen.value
         guard !Task.isCancelled, phase == .on else { return }
         visit.openLive()
         await handOver()

@@ -34,12 +34,12 @@ final class PriceBoard {
     /// Called after every change, to value the account on it.
     @ObservationIgnored var changed: () -> Void = {}
 
-    @ObservationIgnored let source: PriceSource
-    @ObservationIgnored private let session: DemoMarketData?
+    let source: PriceSource
+    private let session: DemoMarketData?
     /// Prices hold still, so a scripted state stays exactly as designed.
-    @ObservationIgnored private let holds: Bool
+    private let holds: Bool
     /// `-chart loading|failed`: how every chart reads, to look at it.
-    @ObservationIgnored private let chartStatus: MarketChart.Status?
+    private let chartStatus: MarketChart.Status?
 
     init(
         source: PriceSource,

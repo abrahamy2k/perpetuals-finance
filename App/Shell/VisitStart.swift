@@ -13,7 +13,7 @@ final class VisitStart {
     /// Counts tries, so each one runs by itself.
     private(set) var attempt = 0
 
-    @ObservationIgnored private let configuration: LaunchConfiguration
+    private let configuration: LaunchConfiguration
     @ObservationIgnored private var feed: LiveFeed?
 
     init(configuration: LaunchConfiguration) {
