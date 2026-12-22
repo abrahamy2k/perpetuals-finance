@@ -228,8 +228,10 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].waitUntilSettled()
         app.buttons["result.done"].tap()
         XCTAssertTrue(app.buttons["dock.trade"].waitForExistence(timeout: 5))
+        app.buttons["dock.trade"].waitUntilSettled()
         app.buttons["dock.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]

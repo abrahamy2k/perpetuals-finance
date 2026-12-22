@@ -84,12 +84,14 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-8-review")
         confirm.tap()
         XCTAssertTrue(app.staticTexts["Long SOL opened"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["$350.00"].exists)
+        // The rows come in once the distance is drawn.
+        XCTAssertTrue(app.descendants(matching: .any)["Size, $350.00"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         XCTAssertGreaterThan(app.buttons["result.done"].frame.minY, app.windows.firstMatch.frame.maxY - 140)
         keepScreenshot(named: "trade-9-result")
         app.buttons["result.done"].tap()
-        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.SOL"].waitForExistence(timeout: 5))
+        app.buttons["Home"].waitUntilSettled()
         app.buttons["Home"].tap()
         // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.57"].waitForExistence(timeout: 5))

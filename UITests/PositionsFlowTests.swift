@@ -35,7 +35,7 @@ final class PositionsFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = [
-            "-home-state", "standard", "-fixture-move", "DOGE=0.2234", "-fixture-after", "12",
+            "-home-state", "standard", "-fixture-move", "DOGE=0.2234", "-fixture-after", "25",
         ]
         app.launch()
         XCTAssertTrue(app.buttons["Positions"].waitForExistence(timeout: 10))
@@ -44,7 +44,7 @@ final class PositionsFlowTests: XCTestCase {
         XCTAssertTrue(doge.waitForExistence(timeout: 5))
         XCTAssertTrue(doge.label.contains("Caution"), doge.label)
         let height = doge.frame.height
-        XCTAssertTrue(doge.waitForLabel(containing: "5.2%", timeout: 20), doge.label)
+        XCTAssertTrue(doge.waitForLabel(containing: "5.2%", timeout: 40), doge.label)
         XCTAssertFalse(doge.label.contains("Caution"), doge.label)
         XCTAssertEqual(doge.frame.height, height, accuracy: 0.5)
         keepScreenshot(named: "positions-card-in-band")
@@ -116,6 +116,7 @@ final class PositionsFlowTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
+        app.buttons["result.view"].waitUntilSettled()
         app.buttons["result.view"].tap()
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-detail-new-eth-short")

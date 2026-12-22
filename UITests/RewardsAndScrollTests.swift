@@ -27,9 +27,11 @@ final class RewardsAndScrollTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].waitUntilSettled()
         app.buttons["result.done"].tap()
         // Done goes to Positions, where the new one lives.
         XCTAssertTrue(app.buttons["positions.row.XRP"].waitForExistence(timeout: 5))
+        app.buttons["Home"].waitUntilSettled()
         app.buttons["Home"].tap()
 
         XCTAssertTrue(app.staticTexts["Total equity, $2,296.57"].waitForExistence(timeout: 5))

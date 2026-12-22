@@ -10,6 +10,8 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(reading.waitForExistence(timeout: 10))
         XCTAssertTrue(reading.label.contains("% to liquidation, Caution"), reading.label)
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
+        XCTAssertTrue(app.descendants(matching: .any)["Margin, $70.00"].waitForExistence(timeout: 5))
+        sleep(1)
         keepScreenshot(named: "opened-caution")
     }
 
@@ -22,13 +24,15 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(reading.waitForExistence(timeout: 10))
         XCTAssertTrue(reading.label.hasSuffix("% to liquidation, Danger"), reading.label)
         XCTAssertTrue(app.buttons["result.view"].waitUntilSettled())
+        XCTAssertTrue(app.descendants(matching: .any)["Margin, $70.00"].waitForExistence(timeout: 5))
+        sleep(1)
         keepScreenshot(named: "opened-danger")
         let figure = reading.label.components(separatedBy: " ").first ?? "missing"
         app.buttons["result.view"].tap()
         let card = app.descendants(matching: .any)["position.card"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(card.waitForLabel(containing: figure, timeout: 2), card.label)
-        XCTAssertFalse(app.buttons["result.view"].exists)
+        XCTAssertTrue(app.buttons["result.view"].waitForNonExistence(timeout: 3))
         keepScreenshot(named: "opened-view-position")
     }
 
@@ -38,6 +42,7 @@ final class OpeningTests: XCTestCase {
         let app = launch()
         open("BTC", chip: nil, in: app)
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].waitUntilSettled()
         app.buttons["result.done"].tap()
         let row = app.buttons["positions.row.BTC"]
         XCTAssertTrue(row.waitForExistence(timeout: 5))

@@ -32,4 +32,15 @@ extension XCUIElement {
         }
         return label.contains(text)
     }
+
+    /// Waits until the label no longer holds a text.
+    @MainActor
+    func waitForLabel(without text: String, timeout: TimeInterval) -> Bool {
+        let end = Date().addingTimeInterval(timeout)
+        while Date() < end {
+            if !label.contains(text) { return true }
+            usleep(200_000)
+        }
+        return !label.contains(text)
+    }
 }

@@ -90,10 +90,12 @@ final class PriceChartTests: XCTestCase {
         XCTAssertTrue(plot.waitForExistence(timeout: 5))
         XCTAssertEqual(plot.label, "Price over the last hour")
         plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
-        keepScreenshot(named: "chart-reading-market")
+        // The point is held for 2.5 s: read it first, then keep the capture.
         XCTAssertTrue(price.label.contains(" at "), price.label)
-        XCTAssertTrue(price.waitForLabel(containing: "$187.01", timeout: 6), price.label)
-        XCTAssertFalse(price.label.contains(" at "), price.label)
+        keepScreenshot(named: "chart-reading-market")
+        // Both prices are on screen while one gives way to the other.
+        XCTAssertTrue(price.waitForLabel(without: " at ", timeout: 6), price.label)
+        XCTAssertTrue(price.label.contains("$187.01"), price.label)
     }
 
     /// Sideways reads the chart; up and down the page scrolls, even from the chart.
@@ -111,7 +113,8 @@ final class PriceChartTests: XCTestCase {
         right.tap()
         keepScreenshot(named: "chart-reading-position")
         let before = plot.frame.minY
-        plot.swipeUp(velocity: .slow)
+        let middle = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -200)))
         XCTAssertLessThan(plot.frame.minY, before - 40)
     }
 
