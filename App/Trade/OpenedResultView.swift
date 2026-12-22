@@ -56,7 +56,7 @@ struct OpenedResultView: View {
         VStack(spacing: 0) {
             ScrollView { content }
                 .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.center)
+                .defaultScrollAnchor(.center, for: .alignment)
             buttons
         }
         .opacity(isShown ? 1 : 0)
