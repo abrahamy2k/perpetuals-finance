@@ -24,7 +24,7 @@ struct RootView: View {
     @State private var addingFunds = false
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
+    @Environment(\.accessibilityReduceMotion) private var deviceReducesMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(configuration: LaunchConfiguration) {
@@ -334,7 +334,7 @@ struct SendResult: Identifiable {
 
 /// Small reactions and measures of the root, kept apart so the view type stays short.
 extension RootView {
-    private var reduceMotion: Bool { configuration.reduceMotion || systemReduceMotion }
+    private var reduceMotion: Bool { configuration.reduceMotion || deviceReducesMotion }
 
     private func tabChanged(_ tab: AppTab) {
         model.isOnHome = tab == .home && path.isEmpty
