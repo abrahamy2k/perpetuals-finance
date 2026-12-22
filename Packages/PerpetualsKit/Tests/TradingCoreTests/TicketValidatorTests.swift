@@ -120,6 +120,25 @@ final class TicketValidatorTests: XCTestCase {
         XCTAssertNil(TicketValidator.limitIssue(market, marketPrice: 1, ticker: "SOL"))
     }
 
+    /// It starts 0.5% from the price, on its own side, rounded away from it: never on the wrong side.
+    func testWhereALimitStarts() throws {
+        for (price, long, short) in [
+            ("57.41", "57.12", "57.70"), ("45309.60", "45083.05", "45536.15"), ("187.01", "186.07", "187.95"),
+        ] {
+            XCTAssertEqual(OrderTicket.startingLimit(price: .exact(price), direction: .long), .exact(long))
+            XCTAssertEqual(OrderTicket.startingLimit(price: .exact(price), direction: .short), .exact(short))
+        }
+        for market in DemoData.markets {
+            for direction in [Direction.long, .short] {
+                let price = OrderTicket.startingLimit(price: market.price, direction: direction)
+                let shown = market.price.rounded(scale: NumberFormat.priceScale(for: market.price))
+                XCTAssertGreaterThanOrEqual(abs(price - shown) / shown, .exact("0.005"), market.symbol)
+                XCTAssertEqual(price < shown, direction == .long, market.symbol)
+                XCTAssertEqual(price, price.rounded(scale: NumberFormat.priceScale(for: price)), market.symbol)
+            }
+        }
+    }
+
     func testTheWordsOfALimitOnTheWrongSide() {
         let long = TicketIssue.limitWrongSide(limitPrice: 190, direction: .long, ticker: "SOL")
         let short = TicketIssue.limitWrongSide(limitPrice: 180, direction: .short, ticker: "SOL")

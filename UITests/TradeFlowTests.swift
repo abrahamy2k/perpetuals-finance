@@ -120,8 +120,13 @@ final class TradeFlowTests: XCTestCase {
         let app = launch()
         openSOLTicket(in: app)
         app.buttons["ticket.kind.Limit"].tap()
-        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.01"].waitForExistence(timeout: 5))
-        // The prefill is selected: the first key replaces it.
+        // It starts 0.5% from $187.01, on the side of the order.
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $186.07"].waitForExistence(timeout: 5))
+        app.buttons["ticket.side.Short"].tap()
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.95"].waitForExistence(timeout: 5))
+        app.buttons["ticket.side.Long"].tap()
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $186.07"].waitForExistence(timeout: 5))
+        // The starting price is selected: the first key replaces it.
         type("180", in: app)
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
         app.buttons["ticket.amount"].tap()

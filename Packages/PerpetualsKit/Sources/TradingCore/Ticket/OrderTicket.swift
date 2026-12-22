@@ -20,6 +20,19 @@ public struct OrderTicket: Hashable, Sendable {
     public var leverage: Int
     public var autoClose: AutoClose
 
+    /// How far from the current price a limit starts, on its own side: 0.5%.
+    static let limitStart = Decimal.exact("0.005")
+
+    /// Where the limit price starts, from the price that is shown: a long below it, a short above it. It is rounded
+    /// away from the price, so an ordinary move does not put the order on the wrong side.
+    public static func startingLimit(price: Decimal, direction: Direction) -> Decimal {
+        let shown = price.rounded(scale: NumberFormat.priceScale(for: price))
+        let start = shown * (direction == .long ? 1 - limitStart : 1 + limitStart)
+        let away: Decimal.RoundingDirection = direction == .long ? .down : .up
+        let scale = NumberFormat.priceScale(for: start) { $0.rounded(scale: $1, toward: away) }
+        return start.rounded(scale: scale, toward: away)
+    }
+
     public init(
         market: Market,
         direction: Direction,

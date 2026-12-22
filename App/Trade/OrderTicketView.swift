@@ -125,6 +125,7 @@ struct OrderTicketView: View {
                 } else {
                     Button("Review") {
                         if let preview = model.state.preview, model.canReview {
+                            model.stopFollowing()
                             reviewing = ReviewItem(preview: preview)
                         }
                     }
@@ -209,7 +210,7 @@ struct OrderTicketView: View {
 
     private var amountField: some View {
         Button {
-            model.target = .amount
+            model.select(.amount)
         } label: {
             Text(model.input.display)
                 .textStyle(.wideBalance)
@@ -285,7 +286,7 @@ private struct LimitPriceField: View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
             Text("Limit price").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
             Button {
-                model.target = .limitPrice
+                model.select(.limitPrice)
             } label: {
                 Text(model.limitInput.isEmpty ? "$0.00" : model.limitInput.display)
                     .textStyle(.widePrice)

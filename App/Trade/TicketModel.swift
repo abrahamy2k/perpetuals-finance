@@ -28,12 +28,15 @@ final class TicketModel {
     private(set) var limitInput = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
     private(set) var isLimit = false
     /// Which field the keypad types into.
-    var target = Target.amount
+    private(set) var target = Target.amount
     private(set) var mode = AmountMode.margin
     var leverage: Int
     var autoClose = AutoClose.none
-    /// Set while the limit price still holds the mark prefill: the first digit replaces it (flows.md §5 C).
+    /// Set while the limit price still holds its starting price: the first digit replaces it (flows.md §5 C).
     private(set) var prefillSelected = false
+    /// Typed by the person. Until then the limit price starts 0.5% from the market and follows it.
+    private var isLimitEdited = false
+    private var limitFollows = false
     /// `You already have a SOL long. This opens a second position.`, when one is open.
     var secondPosition: String?
 
@@ -149,6 +152,7 @@ final class TicketModel {
         direction = side
         autoClose = switched.ticket.autoClose
         sideNotice = switched.notice
+        if isLimit, !isLimitEdited { startLimit() }
     }
 
     /// `Opens if SOL reaches $180.00` under the limit price.
@@ -163,29 +167,41 @@ final class TicketModel {
         case .limitPrice:
             if prefillSelected, key != .delete { limitInput.clear() }
             prefillSelected = false
+            isLimitEdited = true
             limitInput.press(key)
         }
     }
 
-    /// Market or Limit. Limit opens with the mark prefilled at its display precision.
+    /// The field the keypad types into. A limit price left empty goes back to where it starts.
+    func select(_ field: Target) {
+        if field == .amount, isLimit, limitInput.isEmpty { startLimit() }
+        target = field
+    }
+
+    /// The order goes to Review: its limit price stays as it was read.
+    func stopFollowing() { limitFollows = false }
+
+    /// Market or Limit. Limit opens with its starting price, selected.
     func choose(limit: Bool) {
         isLimit = limit
-        if limit, limitInput.isEmpty { prefillLimit() }
+        if limit, limitInput.isEmpty || !isLimitEdited { startLimit() }
         target = limit ? .limitPrice : .amount
     }
 
-    private func prefillLimit() {
-        let scale = NumberFormat.priceScale(for: market.price)
+    private func startLimit() {
+        let price = OrderTicket.startingLimit(price: market.price, direction: direction)
         limitInput.clear()
-        limitInput.paste(NumberFormat.fixedPlain(market.price.rounded(scale: scale), scale: scale))
+        limitInput.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price)))
         prefillSelected = true
+        isLimitEdited = false
+        limitFollows = true
     }
 
-    /// The market at its latest price. A limit price nobody has edited follows it.
+    /// The market at its latest price. A limit price nobody has edited follows it, at its distance.
     func update(_ market: Market, rules: TradingRules) {
         self.market = market
         self.rules = rules
-        if isLimit, prefillSelected { prefillLimit() }
+        if isLimit, limitFollows, !isLimitEdited { startLimit() }
     }
 
     /// The Size row's switch: the other figure becomes what is typed, so the order does not change.
