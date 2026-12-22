@@ -1,6 +1,6 @@
 # Perpetuals Finance for iOS
 
-A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. It runs on a demo account with simulated funds and a seeded price walk. The core also holds a read only client for a venue's public prices, tested on fixtures; no screen uses it.
+A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. Prices, 24 hour change and leverage limits come from Hyperliquid's public data. Money, orders and positions are simulated, and the three open positions are examples placed around the current price.
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
@@ -18,10 +18,16 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, Trade, market detail, a price chart with five ranges, 1m to 1d, that reads point by point under a finger, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and a result that draws the new position's distance, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator, by hand, before a merge |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
-The app opens on the splash and goes on to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens on the splash, asks for live prices and goes on to Home by itself. **Opening it connects the device to Hyperliquid's public API**, read only and with no key; this project has no link with Hyperliquid. If the prices do not answer within 6 seconds, the splash says so and offers two ways on: try again, or open with example prices, which are one real answer of 22 December 2026 moved by a script. A visit never goes from one to the other by itself, and nothing is kept between visits.
+
+Any of these launch arguments starts a scripted visit for previews, UI tests and the case's scenarios, on a fixed table of invented prices and away from the network. `-prices` changes the prices under it:
 
 | Argument | Effect |
 |---|---|
+| `-prices live`, `snapshot` or `table` | Live prices, the saved answer of the venue, or the fixed table. With `-home-state` the saved prices hold still |
+| `-live-start waiting` or `failed` | The splash while live prices are asked for, and after they did not answer, with no request made |
+| `-chart loading` or `failed` | Every chart in that state |
+| `-late-liquidation DOGE` | The position in that market is found liquidated when delayed prices return, after `-fixture-after` seconds |
 | `-home-state standard`, `danger` or `zeroBalance` | Home in that state, prices held still |
 | `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
 | `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
@@ -30,7 +36,7 @@ The app opens on the splash and goes on to Home on the demo account, with a bala
 | `-resolve filled`, `rejected`, `notSent` or `stuck` | How a write with no answer resolves; `stuck` never does and reads Still checking after 20 s |
 | `-resolve-after 30` | Seconds until it resolves, 2 to 120 (12 by default) |
 | `-while-away` | The launch marks count as prices that moved while the app was closed, to show While you were away (with `-mark DOGE=0.2100`) |
-| `-splash` | The splash before a scripted state. Without arguments the app always opens on it |
+| `-splash` | The splash before a scripted state. A visit on live prices always opens on it |
 | `-splash-hold` | The splash stays, to look at it |
 | `-reduce-motion` | Reduce Motion, on top of the system setting |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
@@ -43,7 +49,7 @@ The app opens on the splash and goes on to Home on the demo account, with a bala
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 320 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
+* **On every push, on Linux:** `TradingCore` and its 327 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
 * **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
@@ -77,7 +83,7 @@ The app opens on the splash and goes on to Home on the demo account, with a bala
 │   │   │   ├── Input/            AmountInput (keypad state machine)
 │   │   │   ├── Ticket/           OrderTicket, TicketValidator, OrderFlow
 │   │   │   ├── Feed/             PriceFeed protocol, seeded DemoPriceFeed
-│   │   │   ├── Live/             Read only venue client, MarketData sessions (live and demo), feed states, gap check
+│   │   │   ├── Live/             Venue client, live and scripted sessions, the start of a visit, example positions, gap check
 │   │   │   └── DemoData/         Demo dataset
 │   │   └── DesignSystem/         Colour, spacing and radius tokens; Archivo typography
 │   └── Tests/
@@ -180,7 +186,7 @@ xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
 xcrun xcresulttool export attachments --path delta-round/Tests.xcresult --output-path delta-round/captures
 ```
 
-The captures the UI tests keep (142): `chart-ax5`, `chart-market-1d`, `chart-market-1h`, `chart-position-1h`, `chart-reading-ax5`, `chart-reading-market`, `chart-reading-position`, `chart-stale`, `home-after-splash-reduce-motion`, `home-away-ax5`, `home-away-liquidated`, `home-caution-ax5`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-delayed-ax5`, `home-movers-banner`, `home-nothing-available`, `home-reward-paid`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `market-detail-open-position`, `market-detail-pengu`, `market-detail-scrolled`, `markets-1-list`, `markets-detail-stale`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `markets-pengu`, `markets-row-under-title`, `markets-scrolled`, `nav-home-to-position-back`, `opened-ax5`, `opened-caution`, `opened-danger`, `opened-done-positions`, `opened-reduce-motion`, `opened-view-position`, `position-add-margin-above-size`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-add-margin-safe-added`, `position-closed-part-banner`, `position-detail-ax5`, `position-detail-scrolled`, `position-margin-ended-first`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-ax5`, `positions-cancel-dialog`, `positions-card-in-band`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-danger-card`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-empty`, `positions-history-ax5`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-pending-order`, `positions-reward-history`, `positions-row-short-label`, `positions-scrolled`, `positions-stale`, `positions-with-orders`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-amount-above-available`, `send-amount-ax5`, `send-amount-max`, `send-result-rejected`, `send-result-unknown`, `send-review-ax5`, `send-sent-after-fill`, `splash`, `title-markets`, `title-positions`, `title-wallet`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-ax5`, `trade-review-price-moved`, `trade-review-rejected`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-ax5`, `trade-ticket-fee-above-available`, `trade-ticket-limit`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-activity-ax5`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-ax5`, `wallet-pending-add-funds`, `wallet-reserved-for-orders`, `wallet-reward-paid`, `wallet-scrolled`.
+The captures the UI tests keep (151): `chart-ax5`, `chart-failed`, `chart-loading`, `chart-market-1d`, `chart-market-1h`, `chart-position-1h`, `chart-reading-ax5`, `chart-reading-market`, `chart-reading-position`, `chart-stale`, `home-after-splash-reduce-motion`, `home-away-ax5`, `home-away-liquidated`, `home-caution-ax5`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-delayed-ax5`, `home-example-prices`, `home-movers-banner`, `home-nothing-available`, `home-reward-paid`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `market-detail-example-prices`, `market-detail-open-position`, `market-detail-pengu`, `market-detail-scrolled`, `markets-1-list`, `markets-detail-stale`, `markets-example-prices`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `markets-pengu`, `markets-row-under-title`, `markets-scrolled`, `nav-home-to-position-back`, `opened-ax5`, `opened-caution`, `opened-danger`, `opened-done-positions`, `opened-reduce-motion`, `opened-view-position`, `position-add-margin-above-size`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-add-margin-safe-added`, `position-closed-part-banner`, `position-detail-ax5`, `position-detail-scrolled`, `position-liquidated-while-delayed`, `position-margin-ended-first`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-ax5`, `positions-cancel-dialog`, `positions-card-in-band`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-danger-card`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-empty`, `positions-history-ax5`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-pending-order`, `positions-reward-history`, `positions-row-short-label`, `positions-scrolled`, `positions-stale`, `positions-with-orders`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-amount-above-available`, `send-amount-ax5`, `send-amount-max`, `send-result-rejected`, `send-result-unknown`, `send-review-ax5`, `send-sent-after-fill`, `splash`, `splash-failed`, `splash-failed-ax5`, `splash-slow`, `title-markets`, `title-positions`, `title-wallet`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-ax5`, `trade-review-price-moved`, `trade-review-rejected`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-ax5`, `trade-ticket-fee-above-available`, `trade-ticket-limit`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-activity-ax5`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-ax5`, `wallet-pending-add-funds`, `wallet-reserved-for-orders`, `wallet-reward-paid`, `wallet-scrolled`.
 
 ## Shared test vectors
 
@@ -217,7 +223,11 @@ Comments cite sections of the product specification and the design system (`flow
 * **Order flow** from review to result: reviewing, price moved (from 0.10%, or a change of state; must be accepted), submitting with a slippage limit, then filled, rejected, not sent or unknown, with lookup until the order is found, confirmed absent or still checking. Only a rejection or a request that never left says nothing was charged.
 * **Price feed** behind a protocol returning an `AsyncStream`. The demo feed is a seeded random walk, so tests, previews and recordings replay the same session.
 * **Rewards**: the first position opened in XRP, JUP, ETH or DOT pays that market's card once, inside the same core path that every fill takes (a market order, a resting limit, an unknown order that resolves to filled). The reward is its own ledger row after the open, so the open's figures never change.
-* **Live mode** (logic only; no screen uses it): prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
+* **Live prices** come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
+  * A visit starts (`LiveFeed.start`) only when the answer with every market and one price from the socket have both arrived, so a network that blocks one of them never opens an app that would freeze.
+  * The three example positions (`ExamplePositions`) are placed around the prices of that moment: SOL and ETH with a gain, and DOGE solved backwards so it always opens 4.35% from liquidation, in Caution. Every other figure comes from the core.
+  * The screens get a new view at most twice a second. Movers and filtered lists change order once a minute, with the refresh.
+  * A chart asks for one minute candles of the last hour and five minute candles of the last 24 hours, once per visit and again after a gap or an error. Live prices extend it.
   * A session is `LiveMarketData` or `DemoMarketData` (the seeded walk), behind one `MarketData` interface; one source per session, never mixed.
   * `LiveMarketData` is one session per app process. It runs one `HyperliquidClient`, so there is one socket however many screens listen. A listener that joins late first gets the current state, and the session stops when the last listener leaves.
   * It shows only the spec's markets that the venue lists, from each snapshot, and never shows a demo price.
@@ -225,19 +235,21 @@ Comments cite sections of the product specification and the design system (`flow
   * When prices return, the session sends `restored`, then the gap check (`StaleGapCheck`) of each open position, then the price. A market with open positions stays Stale while the gap's candles load, for at most 5 seconds. A market without positions needs no candles and is never held, and other markets keep flowing.
   * A snapshot counts as of the time it was requested: a newer socket price stays, while the venue's leverage and tiers from the snapshot apply.
   * The client takes a `metaAndAssetCtxs` snapshot, then subscribes to `activeAssetCtx` for each market.
+  * An attempt to connect has 15 seconds for its request and its socket, and so has the refresh of every minute.
+  * A price 10 seconds or more after the last one ends a gap, also when the clock slept with the app in the background.
   * It reconnects after 1, 2, 4, 8 and 16 seconds, then every 30. The backoff resets only once a connection holds: it delivered a valid mark and stayed open for 30 seconds.
   * It pings every 50 seconds and replaces a socket exactly 100 seconds after its last frame of any kind. A failed refresh keeps the socket.
   * Stopping closes the socket and cancels any request in flight.
   * Every venue number is read as an exact decimal from its string.
   * The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%.
   * The demo walk is never mixed with live prices.
-  * The parsing tests run on fixtures written from the venue's public docs and labelled as such: the venue has not been reached from the build environment yet.
+  * The parsing tests run on fixtures written from the venue's public docs, labelled as such, and on the saved answer. No test uses the network.
 
 ## Demo data
 
-Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and demo mode never touches the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
+Every balance, position, order and result is **simulated**, on any prices. Every price in `DemoData` is invented, for the tests and the scripted states. The example prices (`Resources/snapshot-2026-12-22.json`) are one real answer of the venue, cut to these 22 markets; from there a script moves them, so what follows is not real either. Both run on `DemoMarketData`, never touch the network and never mix with live prices.
 
-The 22 markets are real tickers with demo prices. Each market's maximum leverage, the 0.05% fee and the 0.5% maintenance margin are demo figures chosen for this product, not a venue's limits or fees. BTC, ETH, XRP, SOL, LTC, UNI, ADA, TRX, DOGE, PENGU, JUP, DOT, BNB, LINK, ARB, SUSHI, SUI, AVAX, NEAR, RENDER, LDO and TIA.
+The 22 markets are real tickers. On the fixed table each market's maximum leverage, the 0.05% fee and the 0.5% maintenance margin are figures chosen for this product. On live and example prices they are the venue's: its limits, its maintenance rule and its 0.045% base fee. BTC, ETH, XRP, SOL, LTC, UNI, ADA, TRX, DOGE, PENGU, JUP, DOT, BNB, LINK, ARB, SUSHI, SUI, AVAX, NEAR, RENDER, LDO and TIA.
 
 ## Licence
 
