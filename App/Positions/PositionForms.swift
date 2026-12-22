@@ -186,9 +186,7 @@ extension View {
     /// One row of the open positions' quiet group: the group is drawn by its rows, so a position that changes form
     /// stays the same element, for the eye and for VoiceOver.
     func quietGroupRow(isFirst: Bool, isLast: Bool) -> some View {
-        let edge = QuietGroupEdge(isFirst: isFirst, isLast: isLast)
-        return background(Color.bgRaised.opacity(0.55), in: edge)
-            .overlay { edge.stroke(Color.borderSubtle, lineWidth: 0.5) }
+        background { QuietGroupEdge(isFirst: isFirst, isLast: isLast) }
     }
 
     /// The quiet group: lesser than a card, for what needs no attention now.
@@ -199,29 +197,40 @@ extension View {
     }
 }
 
-/// A row's share of the group's rim: both sides, the top as rim or divider, and the bottom under the last row only.
-private struct QuietGroupEdge: Shape {
+/// A row's share of the quiet group: its ground, both sides of the rim, the top as rim or divider, and the bottom under
+/// the last row only.
+private struct QuietGroupEdge: View {
     let isFirst: Bool
     let isLast: Bool
 
-    nonisolated func path(in rect: CGRect) -> Path {
+    var body: some View {
+        GeometryReader { proxy in
+            let edge = edge(proxy.size)
+            ZStack {
+                edge.fill(Color.bgRaised.opacity(0.55))
+                edge.stroke(Color.borderSubtle, lineWidth: 0.5)
+            }
+        }
+    }
+
+    /// Open at the bottom unless it is the last: the next row draws the line between them.
+    private func edge(_ size: CGSize) -> Path {
         let top = isFirst ? positionRadius : 0
         let bottom = isLast ? positionRadius : 0
+        let (right, down) = (size.width, size.height)
         return Path { path in
-            path.move(to: CGPoint(x: rect.minX, y: rect.maxY - bottom))
-            turn(&path, at: CGPoint(x: rect.minX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.minY), radius: top)
-            turn(&path, at: CGPoint(x: rect.maxX, y: rect.minY), to: CGPoint(x: rect.maxX, y: rect.maxY), radius: top)
-            path.addLine(to: CGPoint(x: rect.maxX, y: rect.maxY - bottom))
+            path.move(to: CGPoint(x: 0, y: down - bottom))
+            corner(&path, at: CGPoint(x: 0, y: 0), to: CGPoint(x: right, y: 0), radius: top)
+            corner(&path, at: CGPoint(x: right, y: 0), to: CGPoint(x: right, y: down), radius: top)
+            path.addLine(to: CGPoint(x: right, y: down - bottom))
             guard isLast else { return }
-            turn(
-                &path, at: CGPoint(x: rect.maxX, y: rect.maxY), to: CGPoint(x: rect.minX, y: rect.maxY), radius: bottom)
-            turn(
-                &path, at: CGPoint(x: rect.minX, y: rect.maxY), to: CGPoint(x: rect.minX, y: rect.minY), radius: bottom)
+            corner(&path, at: CGPoint(x: right, y: down), to: CGPoint(x: 0, y: down), radius: bottom)
+            corner(&path, at: CGPoint(x: 0, y: down), to: CGPoint(x: 0, y: 0), radius: bottom)
         }
     }
 
     /// Goes to a corner and round it, towards the next one.
-    nonisolated private func turn(_ path: inout Path, at corner: CGPoint, to next: CGPoint, radius: CGFloat) {
+    private func corner(_ path: inout Path, at corner: CGPoint, to next: CGPoint, radius: CGFloat) {
         if radius > 0 {
             path.addArc(tangent1End: corner, tangent2End: next, radius: radius)
         } else {

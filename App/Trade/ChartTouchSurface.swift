@@ -21,7 +21,8 @@ struct ChartTouchSurface: UIViewRepresentable {
         let press = UILongPressGestureRecognizer(target: coordinator, action: #selector(Coordinator.follow(_:)))
         press.minimumPressDuration = 0.18
         let tap = UITapGestureRecognizer(target: coordinator, action: #selector(Coordinator.tapped(_:)))
-        for recognizer in [pan, press, tap] {
+        let recognizers: [UIGestureRecognizer] = [pan, press, tap]
+        for recognizer in recognizers {
             recognizer.delegate = coordinator
             view.addGestureRecognizer(recognizer)
         }
