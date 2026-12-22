@@ -106,13 +106,18 @@ public final class LiveFeed {
             answer.finish()
         }
         let hasPrices = await withTaskCancellationHandler {
-            await answers.first { _ in true } ?? false
+            await Self.first(of: answers)
         } onCancel: {
             answer.yield(false)
         }
         let isReady = hasPrices && !Task.isCancelled && ExamplePositions.placed(on: markets) != nil
         if !isReady { stop() }
         return isReady
+    }
+
+    nonisolated private static func first(of answers: AsyncStream<Bool>) async -> Bool {
+        for await answer in answers { return answer }
+        return false
     }
 
     private func positions(in symbol: String) -> [Position] {
