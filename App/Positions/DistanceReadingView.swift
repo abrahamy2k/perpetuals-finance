@@ -60,6 +60,8 @@ struct DistanceReadingView: View {
     /// While a position opens the figure waits for the marker, and the words for the figure.
     var showsFigure = true
     var showsWords = true
+    /// The position closed: its line is gone.
+    var hasEnded = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
@@ -79,7 +81,8 @@ struct DistanceReadingView: View {
             }
             .opacity(showsWords ? 1 : 0)
             MeterLine(
-                fraction: reading.meter.fraction, state: reading.state, entry: reading.entry.fraction, opening: opening
+                fraction: reading.meter.fraction, state: reading.state, entry: reading.entry.fraction,
+                isEmpty: hasEnded, opening: opening
             )
             // A tap ends the draw where it is final: a new meter, already there.
             .id(opening == nil)
@@ -95,10 +98,11 @@ struct PositionDistanceCard: View {
     let reading: PositionReading
     /// While the reading of an opening travels here, the card forms around the place it will take.
     var isHidden = false
+    var hasEnded = false
     var reportFrame: (CGRect) -> Void = { _ in }
 
     var body: some View {
-        DistanceReadingView(reading: reading)
+        DistanceReadingView(reading: reading, hasEnded: hasEnded)
             .onGeometryChange(for: CGRect.self) {
                 $0.frame(in: .global)
             } action: {

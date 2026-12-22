@@ -163,7 +163,7 @@ struct RootView: View {
             case .positions:
                 PositionsView(
                     model: model, openPosition: { path.append(.position($0)) },
-                    openPending: { path.append(.pending($0)) },
+                    openPending: { path.append(.pending($0)) }, isOnTop: path.isEmpty,
                     browseMarkets: { selection = .markets }
                 )
             case .wallet:
@@ -318,10 +318,16 @@ struct SendResult: Identifiable {
 extension RootView {
     private func tabChanged(_ tab: AppTab) {
         model.isOnHome = tab == .home && path.isEmpty
+        if tab != .positions { model.ending = nil }
     }
 
     private func pathChanged(_ new: [TradeRoute]) {
         model.isOnHome = selection == .home && new.isEmpty
+        // The end of a close is seen on its detail and then on Positions, once.
+        if let ending = model.ending, new.last != .position(ending.position.id), !new.isEmpty || selection != .positions
+        {
+            model.ending = nil
+        }
         if case .position(let id)? = new.last {
             model.visiblePositionID = id
         } else {

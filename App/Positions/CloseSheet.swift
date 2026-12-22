@@ -5,7 +5,8 @@ import TradingCore
 /// P3 Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, or a size typed on the keypad, the
 /// estimate after fees, then Close. A close that would leave under the minimum margin is not offered.
 struct CloseSheet: View {
-    let snapshot: PositionSnapshot
+    /// The position now.
+    let current: PositionSnapshot
     let rules: TradingRules
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
@@ -14,6 +15,10 @@ struct CloseSheet: View {
     var session: HomeModel?
 
     @State private var write: WriteFlow?
+    /// What it was sent with. On its way out the sheet keeps these figures: the position under it has already changed.
+    @State private var sent: PositionSnapshot?
+
+    private var snapshot: PositionSnapshot { sent ?? current }
 
     @State private var chip: Decimal? = .exact("0.5")
     /// A size typed on the keypad, in dollars, in place of a chip.
@@ -116,7 +121,10 @@ struct CloseSheet: View {
                     pending: .close(
                         positionID: snapshot.position.id, share: chosen, markPrice: snapshot.markPrice),
                     closeSheet: { cancel() },
-                    { confirm(chosen) })
+                    {
+                        sent = current
+                        confirm(chosen)
+                    })
             }
             .buttonStyle(PrimaryButtonStyle())
             .disabled(!allowed || stale || write?.isBusy == true)

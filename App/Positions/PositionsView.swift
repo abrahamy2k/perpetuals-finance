@@ -9,6 +9,8 @@ struct PositionsView: View {
     let openPosition: (String) -> Void
     /// Opens P2 Pending order for an order whose outcome is being checked.
     var openPending: (String) -> Void = { _ in }
+    /// No other screen lies over it.
+    var isOnTop = true
     /// Opens the Markets tab, from the empty list.
     let browseMarkets: () -> Void
 
@@ -18,20 +20,48 @@ struct PositionsView: View {
     @State private var held = HeldPositions()
     @State private var isPressed = false
     @State private var release: Task<Void, Never>?
+    /// The row of a position closed just now has faded.
+    @State private var hasLeft = false
     @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
-        let snapshots = model.snapshots
+        let snapshots = model.snapshots + leaving
         ScrollViewReader { reader in
             list(snapshots)
                 .onChange(of: model.landing?.positionID, initial: true) { _, _ in arrive(reader) }
+                .task(id: isOnTop && model.ending != nil) { if isOnTop { await letGo() } }
         }
+    }
+
+    /// The position closed just now: its row is still in its place, answers nothing, and then leaves.
+    private var leaving: [PositionSnapshot] {
+        guard let ending = model.ending, !reduceMotion else { return [] }
+        return [ending]
+    }
+
+    /// The screen comes into view, the row fades, and the list settles while the result arrives in History. A finger on
+    /// the list holds it still.
+    private func letGo() async {
+        guard model.ending != nil else { return }
+        hasLeft = false
+        await rest(ClosedMoment.seen)
+        guard !Task.isCancelled else { return }
+        withAnimation(.easeOut(duration: Double(ClosedMoment.row) / 1_000)) { hasLeft = true }
+        await rest(ClosedMoment.row)
+        if !Task.isCancelled { model.ending = nil }
+        hasLeft = false
+    }
+
+    private func rest(_ milliseconds: Int) async {
+        guard !reduceMotion else { return }
+        try? await Task.sleep(for: .milliseconds(milliseconds))
+        while isPressed, !Task.isCancelled { try? await Task.sleep(for: .milliseconds(50)) }
     }
 
     private func list(_ snapshots: [PositionSnapshot]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
-                titleBlock(snapshots)
+                titleBlock(model.snapshots)
                 if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
 
                 // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
@@ -40,10 +70,11 @@ struct PositionsView: View {
 
                 if !snapshots.isEmpty { openPositions(snapshots) }
 
-                if !model.account.closed.isEmpty {
+                let closed = model.account.closed.filter { item in !leaving.contains { $0.position.id == item.key } }
+                if !closed.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
                         sectionTitle("Closed this session")
-                        ForEach(model.account.closed.sorted { $0.key < $1.key }, id: \.key) { id, summary in
+                        ForEach(closed.sorted { $0.key < $1.key }, id: \.key) { id, summary in
                             Button {
                                 openPosition(id)
                             } label: {
@@ -73,8 +104,8 @@ struct PositionsView: View {
                         Text("Nothing yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
                             .accessibilityIdentifier("positions.historyEmpty")
                     }
-                    ForEach(model.history) { entry in
-                        HistoryRowView(entry: entry)
+                    ForEach(model.history.filter { !isResult($0) }) { entry in
+                        HistoryRowView(entry: entry).transition(arrival)
                     }
                 }
             }
@@ -82,6 +113,7 @@ struct PositionsView: View {
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
             .animation(settle, value: shown(snapshots).map(\.form))
+            .animation(settle, value: leaving.count)
         }
         .onScrollPhaseChange { _, phase in touched(phase == .tracking || phase == .interacting) }
         .onChange(of: snapshots, initial: true) { _, new in
@@ -166,7 +198,7 @@ struct PositionsView: View {
                 try? await Task.sleep(for: .milliseconds(240))
                 guard !Task.isCancelled else { return }
                 isPressed = false
-                held = held.next(model.snapshots)
+                held = held.next(model.snapshots + leaving)
             }
         }
     }
@@ -192,8 +224,29 @@ struct PositionsView: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityIdentifier("positions.row.\(row.ticker)")
-        .opacity(model.landing?.isArriving(at: row.id) == true && arrivedID != row.id ? 0 : 1)
+        .opacity(isWaiting(row.id) ? 0 : 1)
+        .allowsHitTesting(model.ending?.position.id != row.id)
+        .accessibilityHidden(model.ending?.position.id == row.id)
         .id(row.id)
+    }
+
+    /// A row that keeps its place without being seen: one that has not come in yet, or one that has just left.
+    private func isWaiting(_ id: String) -> Bool {
+        if model.ending?.position.id == id { return hasLeft }
+        return model.landing?.isArriving(at: id) == true && arrivedID != id
+    }
+
+    /// The row of History that says how the position that is leaving ended: it arrives once the rows above made way.
+    private func isResult(_ entry: ActivityEntry) -> Bool {
+        guard let id = leaving.first?.position.id, entry.positionID == id else { return false }
+        return entry.id == model.history.first { $0.positionID == id }?.id
+    }
+
+    private var arrival: AnyTransition {
+        let seconds = Double(ClosedMoment.result) / 1_000
+        let delay = Double(ClosedMoment.resultDelay) / 1_000
+        return .asymmetric(
+            insertion: .opacity.animation(.easeOut(duration: seconds).delay(delay)), removal: .identity)
     }
 
     /// The last line, when there is one: a pending close or margin, or what tells two positions of a market apart.

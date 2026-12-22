@@ -14,6 +14,22 @@ struct PositionDetailView: View {
     var browseMarkets: () -> Void = {}
 
     @State private var sheet: Sheet?
+    /// How far the end of a position closed on this screen has gone.
+    @State private var end = End.none
+    @Environment(\.reducesMotion) private var reduceMotion
+
+    private enum End {
+        case none
+        case line
+        case rest
+        case over
+    }
+
+    /// The last reading of the position, while its end is drawn here.
+    private var ending: PositionSnapshot? {
+        guard let ending = model.ending, ending.position.id == positionID, end != .over else { return nil }
+        return ending
+    }
 
     enum Sheet: String, Identifiable {
         case close
@@ -23,9 +39,11 @@ struct PositionDetailView: View {
     }
 
     var body: some View {
-        if let snapshot = model.snapshot(positionID), let market = model.market(symbol: snapshot.position.marketSymbol)
+        if let snapshot = model.snapshot(positionID) ?? ending,
+            let market = model.market(symbol: snapshot.position.marketSymbol)
         {
             content(snapshot, market: market)
+                .task(id: ending != nil) { if ending != nil { await playEnd() } }
         } else {
             VStack(spacing: Spacing.s16) {
                 HStack {
@@ -39,23 +57,12 @@ struct PositionDetailView: View {
                     Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                 }
                 Spacer()
-                if model.account.closed[positionID]?.kind == .liquidated {
-                    // As on web: Done goes back, Browse markets opens Markets.
-                    HStack(spacing: Spacing.s12) {
-                        Button("Done", action: Haptics.acting(back))
-                            .buttonStyle(SecondaryButtonStyle())
-                            .frame(maxWidth: 140)
-                            .accessibilityIdentifier("closed.done")
-                        Button("Browse markets", action: browseMarkets)
-                            .buttonStyle(PrimaryButtonStyle())
-                            .accessibilityIdentifier("closed.browse")
-                    }
-                    .padding(.bottom, Spacing.s8)
-                }
+                closedFooter.padding(.bottom, Spacing.s8)
             }
             .padding(.horizontal, Spacing.s16)
             .background(Color.bgCanvas.ignoresSafeArea())
             .toolbar(.hidden, for: .navigationBar)
+            .transition(.opacity)
         }
     }
 
@@ -111,7 +118,7 @@ struct PositionDetailView: View {
 
     /// Writes pause while prices are delayed or a close or margin write on this position is being checked.
     private var paused: Bool {
-        isDelayed || model.pendingWrite(onPosition: positionID) != nil
+        isDelayed || ending != nil || model.pendingWrite(onPosition: positionID) != nil
     }
 
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -120,7 +127,7 @@ struct PositionDetailView: View {
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
-                    header(position)
+                    header(snapshot)
                     if isDelayed { StaleNote(lastUpdate: lastUpdate) }
                     // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
                     if let pending = model.pendingWrite(onPosition: position.id),
@@ -129,11 +136,12 @@ struct PositionDetailView: View {
                         PendingBanner(text: pending.stillChecking ? PendingCopy.stillChecking : text)
                     }
                     PositionDistanceCard(
-                        reading: reading, isHidden: model.landing?.isTravelling(to: positionID) == true
+                        reading: reading, isHidden: model.landing?.isTravelling(to: positionID) == true,
+                        hasEnded: end != .none
                     ) { frame in
                         if model.landing?.isTravelling(to: positionID) == true { model.landing?.target = frame }
                     }
-                    pnl(snapshot)
+                    pnl(snapshot).showsOnce(position.size)
                     MarketChartView(
                         symbol: position.marketSymbol, chart: model.prices.chart(position.marketSymbol),
                         snapshot: snapshot, height: 160, stale: isDelayed,
@@ -150,6 +158,8 @@ struct PositionDetailView: View {
             .bannerScrollSpace()
             actionBar
         }
+        .opacity(end == .rest || end == .over ? 0 : 1)
+        .allowsHitTesting(ending == nil)
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
@@ -161,9 +171,10 @@ struct PositionDetailView: View {
         switch sheet {
         case .close:
             CloseSheet(
-                snapshot: snapshot,
+                current: snapshot,
                 rules: market.rules,
                 confirm: { share in
+                    Haptics.firm()
                     model.close(positionID: positionID, share: share)
                     self.sheet = nil
                 },
@@ -201,14 +212,15 @@ struct PositionDetailView: View {
         }
     }
 
-    private func header(_ position: Position) -> some View {
-        ZStack {
+    private func header(_ snapshot: PositionSnapshot) -> some View {
+        let position = snapshot.position
+        return ZStack {
             HStack(spacing: Spacing.s8) {
                 VStack(spacing: 0) {
                     Text(base(position.marketSymbol)).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
                     Text(
                         "\(position.direction == .long ? "Long" : "Short") "
-                            + NumberFormat.effectiveLeverage(model.snapshot(positionID)?.effectiveLeverage ?? 1)
+                            + NumberFormat.effectiveLeverage(snapshot.effectiveLeverage)
                     )
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondaryStrong)
@@ -249,8 +261,8 @@ struct PositionDetailView: View {
         return VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Position").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(
                 .isHeader)
-            FigureRow(label: "Size", value: NumberFormat.dollars(position.size))
-            FigureRow(label: "Margin", value: NumberFormat.dollars(position.margin))
+            FigureRow(label: "Size", value: NumberFormat.dollars(position.size)).showsOnce(position.size)
+            FigureRow(label: "Margin", value: NumberFormat.dollars(position.margin)).showsOnce(position.size)
             FigureRow(label: "Entry price", value: NumberFormat.price(position.entryPrice))
             FigureRow(label: "Mark price", value: NumberFormat.price(market.markPrice))
             FigureRow(
@@ -299,40 +311,38 @@ struct PositionDetailView: View {
     }
 }
 
-/// How a position ended: Liquidated (the margin lost, nothing else), or Closed by take profit or stop loss.
-struct ClosedSummaryView: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let summary: ClosedSummary
-
-    var body: some View {
-        let liquidated = summary.kind == .liquidated
-        VStack(spacing: Spacing.s8) {
-            Image(systemName: liquidated ? "exclamationmark.triangle.fill" : "checkmark")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(liquidated ? dangerColor : Color.brandAccentSoft)
-                .frame(width: 52, height: 52)
-                .background(Color.surfaceTintStrongOpaque, in: Circle())
-                .padding(.bottom, Spacing.s8)
-                .accessibilityHidden(true)
-            Text(summary.title)
-                .textStyle(.brandButton)
-                .foregroundStyle(liquidated ? dangerColor : Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            if !liquidated && summary.kind != .closed {
-                Text("At \(NumberFormat.price(summary.price))").textStyle(.wideCaption).foregroundStyle(
-                    Color.textSecondary)
-            }
-            Text(summary.body)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 300)
-            if liquidated {
-                Text("Result").textStyle(.wideCaption).foregroundStyle(Color.textSecondary).padding(.top, Spacing.s16)
-                Text(NumberFormat.signedDollars(summary.result)).textStyle(.wideBanner).foregroundStyle(Color.textLoss)
+/// How a position that was closed on this screen ends.
+extension PositionDetailView {
+    /// As on web: Done goes back; after a liquidation Browse markets opens Markets.
+    private var closedFooter: some View {
+        HStack(spacing: Spacing.s12) {
+            let isLiquidated = model.account.closed[positionID]?.kind == .liquidated
+            Button("Done", action: Haptics.acting(back))
+                .buttonStyle(SecondaryButtonStyle())
+                .frame(maxWidth: isLiquidated ? 140 : .infinity)
+                .accessibilityIdentifier("closed.done")
+            if isLiquidated {
+                Button("Browse markets", action: browseMarkets)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("closed.browse")
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("position.closed")
+    }
+
+    /// The line of the distance fades as the sheet leaves, then the rest, and the summary takes its place.
+    private func playEnd() async {
+        guard !reduceMotion else {
+            end = .over
+            return
+        }
+        func wait(_ from: Int, _ to: Int) async {
+            try? await Task.sleep(for: .milliseconds(to - from))
+        }
+        await wait(0, ClosedMoment.lineDelay)
+        withAnimation(.easeOut(duration: Double(ClosedMoment.line) / 1_000)) { end = .line }
+        await wait(ClosedMoment.lineDelay, ClosedMoment.restDelay)
+        withAnimation(.easeOut(duration: Double(ClosedMoment.rest) / 1_000)) { end = .rest }
+        await wait(ClosedMoment.restDelay, ClosedMoment.summaryDelay)
+        withAnimation(.easeOut(duration: Double(ClosedMoment.summary) / 1_000)) { end = .over }
     }
 }

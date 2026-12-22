@@ -50,6 +50,32 @@ final class PositionsFlowTests: XCTestCase {
         keepScreenshot(named: "positions-card-in-band")
     }
 
+    /// Closed in full from Positions: the summary, then the list without its row and its result first in History. The
+    /// title counts what is open.
+    @MainActor
+    func testClosingInFullHasAnEnding() {
+        let app = launch()
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.DOGE"].tap()
+        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        app.buttons["position.close"].tap()
+        XCTAssertTrue(app.buttons["close.chip.100%"].waitForExistence(timeout: 5))
+        app.buttons["close.chip.100%"].tap()
+        app.buttons["close.confirm"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["closed.done"].waitUntilSettled())
+        keepScreenshot(named: "position-closed-summary")
+        app.buttons["closed.done"].tap()
+        XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.closed.DOGE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["positions.summary"].label.hasPrefix("2 open"))
+        XCTAssertTrue(app.buttons["positions.row.SOL"].waitUntilSettled())
+        keepScreenshot(named: "positions-after-close")
+        // The scene is over: the next row opens as any other.
+        app.buttons["positions.row.SOL"].tap()
+        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+    }
+
     /// Danger leads with its triangle and colour, on the same card.
     @MainActor
     func testDangerCardLeadsTheList() {

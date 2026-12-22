@@ -13,6 +13,8 @@ final class HomeModel {
 
     /// An opening on its way from its result to where the position lives.
     var landing: OpeningLanding?
+    /// The last reading of the position the person closed in full just now, while its end is on screen.
+    var ending: PositionSnapshot?
 
     init(prices: PriceBoard, whileAway: Bool = false) {
         openingAfterAway = whileAway
@@ -244,8 +246,10 @@ final class HomeModel {
         guard let position = account.positions.first(where: { $0.id == positionID }),
             let market = prices.market(position.marketSymbol)
         else { return nil }
+        let last = snapshot(positionID)
         let estimate = account.close(
             positionID: positionID, share: share, markPrice: market.markPrice, rules: market.rules)
+        if let estimate, estimate.share >= 1 { ending = last }
         refresh()
         if let estimate, estimate.share < 1 {
             show(

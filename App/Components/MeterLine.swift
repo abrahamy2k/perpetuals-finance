@@ -28,6 +28,8 @@ struct MeterLine: View {
     var before: (fraction: Decimal, state: RiskState)?
     /// Where an open position came in.
     var entry: Decimal?
+    /// The position closed: there is no distance left, and only the scale stays.
+    var isEmpty = false
     /// The position is opening now: the fill and the marker travel to the distance once.
     var opening: MeterOpening?
 
@@ -40,7 +42,7 @@ struct MeterLine: View {
             let x = opening?.isDrawn == false ? 2 : place(fraction, in: width, least: 2)
             ZStack(alignment: .topLeading) {
                 scale(width: width, mid: mid)
-                fill(x: x, mid: mid)
+                fill(x: x, mid: mid).opacity(isEmpty ? 0 : 1)
                 Rectangle()
                     .fill(state == .danger ? dangerColor : Color.textPrimary)
                     .frame(width: 2, height: state == .danger ? 16 : 12)
@@ -49,7 +51,7 @@ struct MeterLine: View {
                     Rectangle().fill(Color.textSecondary)
                         .frame(width: 1, height: 12)
                         .offset(x: place(entry, in: width, least: 2) - 0.5, y: mid - 6)
-                        .opacity(opening?.isLanded == false ? 0 : 1)
+                        .opacity(opening?.isLanded == false || isEmpty ? 0 : 1)
                 }
                 if let before {
                     Circle()
@@ -62,6 +64,7 @@ struct MeterLine: View {
                     .frame(width: 6, height: 6)
                     .offset(x: x - 3, y: mid - 3)
                     .animation(dotAnimation, value: x)
+                    .opacity(isEmpty ? 0 : 1)
             }
         }
         // The dot's animation covers its whole position, not only `x`: when the line above the meter goes at the same
