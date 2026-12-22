@@ -60,11 +60,29 @@ struct CloseSheet: View {
         }
     }
 
+    private func figures(share: Decimal) -> some View {
+        let estimate = snapshot.closeEstimate(share: share, rules: rules)
+        return VStack(spacing: Spacing.s12) {
+            // Fees first, then the result they leave, so the sheet adds up (flows.md §8).
+            FigureRow(label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
+            // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
+            FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(estimate.resultAfterFees))
+            if share < 1 {
+                FigureRow(label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
+                FigureRow(
+                    label: "Liquidation price",
+                    value: NumberFormat.liquidationPrice(
+                        estimate.liquidationPrice, direction: snapshot.position.direction) + ", unchanged"
+                )
+            }
+        }
+        .padding(Spacing.s16)
+        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+    }
+
     var body: some View {
         let position = snapshot.position
         let estimate = snapshot.closeEstimate(share: share, rules: rules)
-        // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
-        let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Close", close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
@@ -86,24 +104,11 @@ struct CloseSheet: View {
                             chip(option, position: position)
                         }
                     }
-                    VStack(spacing: Spacing.s12) {
-                        // Fees first, then the result they leave, so the sheet adds up (flows.md §8).
-                        FigureRow(
-                            label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
-                        FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(net))
-                        if share < 1 {
-                            FigureRow(
-                                label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
-                            FigureRow(
-                                label: "Liquidation price",
-                                value: NumberFormat.liquidationPrice(
-                                    estimate.liquidationPrice, direction: position.direction)
-                                    + ", unchanged"
-                            )
-                        }
+                    // The room of a partial close stays when all of it is chosen, so the sheet keeps its height.
+                    ZStack(alignment: .top) {
+                        if !typeSize.isAccessibilitySize { figures(share: .exact("0.5")).hidden() }
+                        figures(share: share)
                     }
-                    .padding(Spacing.s16)
-                    .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
             }
             if stale { WritesPausedLine() }

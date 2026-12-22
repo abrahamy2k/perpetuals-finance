@@ -136,7 +136,7 @@ final class RewardsAndScrollTests: XCTestCase {
     }
 
     /// Add margin from Danger to Safe, at a pace that can be watched: CI records the Simulator while this runs, to see
-    /// the sheet resize when Reach Safe is chosen, the change to the result and the figure's step.
+    /// the change to the result and the figure's step. The sheet keeps one height: Add is where it was after a chip.
     @MainActor
     func testAddMarginFromDangerToSafe() {
         let app = launch(state: "danger")
@@ -147,9 +147,12 @@ final class RewardsAndScrollTests: XCTestCase {
         let chip = app.buttons["addMargin.chip.Reach Safe"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         sleep(1)
+        let confirm = app.buttons["addMargin.confirm"]
+        let place = confirm.frame.minY
         chip.tap()
         sleep(1)
-        app.buttons["addMargin.confirm"].tap()
+        XCTAssertEqual(confirm.frame.minY, place, accuracy: 0.5)
+        confirm.tap()
         XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
         XCTAssertEqual(
             app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 10.8% to liquidation")

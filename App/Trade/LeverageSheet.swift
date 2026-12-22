@@ -3,9 +3,9 @@ import SwiftUI
 import TradingCore
 
 /// The Leverage sheet (design-system.md §14.6 and §14.5, motion.md §12 rev 5.6).
-/// Bottom anchored: the sheet is 558 pt at Safe and 586 with a warning (AX stepper 494 and 522).
-/// The card grows by 28 pt when the reason line arrives and the sheet grows upward by the same,
-/// on the same 240 ms step, so the ruler, chips and Done never move.
+/// The sheet is 586 pt in every state (AX stepper 522). At Safe the card leaves 28 pt over it, and grows up into them
+/// when the reason line arrives, on the 240 ms step. The system moves a sheet to a new height in one frame, so nothing
+/// here asks for one: the sheet, the ruler, the chips and Done never move.
 struct LeverageSheet: View {
     @Bindable var model: TicketModel
     let done: () -> Void
@@ -15,9 +15,9 @@ struct LeverageSheet: View {
 
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
-    /// The measured content: 558 or 586 pt with the ruler (494 or 522 with the stepper) when the layout
+    /// The measured content: 586 pt with the ruler (522 with the stepper) when the layout
     /// matches §14.6. Measuring keeps the sheet exactly on its content, with no band above or below.
-    @State private var contentHeight: CGFloat = 558
+    @State private var contentHeight: CGFloat = 586
 
     private var detent: PresentationDetent {
         typeSize >= .accessibility5 ? .large : .height(contentHeight)
@@ -31,6 +31,7 @@ struct LeverageSheet: View {
                 .frame(height: 64)
             VStack(spacing: 0) {
                 ReadingCard(reading: reading)
+                    .frame(minHeight: 132, alignment: .bottom)
                     .padding(.top, Spacing.s8)
                 VStack(spacing: 0) {
                     Text("\(reading.leverage)X")

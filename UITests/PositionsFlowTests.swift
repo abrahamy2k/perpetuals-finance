@@ -25,6 +25,14 @@ final class PositionsFlowTests: XCTestCase {
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
         XCTAssertEqual(confirm.label, "Close 50%")
         keepScreenshot(named: "positions-3-close-50")
+        // All of it says less, and the sheet keeps its height.
+        confirm.waitUntilSettled()
+        let place = confirm.frame.minY
+        app.buttons["close.chip.100%"].tap()
+        XCTAssertTrue(confirm.waitForLabel(containing: "Close 100%", timeout: 5), confirm.label)
+        XCTAssertEqual(confirm.frame.minY, place, accuracy: 0.5)
+        app.buttons["close.chip.50%"].tap()
+        XCTAssertTrue(confirm.waitForLabel(containing: "Close 50%", timeout: 5), confirm.label)
         confirm.tap()
         XCTAssertTrue(element(containing: "$35.00", in: app).waitForExistence(timeout: 5))
     }

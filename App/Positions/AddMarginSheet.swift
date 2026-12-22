@@ -32,7 +32,8 @@ struct AddMarginSheet: View {
         )
     }
 
-    /// One sheet for the form and the result: the content cross fades in place and the system moves the height.
+    /// One sheet for the form and the result, at one height: the content cross fades in place. The system moves a sheet
+    /// to a new height in one frame, so none is asked for.
     var body: some View {
         ZStack(alignment: .top) {
             if let added {
@@ -46,17 +47,11 @@ struct AddMarginSheet: View {
                 form.transition(crossFade)
             }
         }
-        // The outgoing form is taller than the result's sheet: it never makes the stack taller than the sheet, so the
-        // result does not move when the form leaves.
+        // The outgoing form never makes the stack taller than the sheet, so the result does not move when it leaves.
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
-        .presentationDetents(detents)
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
-    }
-
-    private var detents: Set<PresentationDetent> {
-        if added != nil { return [.medium, .large] }
-        return [typeSize.isAccessibilitySize ? .large : .height(contentHeight)]
     }
 
     /// The form leaves in 160 ms, then the result arrives in 200 ms.
@@ -95,23 +90,7 @@ struct AddMarginSheet: View {
                             .foregroundStyle(Color.textSecondary)
                     }
                     chips
-                    if let message = message {
-                        Text(message)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textPrimary)
-                            .padding(Spacing.s12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            )
-                            .accessibilityIdentifier("addMargin.message")
-                    } else {
-                        // Visible on open with the position now; a valid amount steps it to the after reading
-                        // (design-system.md §18.1). Clearing the amount returns to now.
-                        AfterCard(
-                            now: position.snapshot(markPrice: markPrice, rules: rules),
-                            result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
-                    }
+                    reading
                 }
             }
             if stale { WritesPausedLine() }
@@ -149,6 +128,46 @@ struct AddMarginSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .onDisappear { write?.detach() }
+    }
+
+    /// The message or the card. It keeps the room of the longest reading from the start, so the sheet does not change
+    /// height when an amount is chosen.
+    private var reading: some View {
+        ZStack(alignment: .top) {
+            if !typeSize.isAccessibilitySize {
+                AfterCard(
+                    now: position.snapshot(markPrice: markPrice, rules: rules), result: longestResult,
+                    reachSafeChosen: true
+                )
+                .hidden()
+            }
+            if let message = message {
+                Text(message)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textPrimary)
+                    .padding(Spacing.s12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                    .background(
+                        Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+                    )
+                    .accessibilityIdentifier("addMargin.message")
+            } else {
+                // Visible on open with the position now; a valid amount steps it to the after reading.
+                // Clearing the amount returns to now.
+                AfterCard(
+                    now: position.snapshot(markPrice: markPrice, rules: rules),
+                    result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
+            }
+        }
+    }
+
+    /// The first chip's reading, the one with most to say, or any where there are no chips.
+    private var longestResult: AddMarginResult? {
+        let amount = AddMarginChips.chips(position, markPrice: markPrice, rules: rules).first?.amount ?? 1
+        let state = AddMarginState.evaluate(
+            position, amount: amount, available: amount, markPrice: markPrice, rules: rules)
+        if case .valid(let result) = state { return result }
+        return nil
     }
 
     /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,

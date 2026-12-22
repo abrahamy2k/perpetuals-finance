@@ -10,8 +10,8 @@ struct AddedMargin: Equatable {
 
 /// P4 Added (Figma 1737:11650): the room coming back, confirmed in the type. "4.3% → 6.9% to
 /// liquidation": the before figure in its state style and text/secondary (the past), the after figure in
-/// text/primary stepping once from the before style to its own, 620 ms in: the sheet settles in about 420 ms, then
-/// the figure holds for 200 ms so the widening has something to be compared with. Then the rows and the note.
+/// text/primary stepping once from the before style to its own, 620 ms in: it has arrived by 360 ms, then
+/// the figure holds so the widening has something to be compared with. Then the rows and the note.
 struct AddedMarginResult: View {
     let added: AddedMargin
     let done: () -> Void
@@ -33,6 +33,7 @@ struct AddedMarginResult: View {
             ? AnyLayout(VStackLayout(spacing: 0))
             : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s8))
         VStack(spacing: Spacing.s16) {
+            Spacer(minLength: 0)
             Image(systemName: "checkmark")
                 .font(.system(size: 22, weight: .medium))
                 .foregroundStyle(Color.brandAccentSoft)
@@ -73,6 +74,7 @@ struct AddedMarginResult: View {
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
             Button("Done", action: Haptics.acting(done))
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("addMargin.done")
