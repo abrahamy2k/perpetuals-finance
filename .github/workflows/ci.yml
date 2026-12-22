@@ -88,10 +88,6 @@ jobs:
         run: |
           xcodegen --version | grep -q "2.49.1"
           xcodegen generate
-      - name: Test package on macOS
-        # Seconds in a normal run. A hung test stops here, before the Simulator is paid for.
-        timeout-minutes: 5
-        run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator
         # iPhone 17 Pro is 402 x 874 pt, the size of the Figma frames; any iPhone when it is missing.
         run: |
@@ -111,6 +107,11 @@ jobs:
           -destination "id=$SIMULATOR_UDID"
           -IDEBuildingContinueBuildingAfterErrors=YES
           CODE_SIGNING_ALLOWED=NO
+      - name: Test package on macOS
+        # After the build and even if it failed, so one paid pass gives both answers. A hung test stops here.
+        if: ${{ !cancelled() }}
+        timeout-minutes: 5
+        run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Print the app icon and launch screen
         # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
         continue-on-error: true
