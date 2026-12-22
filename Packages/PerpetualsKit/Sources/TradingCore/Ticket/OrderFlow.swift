@@ -99,7 +99,7 @@ public struct OrderFlow: Hashable, Sendable {
         case .unknown(let preview), .stillChecking(let preview):
             return reduceLookup(preview, event) ?? state
         case .rejected(let preview), .notSent(let preview):
-            return reduceNotPlaced(preview, event) ?? state
+            return reduceNotPlaced(state, preview, event) ?? state
         case .completed:
             return state
         }
@@ -159,8 +159,18 @@ public struct OrderFlow: Hashable, Sendable {
     }
 
     /// Retry and edit are offered only once nothing was charged.
-    private func reduceNotPlaced(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
+    private func reduceNotPlaced(
+        _ state: OrderFlowState,
+        _ preview: OrderPreview,
+        _ event: OrderFlowEvent
+    ) -> OrderFlowState? {
         switch event {
+        case .priceUpdated(let current):
+            // Nothing is on its way: a second try is on the figures of now, and the sheet shows them first.
+            let changesDanger = isDanger(preview) != isDanger(current)
+            guard changesDanger || hasPriceMoved(from: preview, to: current) else { return nil }
+            if case .notSent = state { return .notSent(current) }
+            return .rejected(current)
         case .retry: return isDanger(preview) ? nil : submit(preview)
         case .held(let held): return held.order == preview ? submit(preview) : nil
         case .edit: return .editing

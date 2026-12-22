@@ -98,6 +98,10 @@ struct ReviewSheet: View {
                 .onChange(of: current) { _, new in
                     if let new { state = flow.reduce(state, .priceUpdated(new)) }
                 }
+                // The price may have moved while the answer was on its way: a second try is on the figures of now.
+                .onChange(of: stepKey) { _, _ in
+                    if let current { state = flow.reduce(state, .priceUpdated(current)) }
+                }
         }
     }
 

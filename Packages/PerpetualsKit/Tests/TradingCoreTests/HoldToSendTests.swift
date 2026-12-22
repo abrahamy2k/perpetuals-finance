@@ -147,6 +147,36 @@ final class HoldToSendTests: XCTestCase {
         }
     }
 
+    /// After it was not placed the price goes on: a second try is sent on the figures of now, and a hold that began on
+    /// the old ones is not. A move under 0.50% changes nothing, as while reviewing.
+    func testASecondTryFollowsThePrice() throws {
+        let flow = OrderFlow()
+        let order = preview()
+        let near = preview(price: "118200.00")
+        let moved = preview(price: "120000.00")
+        var button = HoldToSend()
+        _ = button.handle(.pressed, order: order, at: 0)
+        let held = try XCTUnwrap(button.handle(.tick, order: order, at: 700))
+        for state in [OrderFlowState.rejected(order), .notSent(order)] {
+            XCTAssertEqual(flow.reduce(state, .priceUpdated(near)), state)
+            let now = flow.reduce(state, .priceUpdated(moved))
+            XCTAssertTrue(now.nothingCharged)
+            XCTAssertEqual(flow.reduce(now, .held(held)), now, "Held on the old figures")
+            _ = button.handle(.pressed, order: moved, at: 1_000)
+            let again = try XCTUnwrap(button.handle(.tick, order: moved, at: 1_700))
+            guard case .submitting(let submitted, _) = flow.reduce(now, .held(again)) else {
+                return XCTFail("A held order is sent")
+            }
+            XCTAssertEqual(submitted, moved)
+        }
+        let safe = flow.reduce(.rejected(preview(5)), .priceUpdated(preview(5, price: "120000.00")))
+        guard case .submitting(let submitted, _) = flow.reduce(safe, .retry) else { return XCTFail("Not sent") }
+        XCTAssertEqual(submitted.entryPrice, .exact("120000.00"))
+        // In Danger by now, with a limit too: a tap no longer sends it.
+        let risky = flow.reduce(.rejected(preview(5, limit: true)), .priceUpdated(preview(limit: true)))
+        XCTAssertEqual(flow.reduce(risky, .retry), .rejected(preview(limit: true)))
+    }
+
     func testATapStillSendsOutsideDanger() {
         let order = preview(5)
         guard case .submitting = OrderFlow().reduce(.reviewing(order), .confirm) else { return XCTFail("Not sent") }
