@@ -2,7 +2,7 @@ import XCTest
 
 @testable import TradingCore
 
-final class StudyRulesTests: XCTestCase {
+final class AddMarginAndConfirmationCopyTests: XCTestCase {
     private func position(_ id: String) throws -> Position {
         try XCTUnwrap(DemoData.positions.first { $0.id == id })
     }

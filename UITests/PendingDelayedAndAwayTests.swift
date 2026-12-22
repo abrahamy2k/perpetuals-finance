@@ -1,7 +1,7 @@
 import XCTest
 
 /// Pending writes, Home delayed, away events and the meter figure.
-final class GateFourFixTests: XCTestCase {
+final class PendingDelayedAndAwayTests: XCTestCase {
     /// P1: an unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
     @MainActor
     func testUnknownOrderStaysPendingAfterReviewCloses() {

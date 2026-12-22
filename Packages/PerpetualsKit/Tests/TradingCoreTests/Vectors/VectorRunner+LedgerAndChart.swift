@@ -11,7 +11,7 @@ struct CashCase {
 }
 
 extension VectorRunner {
-    func runCycle20() {
+    func runLedgerAndChart() {
         runCashLedger()
         runHistoryResult()
         runChartScale()

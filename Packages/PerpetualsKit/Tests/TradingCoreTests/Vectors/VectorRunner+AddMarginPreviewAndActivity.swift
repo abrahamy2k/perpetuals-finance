@@ -5,12 +5,12 @@ import Foundation
 /// Chip order, the Add margin preview, activity order and ownership, return on the margin
 /// now for Auto close, and the count aware and margin added copy.
 extension VectorRunner {
-    func runRound2() {
+    func runAddMarginPreviewAndActivity() {
         runChipOrder()
         runAddMarginPreview()
         runActivity()
         runAutoCloseMarginNow()
-        runRound2Copy()
+        runNoticeAndMarginAddedCopy()
     }
 
     /// Chips shown Reach Safe first, none selected on open.
@@ -137,7 +137,7 @@ extension VectorRunner {
         }
     }
 
-    private func runRound2Copy() {
+    private func runNoticeAndMarginAddedCopy() {
         for item in vectors["copy"]["secondPosition"].array {
             let id = item["id"].text
             visit(id)

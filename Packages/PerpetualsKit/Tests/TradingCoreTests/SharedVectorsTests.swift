@@ -107,18 +107,18 @@ final class SharedVectorsTests: XCTestCase {
 
     /// Chip order, the Add margin preview, activity order and ownership, Auto close on the margin now,
     /// and the count aware and margin added copy.
-    func testRound2() throws {
-        try run { $0.runRound2() }
+    func testAddMarginPreviewAndActivity() throws {
+        try run { $0.runAddMarginPreviewAndActivity() }
     }
 
     /// Pending writes, away events, Home delayed, the ticket side and the meter style.
-    func testCycle19() throws {
-        try run { $0.runCycle19() }
+    func testPendingAndAway() throws {
+        try run { $0.runPendingAndAway() }
     }
 
     /// The cash ledger, history results, the P2 chart scale and the context panel.
-    func testCycle20() throws {
-        try run { $0.runCycle20() }
+    func testLedgerAndChart() throws {
+        try run { $0.runLedgerAndChart() }
     }
 
     func testFeed() throws {

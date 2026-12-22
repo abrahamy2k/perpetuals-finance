@@ -4,7 +4,7 @@ import Foundation
 
 /// Pending writes, away events, Home delayed, the ticket side and the meter style.
 extension VectorRunner {
-    func runCycle19() {
+    func runPendingAndAway() {
         runPendingLifecycle()
         runPendingResolution()
         runPendingDuplicate()

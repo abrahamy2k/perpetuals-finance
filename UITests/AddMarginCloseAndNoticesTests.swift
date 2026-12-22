@@ -2,7 +2,7 @@ import XCTest
 
 /// The Caution line on Home, Add margin chips and write states, the Close money line,
 /// the second position notice, banners and the Wallet reserve.
-final class StudyFixesTests: XCTestCase {
+final class AddMarginCloseAndNoticesTests: XCTestCase {
     @MainActor
     func testHomeCautionLineOpensThePosition() {
         let app = launch()
