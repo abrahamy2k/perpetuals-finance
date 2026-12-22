@@ -9,7 +9,7 @@ final class AccessibilityAuditTests: XCTestCase {
         continueAfterFailure = true
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         var issues: [String] = []
 
@@ -59,7 +59,7 @@ final class AccessibilityAuditTests: XCTestCase {
     func testVoiceOverOrderOnHome() {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "danger"]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         let order = app.descendants(matching: .any)
             .allElementsBoundByIndex

@@ -92,7 +92,7 @@ final class SendFlowTests: XCTestCase {
     func testZeroBalanceShowsAddFundsOnly() {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "zeroBalance"]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.staticTexts["Total equity, $0.00"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["home.action.addFunds"].exists)
         XCTAssertFalse(app.buttons["home.action.send"].exists)
@@ -143,7 +143,7 @@ final class SendFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
         return app
     }

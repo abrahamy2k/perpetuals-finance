@@ -172,7 +172,7 @@ final class RewardsAndScrollTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", state]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
     }

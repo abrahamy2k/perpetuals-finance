@@ -37,7 +37,7 @@ final class PositionsFlowTests: XCTestCase {
         app.launchArguments = [
             "-home-state", "standard", "-fixture-move", "DOGE=0.2234", "-fixture-after", "25",
         ]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["Positions"].waitForExistence(timeout: 10))
         app.buttons["Positions"].tap()
         let doge = app.buttons["positions.row.DOGE"]
@@ -127,7 +127,7 @@ final class PositionsFlowTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", state]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
     }

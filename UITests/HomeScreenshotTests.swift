@@ -110,7 +110,7 @@ final class HomeScreenshotTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", state] + extra
-        app.launch()
+        app.launchOffline()
         return app
     }
 

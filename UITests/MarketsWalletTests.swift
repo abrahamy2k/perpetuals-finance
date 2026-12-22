@@ -110,7 +110,7 @@ final class MarketsWalletTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "zeroBalance"]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.addFunds"].waitForExistence(timeout: 10))
         app.buttons["Positions"].tap()
         let browse = app.buttons["positions.browse"]
@@ -142,7 +142,7 @@ final class MarketsWalletTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
     }

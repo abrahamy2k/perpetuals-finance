@@ -119,7 +119,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
     }

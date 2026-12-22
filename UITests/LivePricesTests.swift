@@ -111,7 +111,7 @@ final class LivePricesTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = arguments
-        app.launch()
+        app.launchOffline()
         return app
     }
 

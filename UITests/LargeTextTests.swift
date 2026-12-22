@@ -112,7 +112,7 @@ final class LargeTextTests: XCTestCase {
             "-home-state", "standard",
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
     }

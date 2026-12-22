@@ -44,3 +44,18 @@ extension XCUIElement {
         return !label.contains(text)
     }
 }
+
+extension XCUIApplication {
+    /// The one way the tests start the app. With no argument it would ask the venue for live prices, so a launch that
+    /// names neither a scripted state nor a start with no request is refused. `scripts/check-ui-tests-offline.sh`
+    /// keeps the tests from launching any other way.
+    @MainActor
+    func launchOffline(file: StaticString = #filePath, line: UInt = #line) {
+        let isOffline = launchArguments.contains("-home-state") || launchArguments.contains("-live-start")
+        guard isOffline, !launchArguments.contains("live") else {
+            XCTFail("This launch would use the network: \(launchArguments)", file: file, line: line)
+            return
+        }
+        launch()
+    }
+}

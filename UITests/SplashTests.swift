@@ -36,7 +36,7 @@ final class SplashTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
-        app.launch()
+        app.launchOffline()
         return app
     }
 

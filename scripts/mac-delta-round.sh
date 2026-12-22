@@ -15,6 +15,7 @@ echo "== Checks"
 scripts/sync-vectors.sh --check
 scripts/check-coin-assets.sh
 scripts/check-danger-colour.sh
+scripts/check-ui-tests-offline.sh
 swiftlint lint --strict
 swift format lint --strict --recursive App UITests "$PACKAGE_PATH/Sources" "$PACKAGE_PATH/Tests"
 

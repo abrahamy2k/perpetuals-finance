@@ -97,7 +97,7 @@ final class OpeningTests: XCTestCase {
         continueAfterFailure = false
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
-        app.launch()
+        app.launchOffline()
         XCTAssertTrue(app.buttons["dock.trade"].waitForExistence(timeout: 10))
         return app
     }
