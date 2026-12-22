@@ -27,11 +27,11 @@ public final class LiveFeed {
     }
 
     /// Called with each new view, after `show`.
-    public var onView: (View) -> Void = { _ in }
+    public var onView: @MainActor (View) -> Void = { _ in }
     /// The open positions of the visit, for the gap check.
-    public var openPositions: () -> [Position] = { [] }
+    public var openPositions: @MainActor () -> [Position] = { [] }
     /// A position reached its liquidation price while prices were delayed: which, at what price, and when.
-    public var onLiquidation: (_ positionID: String, _ price: Decimal, _ at: Date) -> Void = { _, _, _ in }
+    public var onLiquidation: @MainActor (_ positionID: String, _ price: Decimal, _ at: Date) -> Void = { _, _, _ in }
 
     private struct Candles {
         var status = MarketChart.Status.loading
@@ -85,9 +85,7 @@ public final class LiveFeed {
         }
         let session = LiveMarketData(
             client: client, now: { [now] in Int64(now().timeIntervalSince1970 * 1_000) }, sleep: seconds,
-            openPositions: { [weak self] symbol in
-                await self?.openPositions().filter { $0.marketSymbol == symbol } ?? []
-            })
+            openPositions: { [weak self] symbol in await self?.positions(in: symbol) ?? [] })
         self.session = session
         let (answers, answer) = AsyncStream.makeStream(of: Bool.self)
         running = Task { [weak self] in
@@ -115,6 +113,10 @@ public final class LiveFeed {
         let isReady = hasPrices && !Task.isCancelled && ExamplePositions.placed(on: markets) != nil
         if !isReady { stop() }
         return isReady
+    }
+
+    private func positions(in symbol: String) -> [Position] {
+        openPositions().filter { $0.marketSymbol == symbol }
     }
 
     /// The visit starts: the first view, with the prices the account was placed around.
