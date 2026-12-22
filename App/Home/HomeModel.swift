@@ -257,16 +257,16 @@ final class HomeModel {
     }
 
     func resolve(_ id: String, _ outcome: PendingOutcome) {
-        let write = account.pending.first { $0.id == id }
-        let mark = write?.positionID
-            .flatMap { positionID in account.positions.first { $0.id == positionID } }
-            .flatMap { market(symbol: $0.marketSymbol)?.markPrice }
-        guard let resolution = account.resolvePending(id, outcome: outcome, markPrice: mark) else { return }
+        guard let resolution = account.resolvePending(id, outcome: outcome) else { return }
         resolutions[id] = resolution
         refresh()
-        if !watching.contains(id) {
-            show(.pendingResolved(resolution.bannerText, isConfirmation: resolution.isConfirmation))
-        }
+        if !watching.contains(id) { report(resolution) }
+    }
+
+    /// The one banner of a resolution. A close whose position had already ended has none.
+    func report(_ resolution: PendingResolution) {
+        guard let text = resolution.bannerText else { return }
+        show(.pendingResolved(text, isConfirmation: resolution.isConfirmation))
     }
 
     func dismissBanner() {
@@ -294,15 +294,15 @@ final class HomeModel {
     var writeAnswer = OrderAnswer.filled
 
     func cancel(orderID: String) {
-        let margin = account.orders.first { $0.id == orderID }?.margin ?? 0
+        guard let order = account.orders.first(where: { $0.id == orderID }) else { return }
         // No answer: the cancel is held by the account and reported by a banner when it clears (flows.md §6 v2.5).
         if writeAnswer == .unknown {
-            beginPending(.cancel(orderID: orderID, margin: margin))
+            beginPending(.cancel(order))
             return
         }
         account.cancel(orderID: orderID)
         refresh()
-        show(.orderCancelled(amount: margin))
+        show(.orderCancelled(amount: order.margin))
     }
 
     @discardableResult

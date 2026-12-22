@@ -31,8 +31,10 @@ struct LaunchConfiguration {
     var marks: [String: Decimal] = [:]
     /// `-stale-after 4`: prices go Stale after this many seconds, to show open sheets turning read only.
     var staleAfter: Int?
-    /// `-fixture-move SOL=188.00`: one scripted mark 10 s after launch (the §7 price moved fixture).
+    /// `-fixture-move SOL=188.00`: one scripted mark after launch (the §7 price moved fixture), 10 s in, or
+    /// `-fixture-after N` seconds in (2 to 120).
     var fixtureMove: (ticker: String, price: Decimal)?
+    var fixtureAfter = 10
 
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
@@ -64,6 +66,11 @@ struct LaunchConfiguration {
             {
                 fixtureMove = (String(parts[0]), value)
             }
+        }
+        if let index = arguments.firstIndex(of: "-fixture-after"), arguments.indices.contains(index + 1),
+            let seconds = Int(arguments[index + 1])
+        {
+            fixtureAfter = min(max(seconds, 2), 120)
         }
         for (index, argument) in arguments.enumerated()
         where argument == "-mark" && arguments.indices.contains(index + 1) {

@@ -70,11 +70,31 @@ final class PendingDelayedAndAwayTests: XCTestCase {
                 .exists)
         keepScreenshot(named: "home-while-away-ended")
         // View opens how the position ended and takes the card away.
+        XCTAssertEqual(app.buttons["home.whileAway.view"].label, "View position")
         app.buttons["home.whileAway.view"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 5))
         app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["home.whileAway.view"].exists)
+    }
+
+    /// DOGE is liquidated while its added margin is checked: the margin comes back, and one banner says why.
+    @MainActor
+    func testAddedMarginComesBackAfterALiquidation() {
+        let app = launch([
+            "-order-answer", "unknown", "-resolve-after", "20", "-fixture-move", "DOGE=0.2100", "-fixture-after", "20",
+        ])
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.DOGE"].tap()
+        app.buttons["position.addMargin"].tap()
+        app.buttons["addMargin.chip.Reach Safe"].tap()
+        app.buttons["addMargin.confirm"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 30))
+        let banner = app.buttons["banner"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 30))
+        XCTAssertEqual(
+            banner.label, "Margin not added. Your DOGE long ended first. $50.00 back to available.")
+        keepScreenshot(named: "position-margin-ended-first")
     }
 
     /// The trade result reads the one phrase.

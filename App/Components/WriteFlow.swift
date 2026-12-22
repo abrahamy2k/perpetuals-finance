@@ -33,7 +33,8 @@ final class WriteFlow {
     var isBusy: Bool { phase == .submitting || phase == .unknown || phase == .stillChecking }
 
     /// Runs the write. `done` applies it once the venue confirms it; `pending` is the write the account keeps if
-    /// the answer is unknown, and `closeSheet` runs when that pending write fills while the sheet is open.
+    /// the answer is unknown, and `closeSheet` runs when that pending write fills, or finds nothing left to
+    /// act on, while the sheet is open.
     func submit(
         pending: PendingWrite.Kind? = nil,
         closeSheet: @escaping @MainActor () -> Void = {},
@@ -66,7 +67,11 @@ final class WriteFlow {
     /// The sheet closed: the account owns the write and reports it with a banner.
     func detach() {
         detached = true
-        if let pendingID { session?.watching.remove(pendingID) }
+        // An answer that came just before the sheet left, and that nothing has shown yet, is reported here.
+        guard let session, let pendingID, session.watching.remove(pendingID) != nil,
+            let resolution = session.resolutions[pendingID]
+        else { return }
+        session.report(resolution)
     }
 
     private func follow(
@@ -78,8 +83,9 @@ final class WriteFlow {
         while !detached {
             if let resolution = session.resolutions[id] {
                 session.watching.remove(id)
-                if resolution.outcome == .filled {
-                    session.show(.pendingResolved(resolution.bannerText, isConfirmation: true))
+                // Filled, or nothing left to act on: there is nothing to try again, so the sheet closes.
+                if resolution.outcome == .filled || resolution.foundNothingLeft {
+                    session.report(resolution)
                     closeSheet()
                 } else {
                     resolvedText = resolution.bannerText

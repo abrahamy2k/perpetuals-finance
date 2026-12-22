@@ -88,8 +88,8 @@ struct OrderTicketView: View {
                     .accessibilityAddTraits(.isStaticText)
                     .accessibilityLabel(model.line)
                     .accessibilityIdentifier("ticket.line")
-                    // Before an amount, or when the amount is above available, Add funds sits under the line.
-                    if model.state.preview == nil || model.state.issues.contains(where: Self.isAboveAvailable) {
+                    // Before an amount, Add funds sits under the line; above available it takes Review's place.
+                    if model.state.preview == nil {
                         TextLink(title: "Add funds", identifier: "ticket.addFunds", action: addFunds)
                     }
                     if let note = model.note {
@@ -107,12 +107,20 @@ struct OrderTicketView: View {
 
             VStack(spacing: Spacing.s16) {
                 if stale { WritesPausedLine() }
-                Button("Review") {
-                    if let preview = model.state.preview, model.canReview { reviewing = ReviewItem(preview: preview) }
+                if model.needsFunds {
+                    Button("Add funds", action: addFunds)
+                        .buttonStyle(PrimaryButtonStyle())
+                        .accessibilityIdentifier("ticket.addFunds")
+                } else {
+                    Button("Review") {
+                        if let preview = model.state.preview, model.canReview {
+                            reviewing = ReviewItem(preview: preview)
+                        }
+                    }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .disabled(!model.canReview || stale)
+                    .accessibilityIdentifier("ticket.review")
                 }
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!model.canReview || stale)
-                .accessibilityIdentifier("ticket.review")
                 Keypad(press: model.press)
             }
             .padding(.horizontal, Spacing.s16)
@@ -388,12 +396,5 @@ private struct TicketRows: View {
         .textStyle(.wideLabel)
         .frame(minHeight: 44)
         .contentShape(Rectangle())
-    }
-}
-
-extension OrderTicketView {
-    fileprivate static func isAboveAvailable(_ issue: TicketIssue) -> Bool {
-        if case .aboveAvailable = issue { return true }
-        return false
     }
 }

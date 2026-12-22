@@ -90,7 +90,7 @@ final class TicketModel {
         if let duplicate { return (duplicate.text, false) }
         let issues = state.issues
         if issues.contains(.limitPriceMissing) { return ("Enter a limit price.", false) }
-        if let issue = issues.first(where: { if case .aboveAvailable = $0 { true } else { false } }) {
+        if let issue = issues.first(where: \.needsFunds) {
             return (TicketCopy.message(for: issue), false)
         }
         if let issue = issues.first(where: { if case .belowMinimum = $0 { true } else { false } }) {
@@ -125,6 +125,9 @@ final class TicketModel {
         }
         return nil
     }
+
+    /// The margin, or the margin with its fee, is above available: Review becomes Add funds.
+    var needsFunds: Bool { state.issues.contains(where: \.needsFunds) }
 
     var canReview: Bool {
         if duplicate?.isBlocked == true { return false }

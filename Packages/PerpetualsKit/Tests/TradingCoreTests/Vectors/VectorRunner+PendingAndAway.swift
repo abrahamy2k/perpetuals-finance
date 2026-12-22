@@ -6,10 +6,13 @@ import Foundation
 extension VectorRunner {
     func runPendingAndAway() {
         runPendingLifecycle()
+        runLateCloses()
+        runNothingLeft()
         runPendingResolution()
         runPendingDuplicate()
         runAwayEvents()
         runHomeDelayed()
+        runHomeActions()
         runTicketSide()
         runMeterStyle()
     }
@@ -17,7 +20,7 @@ extension VectorRunner {
     // MARK: Helpers
 
     /// Seeded marks, so equity reads as the vectors read it.
-    private func seededEquity(_ account: DemoAccount, marks: [String: Decimal] = [:]) -> Decimal {
+    func seededEquity(_ account: DemoAccount, marks: [String: Decimal] = [:]) -> Decimal {
         let snapshots = account.positions.compactMap { position -> PositionSnapshot? in
             guard let price = marks[position.marketSymbol] ?? DemoData.market(position.marketSymbol)?.price
             else { return nil }
@@ -26,7 +29,7 @@ extension VectorRunner {
         return account.equity(snapshots)
     }
 
-    private func pendingKind(_ request: JSON, account: DemoAccount) -> PendingWrite.Kind? {
+    func pendingKind(_ request: JSON, account: DemoAccount) -> PendingWrite.Kind? {
         switch request["kind"].text {
         case "open", "limit":
             let isLimit = request["orderType"].text == "limit"
@@ -34,11 +37,13 @@ extension VectorRunner {
                 request, kind: isLimit ? .limit(price: decimal(request["entryPrice"])) : .market,
                 price: request["entryPrice"].text)
             return .open(preview)
-        case "close": return .close(positionID: request["positionId"].text, share: decimal(request["share"]))
+        case "close":
+            return .close(
+                positionID: request["positionId"].text, share: decimal(request["share"]),
+                markPrice: decimal(request["markPrice"]))
         case "addMargin": return .addMargin(positionID: request["positionId"].text, amount: decimal(request["amount"]))
         case "cancel":
-            let margin = account.orders.first { $0.id == request["orderId"].text }?.margin ?? decimal(request["amount"])
-            return .cancel(orderID: request["orderId"].text, margin: margin)
+            return account.orders.first { $0.id == request["orderId"].text }.map { .cancel($0) }
         case "send":
             guard let address = ArbitrumAddress(request["address"].text) else { return nil }
             return .send(SendQuote(amount: decimal(request["amount"]), available: account.available, address: address))
@@ -75,8 +80,7 @@ extension VectorRunner {
             let outcome = item["outcome"].text
             var banner: PendingResolution?
             if let resolved = PendingOutcome(rawValue: outcome) {
-                banner = account.resolvePending(
-                    write.id, outcome: resolved, markPrice: optionalDecimal(request["markPrice"]))
+                banner = account.resolvePending(write.id, outcome: resolved)
             } else {
                 account.markStillChecking(write.id)
             }

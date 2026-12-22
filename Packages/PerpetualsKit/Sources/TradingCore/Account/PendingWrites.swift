@@ -7,9 +7,12 @@ public struct PendingWrite: Identifiable, Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         /// A market or limit order (the preview's kind says which).
         case open(OrderPreview)
-        case close(positionID: String, share: Decimal)
+        /// `markPrice` is the mark when it was sent: a late fill uses that price, not the one at the answer, so the
+        /// money matches the button.
+        case close(positionID: String, share: Decimal, markPrice: Decimal)
         case addMargin(positionID: String, amount: Decimal)
-        case cancel(orderID: String, margin: Decimal)
+        /// The order as it was when the cancel was sent, so it can still be named if it fills first.
+        case cancel(LimitOrder)
         case send(SendQuote)
         case addFunds(amount: Decimal)
     }
@@ -51,7 +54,7 @@ public struct PendingWrite: Identifiable, Hashable, Sendable {
     /// The position a close or margin write pauses.
     public var positionID: String? {
         switch kind {
-        case .close(let id, _), .addMargin(let id, _): id
+        case .close(let id, _, _), .addMargin(let id, _): id
         default: nil
         }
     }
@@ -81,9 +84,12 @@ public struct PendingResolution: Hashable, Sendable {
     public let outcome: PendingOutcome
     /// The position or order a filled open or limit made.
     public let resultID: String?
-    public let bannerText: String
-    /// Filled confirms (checkmark); rejected and not sent take the Outcome banner (info circle), 6 s.
-    public var isConfirmation: Bool { outcome == .filled }
+    /// `nil` for a close whose position had already ended: that ending was already reported.
+    public let bannerText: String?
+    /// The position or the order ended while the write was unknown, so the write changed nothing, whatever the answer.
+    public let foundNothingLeft: Bool
+    /// Filled confirms (checkmark); rejected, not sent and nothing left take the Outcome banner (info circle), 6 s.
+    public var isConfirmation: Bool { outcome == .filled && !foundNothingLeft }
 }
 
 /// A new write against what is pending (flows.md §6 step 4).
@@ -126,39 +132,63 @@ extension DemoAccount {
     }
 
     /// Resolves a pending write by its client order ID. Filled releases the hold and applies the write; rejected
-    /// and not sent release it and record the outcome. `markPrice` is the close price for a close.
+    /// and not sent release it and record the outcome.
     @discardableResult
     public mutating func resolvePending(
-        _ id: String, outcome: PendingOutcome, markPrice: Decimal? = nil, rules: TradingRules = DemoData.rules
+        _ id: String, outcome: PendingOutcome, rules: TradingRules = DemoData.rules
     ) -> PendingResolution? {
         guard let index = pending.firstIndex(where: { $0.id == id }) else { return nil }
         let write = pending.remove(at: index)
         available += write.held
-        var resultID: String?
-        var text = PendingCopy.resolution(write, outcome: outcome)
-        if outcome == .filled {
-            switch write.kind {
-            case .open(let preview):
-                if case .limit = preview.kind { resultID = place(preview).id } else { resultID = open(preview).id }
-            case .close(let positionID, let share):
-                if let mark = markPrice,
-                    let estimate = close(positionID: positionID, share: share, markPrice: mark, rules: rules)
-                {
-                    text = PendingCopy.closedAfterDelay(share: estimate.share, returned: estimate.cashBack)
-                }
-            case .addMargin(let positionID, let amount):
-                addMargin(positionID: positionID, amount: amount)
-            case .cancel(let orderID, _):
-                cancel(orderID: orderID)
-            case .send(let quote):
-                apply(quote)
-            case .addFunds(let amount):
-                credit(amount)
-            }
-        } else {
+        if hasNothingLeft(for: write) { return resolveNothingLeft(write, outcome: outcome) }
+        guard outcome == .filled else {
             recordNotCompleted(write, outcome: outcome)
+            return PendingResolution(
+                write: write, outcome: outcome, resultID: nil,
+                bannerText: PendingCopy.resolution(write, outcome: outcome), foundNothingLeft: false)
         }
-        return PendingResolution(write: write, outcome: outcome, resultID: resultID, bannerText: text)
+        return applyFill(write, rules: rules)
+    }
+
+    private mutating func applyFill(_ write: PendingWrite, rules: TradingRules) -> PendingResolution {
+        var resultID: String?
+        var text = PendingCopy.resolution(write, outcome: .filled)
+        switch write.kind {
+        case .open(let preview):
+            if case .limit = preview.kind { resultID = place(preview).id } else { resultID = open(preview).id }
+        case .close(let positionID, let share, let markPrice):
+            if let estimate = close(positionID: positionID, share: share, markPrice: markPrice, rules: rules) {
+                text = PendingCopy.closedAfterDelay(share: estimate.share, returned: estimate.cashBack)
+            }
+        case .addMargin(let positionID, let amount):
+            addMargin(positionID: positionID, amount: amount)
+        case .cancel(let order):
+            cancel(orderID: order.id)
+        case .send(let quote):
+            apply(quote)
+        case .addFunds(let amount):
+            credit(amount)
+        }
+        return PendingResolution(
+            write: write, outcome: .filled, resultID: resultID, bannerText: text, foundNothingLeft: false)
+    }
+
+    /// Whether the position or the order the write acts on ended while its outcome was unknown.
+    private func hasNothingLeft(for write: PendingWrite) -> Bool {
+        switch write.kind {
+        case .close(let id, _, _), .addMargin(let id, _): !positions.contains { $0.id == id }
+        case .cancel(let order): !orders.contains { $0.id == order.id }
+        case .open, .send, .addFunds: false
+        }
+    }
+
+    /// The hold is already back. A close adds nothing, because the ending was already reported; added margin and a
+    /// cancel say what happened first, and keep a row at $0.00.
+    private mutating func resolveNothingLeft(_ write: PendingWrite, outcome: PendingOutcome) -> PendingResolution {
+        let text = PendingCopy.nothingLeft(write, ended: write.positionID.flatMap { closed[$0] })
+        if text != nil { recordNotCompleted(write, outcome: .rejected) }
+        return PendingResolution(
+            write: write, outcome: outcome, resultID: nil, bannerText: text, foundNothingLeft: true)
     }
 
     /// A new order against the pending ones: the same order is blocked, another in the same market and side warned.
@@ -206,165 +236,15 @@ extension DemoAccount {
     }
 }
 
-/// The words of the pending lifecycle (flows.md §8, v2.5).
-public enum PendingCopy {
-    public static let stillChecking = "Still checking. Do not place it again until this clears."
-    public static let heldRow = "Held while checking"
-    /// The order row while its cancel is checked: the order stays until the cancel is confirmed.
-    public static let cancelLine = "Checking your cancel"
-
-    private static func base(_ symbol: String) -> String {
-        symbol.replacingOccurrences(of: "-USD", with: "")
-    }
-
-    private static func isLimit(_ preview: OrderPreview) -> Bool {
-        if case .limit = preview.kind { return true }
-        return false
-    }
-
-    /// Line 1 of the Pending item: `SOL-USD Long 5X`.
-    public static func itemTitle(_ preview: OrderPreview) -> String {
-        "\(preview.marketSymbol) \(preview.direction == .long ? "Long" : "Short") \(preview.leverage)X"
-    }
-
-    /// Line 2: `Checking this order · $70.18 held` or `Checking this limit order · $70.00 held`.
-    public static func itemDetail(_ write: PendingWrite) -> String {
-        if write.stillChecking { return stillChecking }
-        guard case .open(let preview) = write.kind else { return "Checking" }
-        let what = isLimit(preview) ? "Checking this limit order" : "Checking this order"
-        return "\(what) \u{00B7} \(NumberFormat.dollars(write.held)) held"
-    }
-
-    /// The position row's third line: `Checking your 50% close` or `Checking $27.00 of margin`.
-    public static func rowLine(_ write: PendingWrite) -> String? {
-        switch write.kind {
-        case .close(_, let share):
-            share >= 1 ? "Checking your close" : "Checking your \(percent(share)) close"
-        case .addMargin(_, let amount): "Checking \(NumberFormat.dollars(amount)) of margin"
-        default: nil
-        }
-    }
-
-    /// The status banner on P2 while a close or margin write is checked.
-    public static func positionBanner(_ write: PendingWrite) -> String? {
-        switch write.kind {
-        case .close: "Checking your close. Changes to this position are paused until it clears."
-        case .addMargin: "Checking your added margin. Changes to this position are paused until it clears."
-        default: nil
-        }
-    }
-
-    /// P2 for an order not confirmed yet: `Checking this order. It may have opened. $70.18 is held until it clears.`
-    public static func orderBanner(_ write: PendingWrite) -> String {
-        "Checking this order. It may have opened. \(NumberFormat.dollars(write.held)) is held until it clears."
-    }
-
-    /// Wallet activity: title, detail, value and its note.
-    public static func walletItem(_ write: PendingWrite) -> PendingWalletItem? {
-        switch write.kind {
-        case .send(let quote):
-            PendingWalletItem(
-                title: "Sending USDC", detail: "To \(quote.address.short) \u{00B7} Checking",
-                value: NumberFormat.signedDollars(-quote.total), note: "Held")
-        case .addFunds(let amount):
-            PendingWalletItem(
-                title: "Adding USDC", detail: "USDC \u{00B7} Checking", value: NumberFormat.signedDollars(amount),
-                note: "Pending")
-        default:
-            nil
-        }
-    }
-
-    static func percent(_ share: Decimal) -> String {
-        "\(NSDecimalNumber(decimal: (share * 100).rounded(scale: 0)).intValue)%"
-    }
-
-    static func closedAfterDelay(share: Decimal, returned: Decimal) -> String {
-        let what = share >= 1 ? "Closed after a delay." : "Closed \(percent(share)) after a delay."
-        return "\(what) \(NumberFormat.dollars(returned)) back to available."
-    }
-
-    /// The one bottom banner line for a resolution.
-    public static func resolution(_ write: PendingWrite, outcome: PendingOutcome) -> String {
-        let back = "Nothing was charged. \(NumberFormat.dollars(write.held)) back to available."
-        switch write.kind {
-        case .open(let preview): return openResolution(preview, outcome, back: back)
-        case .close(_, let share): return closeResolution(share, outcome)
-        case .addMargin(_, let amount):
-            return pick(
-                outcome, "\(NumberFormat.dollars(amount)) added after a delay.", "Margin not added. \(back)",
-                "Margin not sent. \(back)")
-        case .cancel(_, let margin):
-            return pick(
-                outcome, "Order cancelled after a delay. \(NumberFormat.dollars(margin)) back to available.",
-                "Not cancelled. Your order is still open.", "Cancel not sent. Your order is still open.")
-        case .send(let quote):
-            return pick(
-                outcome, "\(NumberFormat.dollars(quote.amount)) sent after a delay.",
-                "Send not accepted. \(back)", "Send not sent. \(back)")
-        case .addFunds(let amount):
-            return pick(
-                outcome, "\(NumberFormat.dollars(amount)) added after a delay.",
-                "Funds not added. Nothing was added.", "Add funds not sent. Nothing was added.")
-        }
-    }
-
-    private static func pick(
-        _ outcome: PendingOutcome, _ filled: String, _ rejected: String, _ notSent: String
-    )
-        -> String
-    {
-        switch outcome {
-        case .filled: filled
-        case .rejected: rejected
-        case .notSent: notSent
-        }
-    }
-
-    private static func openResolution(_ preview: OrderPreview, _ outcome: PendingOutcome, back: String) -> String {
-        let limit = isLimit(preview)
-        let name = "\(base(preview.marketSymbol)) \(limit ? "limit " : "")\(preview.direction.rawValue)"
-        return pick(
-            outcome, "\(name) \(limit ? "placed" : "opened") after a delay.", "\(name) not placed. \(back)",
-            "\(name) not sent. \(back)")
-    }
-
-    private static func closeResolution(_ share: Decimal, _ outcome: PendingOutcome) -> String {
-        pick(
-            outcome, share >= 1 ? "Closed after a delay." : "Closed \(percent(share)) after a delay.",
-            "Not closed. Your position is unchanged.", "Close not sent. Your position is unchanged.")
-    }
-
-    /// The history row title for a write that did not go through.
-    static func notCompletedTitle(_ write: PendingWrite, outcome: PendingOutcome) -> String {
-        let verb = outcome == .rejected ? "not placed" : "not sent"
-        switch write.kind {
-        case .open(let preview): return "\(preview.direction == .long ? "Long" : "Short") \(verb)"
-        case .close: return outcome == .rejected ? "Close not done" : "Close not sent"
-        case .addMargin: return outcome == .rejected ? "Margin not added" : "Margin not sent"
-        case .cancel: return outcome == .rejected ? "Cancel not done" : "Cancel not sent"
-        case .send: return outcome == .rejected ? "Send not accepted" : "Send not sent"
-        case .addFunds: return "Add funds not done"
-        }
-    }
-}
-
-/// A pending send or add funds as Wallet activity shows it.
-public struct PendingWalletItem: Hashable, Sendable {
-    public let title: String
-    public let detail: String
-    public let value: String
-    public let note: String
-}
-
 extension DemoAccount {
     /// The history row of a write that did not go through: nothing moved.
     mutating func recordNotCompleted(_ write: PendingWrite, outcome: PendingOutcome) {
         let symbol: String? =
             switch write.kind {
             case .open(let preview): preview.marketSymbol
-            case .close(let id, _), .addMargin(let id, _): positions.first { $0.id == id }?.marketSymbol
-            case .cancel(let id, _): orders.first { $0.id == id }?.marketSymbol
+            case .close(let id, _, _), .addMargin(let id, _):
+                positions.first { $0.id == id }?.marketSymbol ?? closed[id]?.marketSymbol
+            case .cancel(let order): order.marketSymbol
             case .send, .addFunds: nil
             }
         record(.notCompleted(title: PendingCopy.notCompletedTitle(write, outcome: outcome)), symbol: symbol, amount: 0)

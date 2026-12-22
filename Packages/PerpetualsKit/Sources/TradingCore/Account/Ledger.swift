@@ -28,8 +28,8 @@ extension ActivityEntry {
         case .sent: "Incl. \(NumberFormat.dollars(SendRules.networkFee)) fee"
         case .marginAdded: "To position"
         case .liquidated: "Margin lost"
-        case .limitPlaced: "Margin reserved"
-        case .orderCancelled: "Back to available"
+        case .limitPlaced: "Reserved"
+        case .orderCancelled: "To available"
         case .funding: cashMove?.note
         case .notCompleted: nil
         }

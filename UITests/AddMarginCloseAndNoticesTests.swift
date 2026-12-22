@@ -237,6 +237,21 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         keepScreenshot(named: "trade-ticket-third-position")
     }
 
+    /// More than the size allows: the line says the most that fits and why.
+    @MainActor
+    func testAddMarginAboveSizeSaysWhy() {
+        let app = launch()
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        app.buttons["position.addMargin"].tap()
+        for digit in "300" { app.buttons["addMargin.key.\(digit)"].tap() }
+        let message = app.staticTexts["addMargin.message"]
+        XCTAssertTrue(message.waitForExistence(timeout: 5))
+        XCTAssertEqual(message.label, "You can add up to $280.00. Margin cannot be more than the $350.00 size.")
+        XCTAssertFalse(app.buttons["addMargin.confirm"].isEnabled)
+        keepScreenshot(named: "position-add-margin-above-size")
+    }
+
     // MARK: Helpers
 
     @MainActor

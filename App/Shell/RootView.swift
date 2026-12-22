@@ -52,7 +52,7 @@ struct RootView: View {
             }
             .task {
                 if let move = configuration.fixtureMove {
-                    try? await Task.sleep(for: .seconds(10))
+                    try? await Task.sleep(for: .seconds(configuration.fixtureAfter))
                     model.move(move.ticker, to: move.price)
                 }
             }

@@ -76,7 +76,8 @@ final class PendingWritesTests: XCTestCase {
 
     func testCloseAndCancelHoldNothing() {
         var account = DemoAccount()
-        let close = account.beginPending(.close(positionID: "demo-sol-long", share: .exact("0.5")))
+        let close = account.beginPending(
+            .close(positionID: "demo-sol-long", share: .exact("0.5"), markPrice: .exact("187.01")))
         XCTAssertEqual(close.held, 0)
         XCTAssertEqual(PendingCopy.rowLine(close), "Checking your 50% close")
         XCTAssertEqual(

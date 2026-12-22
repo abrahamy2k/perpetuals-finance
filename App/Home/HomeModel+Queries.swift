@@ -32,6 +32,6 @@ extension HomeModel {
     }
 
     func isCancelPending(_ orderID: String) -> Bool {
-        account.pending.contains { if case .cancel(orderID, _) = $0.kind { true } else { false } }
+        account.pending.contains { if case .cancel(let order) = $0.kind { order.id == orderID } else { false } }
     }
 }

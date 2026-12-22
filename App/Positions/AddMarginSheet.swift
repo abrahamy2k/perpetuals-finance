@@ -222,7 +222,7 @@ struct AddMarginSheet: View {
             case .aboveAvailable(let available):
                 return "You have \(NumberFormat.dollars(available)) available. Add funds or lower the amount."
             case .aboveSize(let maximum):
-                return "You can add up to \(NumberFormat.dollars(maximum)) to this position."
+                return AddMarginState.aboveSizeText(maximum: maximum, size: position.size)
             }
         }
         return nil

@@ -3,6 +3,8 @@ import Foundation
 /// A reason a ticket or an auto close edit cannot go ahead. Each carries the figure its message needs.
 public enum TicketIssue: Hashable, Sendable {
     case aboveAvailable(available: Decimal)
+    /// The margin fits, but not with its open fee; `needed` is both.
+    case aboveAvailableWithFee(available: Decimal, needed: Decimal)
     case belowMinimum(minimumMargin: Decimal)
     case leverageOutOfRange(maximum: Int)
     case limitPriceMissing
@@ -12,6 +14,14 @@ public enum TicketIssue: Hashable, Sendable {
     case stopLossWrongSide(referencePrice: Decimal)
     /// The position would be liquidated before the stop loss is reached.
     case stopLossBeyondLiquidation(liquidationPrice: Decimal)
+
+    /// Solved by adding funds: the margin, or the margin with its fee, is above available.
+    public var needsFunds: Bool {
+        switch self {
+        case .aboveAvailable, .aboveAvailableWithFee: true
+        default: false
+        }
+    }
 }
 
 /// Allowed, with a notice: what an auto close order does to the money, before fees.
@@ -86,6 +96,8 @@ public enum TicketValidator {
         var issues: [TicketIssue] = []
         if preview.margin > available {
             issues.append(.aboveAvailable(available: available))
+        } else if preview.margin + preview.fee.cents > available {
+            issues.append(.aboveAvailableWithFee(available: available, needed: preview.margin + preview.fee.cents))
         }
         if preview.margin < rules.minimumMargin {
             issues.append(.belowMinimum(minimumMargin: rules.minimumMargin))

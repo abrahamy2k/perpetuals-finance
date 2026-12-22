@@ -112,7 +112,9 @@ struct CloseSheet: View {
                 write = flow
                 let chosen = share
                 flow.submit(
-                    pending: .close(positionID: snapshot.position.id, share: chosen), closeSheet: { cancel() },
+                    pending: .close(
+                        positionID: snapshot.position.id, share: chosen, markPrice: snapshot.markPrice),
+                    closeSheet: { cancel() },
                     { confirm(chosen) })
             }
             .buttonStyle(PrimaryButtonStyle())

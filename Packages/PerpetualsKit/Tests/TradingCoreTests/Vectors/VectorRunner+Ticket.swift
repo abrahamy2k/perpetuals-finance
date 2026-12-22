@@ -16,6 +16,8 @@ extension VectorRunner {
     func issueKey(_ issue: TicketIssue) -> IssueKey {
         switch issue {
         case .aboveAvailable(let available): IssueKey(type: "aboveAvailable", value: available.rounded(scale: 8))
+        case .aboveAvailableWithFee(let available, _):
+            IssueKey(type: "aboveAvailableWithFee", value: available.rounded(scale: 8))
         case .belowMinimum(let minimum): IssueKey(type: "belowMinimum", value: minimum.rounded(scale: 8))
         case .leverageOutOfRange(let maximum): IssueKey(type: "leverageOutOfRange", value: Decimal(maximum))
         case .limitPriceMissing: IssueKey(type: "limitPriceMissing", value: nil)
@@ -73,6 +75,14 @@ extension VectorRunner {
         }
         expect(type, expected["state"].text, id)
         expect(result.issues.map(issueKey), expectedIssues(expected["issues"]), id)
+        for (issue, raw) in zip(result.issues, expected["issues"].array) {
+            if raw.has("needed") {
+                var needed: Decimal?
+                if case .aboveAvailableWithFee(_, let value) = issue { needed = value }
+                expectScaled(needed, raw["needed"], "\(id) needed")
+            }
+            if raw.has("message") { expect(TicketCopy.message(for: issue), raw["message"].text, "\(id) message") }
+        }
         if expected.has("margin"), expected.has("size") {
             expectScaled(result.preview?.margin, expected["margin"], "\(id) margin")
             expectScaled(result.preview?.size, expected["size"], "\(id) size")

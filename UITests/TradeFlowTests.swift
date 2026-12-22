@@ -181,8 +181,27 @@ final class TradeFlowTests: XCTestCase {
         let note = app.descendants(matching: .any)["ticket.note"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertTrue(note.label.contains("You have $1,950.14 available. Add funds or lower the amount."))
-        XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
+        // Add funds takes Review's place, once.
+        XCTAssertEqual(app.buttons.matching(identifier: "ticket.addFunds").count, 1)
+        XCTAssertFalse(app.buttons["ticket.review"].exists)
         keepScreenshot(named: "trade-ticket-above-available")
+    }
+
+    /// The margin fits and its fee does not: the ticket says what the order needs and offers Add funds.
+    @MainActor
+    func testOnlyTheFeeDoesNotFit() {
+        let app = launch()
+        openSOLTicket(in: app)
+        type("1950", in: app)
+        let note = app.descendants(matching: .any)["ticket.note"]
+        XCTAssertTrue(note.waitForExistence(timeout: 5))
+        XCTAssertTrue(
+            note.label.contains(
+                "You have $1,950.14 available. This order needs $1,954.88 with its fee. "
+                    + "Add funds or lower the amount."))
+        XCTAssertTrue(app.buttons["ticket.addFunds"].isEnabled)
+        XCTAssertFalse(app.buttons["ticket.review"].exists)
+        keepScreenshot(named: "trade-ticket-fee-above-available")
     }
 
     @MainActor

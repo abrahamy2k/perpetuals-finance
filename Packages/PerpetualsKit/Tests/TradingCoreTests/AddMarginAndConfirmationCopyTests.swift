@@ -69,7 +69,9 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
             rules: DemoData.rules, reserved: account.reserved
         )
         XCTAssertEqual(home.equityText, "$2,291.75")
-        XCTAssertEqual(account.history.first?.note, "Margin reserved")
+        XCTAssertEqual(account.history.first?.note, "Reserved")
+        account.cancel(orderID: try XCTUnwrap(account.orders.first).id)
+        XCTAssertEqual(account.history.first?.note, "To available")
     }
 
     func testNoticesSayLiquidates() throws {

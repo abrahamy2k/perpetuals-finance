@@ -127,7 +127,7 @@ final class MarketsWalletTests: XCTestCase {
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
         for digit in "2500" { app.buttons[String(digit)].tap() }
-        XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
+        XCTAssertFalse(app.buttons["ticket.review"].exists)
         app.buttons["ticket.addFunds"].tap()
         XCTAssertTrue(app.buttons["addFunds.confirm"].waitForExistence(timeout: 5))
         app.buttons["$1,000"].tap()

@@ -100,6 +100,22 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "home-zero-balance")
     }
 
+    /// Max leaves nothing available. Total equity is still above zero, so Home keeps its caption and three actions.
+    @MainActor
+    func testSendingMaxLeavesZeroAvailableAndThreeActions() {
+        let app = launch()
+        openSend(in: app)
+        app.buttons["Max"].tap()
+        continueToReview(in: app)
+        app.buttons["send.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["Total equity, $341.61"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["home.available"].label, "$0.00 available")
+        for action in ["addFunds", "send", "trade"] { XCTAssertTrue(app.buttons["home.action.\(action)"].exists) }
+        keepScreenshot(named: "home-nothing-available")
+    }
+
     /// SOL's take profit fills while Send is open ($104.81 back). The sheet follows the balance, and the send takes
     /// $251.00 from it as it is, so the money that arrived stays.
     @MainActor
@@ -152,6 +168,11 @@ final class SendFlowTests: XCTestCase {
     @MainActor
     private func fillToReview(in app: XCUIApplication) {
         type("250", in: app)
+        continueToReview(in: app)
+    }
+
+    @MainActor
+    private func continueToReview(in app: XCUIApplication) {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]

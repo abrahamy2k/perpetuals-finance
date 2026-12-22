@@ -101,8 +101,8 @@ public struct HomeOverview: Hashable, Sendable {
     public let equityText: String
     /// Dollars free to trade or send.
     public let available: Decimal
-    /// `$1,950.14 available` under the equity; `nil` at zero.
-    public var availableText: String? { available > 0 ? NumberFormat.dollars(available) + " available" : nil }
+    /// `$1,950.14 available` under the equity, `$0.00 available` too; `nil` only when total equity is zero.
+    public var availableText: String? { equity > 0 ? NumberFormat.dollars(available) + " available" : nil }
     public let actions: [ActionKind]
     public let safetyLine: SafetyLine?
     public let rewards: [Reward]
@@ -143,8 +143,8 @@ public struct HomeOverview: Hashable, Sendable {
         equity = summary.equity + reserved
         equityText = NumberFormat.dollars(summary.equity + reserved)
         available = account.available
-        // With nothing available there is nothing to send or trade: Add funds only.
-        actions = account.available > 0 ? ActionKind.allCases : [.addFunds]
+        // With no equity there is nothing to send or trade: Add funds only. Nothing available keeps all three.
+        actions = equity > 0 ? ActionKind.allCases : [.addFunds]
 
         safetyLine = snapshots.sortedByRisk(rule: riskRule)
             .first { riskRule.assess($0.risk).state != .safe }

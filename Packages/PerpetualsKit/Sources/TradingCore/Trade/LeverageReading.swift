@@ -114,6 +114,9 @@ public enum TicketCopy {
         switch issue {
         case .aboveAvailable(let available):
             "You have \(NumberFormat.dollars(available)) available. Add funds or lower the amount."
+        case .aboveAvailableWithFee(let available, let needed):
+            "You have \(NumberFormat.dollars(available)) available. "
+                + "This order needs \(NumberFormat.dollars(needed)) with its fee. Add funds or lower the amount."
         case .belowMinimum(let minimum):
             "The smallest margin is \(NumberFormat.dollars(minimum))."
         case .leverageOutOfRange(let maximum):
