@@ -126,7 +126,11 @@ struct PositionDetailView: View {
                     }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
-                    chart(snapshot, market: market)
+                    if let history = model.priceHistory[position.marketSymbol] {
+                        PriceChartSection(
+                            symbol: position.marketSymbol, history: history, snapshot: snapshot, height: 160,
+                            stale: model.isStale)
+                    }
                     figures(snapshot, market: market)
                     autoClose(position)
                     recent(position)
@@ -142,23 +146,6 @@ struct PositionDetailView: View {
         .background(Color.bgCanvas.ignoresSafeArea())
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
-    }
-
-    /// The chart reads against the position: gridlines, entry and liquidation (flows.md §5 N, v2.6).
-    private func chart(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
-        let values = TradeDemo.chart(for: market.market)
-        let position = snapshot.position
-        let references = ChartReferences(
-            scale: ChartScale(
-                low: Decimal(values.min() ?? 0), high: Decimal(values.max() ?? 0), entry: position.entryPrice,
-                liquidation: snapshot.liquidationPrice, mark: market.markPrice, direction: position.direction),
-            entry: position.entryPrice, liquidation: snapshot.liquidationPrice, direction: position.direction,
-            isDanger: snapshot.assessment.state == .danger)
-        return PriceChart(values: values, references: references)
-            .frame(height: 160)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(
-                "Price chart, last 24 hours. " + references.accessibilitySummary(mark: market.markPrice))
     }
 
     @ViewBuilder

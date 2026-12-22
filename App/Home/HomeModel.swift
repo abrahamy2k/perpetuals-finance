@@ -19,6 +19,8 @@ final class HomeModel {
     private(set) var account: DemoAccount
     /// Observed, so a ticket, its Review and the positions follow the demo tick.
     private(set) var markets: [LiveMarket]
+    /// Each market's chart, by symbol: the day before the visit, then every mark since.
+    private(set) var priceHistory: [String: PriceHistory] = [:]
 
     private(set) var feed: FeedMode
     /// When the marks last arrived, for "Last updated 6 min ago."
@@ -61,6 +63,7 @@ final class HomeModel {
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
         )
+        for market in markets { startHistory(market) }
         refresh()
         openingAfterAway = false
     }
@@ -83,6 +86,7 @@ final class HomeModel {
         market.change24h = LiveMarkets.change24h(mark: price, previousDay: previousDay) ?? 0
         markets[index] = LiveMarket(demo: market)
         lastUpdate = Date()
+        priceHistory[market.symbol]?.append(mark: price, at: lastUpdate)
         refresh()
     }
 
@@ -349,18 +353,35 @@ final class HomeModel {
     func follow() async {
         guard !holdsPrices, feed == .live else { return }
         for await event in session.events() {
+            // Stale: the last marks stay, and so do the charts.
+            if isStale { continue }
             switch event {
             case .markets(let current):
                 markets = current
+                for market in current { addMark(of: market) }
             case .price(let market, _):
                 guard let index = markets.firstIndex(where: { $0.id == market.id }) else { continue }
                 markets[index] = market
+                addMark(of: market)
             default:
                 continue
             }
             lastUpdate = Date()
             refresh()
         }
+    }
+
+    /// The day before the visit ends at the market's opening price. A fixture's mark comes after it.
+    private func startHistory(_ market: LiveMarket) {
+        let symbol = market.listing.symbol
+        let opening = DemoData.market(symbol) ?? market.market
+        var history = PriceHistory(market: opening, endingAt: lastUpdate)
+        if market.markPrice != opening.price { history.append(mark: market.markPrice, at: lastUpdate) }
+        priceHistory[symbol] = history
+    }
+
+    private func addMark(of market: LiveMarket) {
+        priceHistory[market.listing.symbol]?.append(mark: market.markPrice, at: Date())
     }
 
     private func refresh() {

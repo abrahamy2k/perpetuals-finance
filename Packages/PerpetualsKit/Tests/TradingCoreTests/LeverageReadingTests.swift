@@ -78,15 +78,6 @@ final class LeverageReadingTests: XCTestCase {
 }
 
 final class TradeDemoTests: XCTestCase {
-    func testChartEndsAtTheMarkAndRepeats() throws {
-        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
-        let chart = TradeDemo.chart(for: sol)
-        XCTAssertEqual(chart.count, 48)
-        XCTAssertEqual(chart.last ?? 0, 187.01, accuracy: 0.0001)
-        XCTAssertEqual(chart.first ?? 0, 187.01 / (1 - 0.0075), accuracy: 0.0001)
-        XCTAssertEqual(chart, TradeDemo.chart(for: sol))
-    }
-
     func testPickerListsAreDemoMarkets() {
         for ticker in TradeDemo.recent {
             XCTAssertNotNil(DemoData.market("\(ticker)-USD"), ticker)

@@ -7,6 +7,8 @@ import TradingCore
 struct MarketDetailView: View {
     let market: LiveMarket
     let available: Decimal
+    /// The market's prices for its chart.
+    let priceHistory: PriceHistory?
     let activity: [ActivityEntry]
     /// The open positions in this market, riskiest first.
     let positions: [PositionSnapshot]
@@ -27,10 +29,10 @@ struct MarketDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header
                     if stale { StaleNote(lastUpdate: lastUpdate) }
-                    PriceChart(values: TradeDemo.chart(for: market.market))
-                        .frame(height: 200)
-                        .accessibilityLabel("Price chart, last 24 hours")
-                        .accessibilityValue("\(row.changeText)")
+                    if let priceHistory {
+                        PriceChartSection(
+                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale)
+                    }
                     if !positions.isEmpty { openPositions }
                     HStack(spacing: Spacing.s4) {
                         Text("Available to trade:").foregroundStyle(Color.textSecondary)
@@ -262,74 +264,5 @@ struct BackButton: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel("Back")
-    }
-}
-
-/// The 24 hour price line with a soft fill, ending on a dot at the mark.
-struct PriceChart: View {
-    let values: [Double]
-    /// P2 only: gridlines, entry and liquidation (flows.md §5 N). Without it the chart keeps its own fit.
-    var references: ChartReferences?
-
-    var body: some View {
-        GeometryReader { proxy in
-            let points = normalised(in: proxy.size)
-            ZStack(alignment: .topLeading) {
-                if let references { ChartReferenceLayer(references: references, y: { y($0, in: proxy.size) }) }
-                if let last = points.last {
-                    if references == nil {
-                        Path { path in
-                            path.move(to: CGPoint(x: 0, y: last.y))
-                            path.addLine(to: CGPoint(x: proxy.size.width, y: last.y))
-                        }
-                        .stroke(Color.borderGlass, lineWidth: 1)
-                    }
-                    Path { path in
-                        path.addLines(points)
-                        path.addLine(to: CGPoint(x: last.x, y: proxy.size.height))
-                        path.addLine(to: CGPoint(x: 0, y: proxy.size.height))
-                        path.closeSubpath()
-                    }
-                    .fill(
-                        LinearGradient(
-                            colors: [Color.white.opacity(0.10), Color.white.opacity(0)],
-                            startPoint: .top,
-                            endPoint: .bottom
-                        )
-                    )
-                    Path { path in path.addLines(points) }
-                        .stroke(Color.textPrimary, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                    Circle()
-                        .fill(Color.textPrimary)
-                        .frame(width: 6, height: 6)
-                        .position(last)
-                }
-            }
-        }
-    }
-
-    /// The vertical position of a price: on the references' domain when set, else the line's own fit.
-    private func y(_ value: Double, in size: CGSize) -> CGFloat {
-        if let references {
-            let low = references.domainLow
-            let span = max(references.domainHigh - low, .ulpOfOne)
-            return size.height * CGFloat(1 - (value - low) / span)
-        }
-        guard let low = values.min(), let high = values.max() else { return size.height / 2 }
-        let span = max(high - low, .ulpOfOne)
-        return size.height * 0.15 + size.height * 0.5 * CGFloat(1 - (value - low) / span)
-    }
-
-    /// With references, a right gutter holds the gridline prices, so the line and its dot stay clear of them and
-    /// the dot ends whole inside the plot.
-    static let labelGutter: CGFloat = 64
-
-    private func normalised(in size: CGSize) -> [CGPoint] {
-        guard values.count > 1 else { return [] }
-        // The series and its dot end 12 pt before the price gutter, so no label sits on the line (as on web).
-        let width = references == nil ? size.width * 0.8 : max(0, size.width - Self.labelGutter - 12)
-        return values.enumerated().map { index, value in
-            CGPoint(x: width * CGFloat(index) / CGFloat(values.count - 1), y: y(value, in: size))
-        }
     }
 }

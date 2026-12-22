@@ -160,28 +160,4 @@ public enum TradeDemo {
         }
         return sorted.prefix(count).map(\.market.ticker)
     }
-
-    /// A deterministic price path for a market's chart: from the previous day price to the mark,
-    /// with a small seeded walk between. The last point is always the mark.
-    public static func chart(for market: Market, points: Int = 48) -> [Double] {
-        guard points > 1 else { return [NSDecimalNumber(decimal: market.price).doubleValue] }
-        let end = NSDecimalNumber(decimal: market.price).doubleValue
-        let start = end / (1 + NSDecimalNumber(decimal: market.change24h).doubleValue)
-        var generator = SeededGenerator(seed: UInt64(truncatingIfNeeded: market.symbol.hashValueStable))
-        let noise = abs(end - start) * 0.12 + end * 0.0008
-        return (0..<points).map { index in
-            let t = Double(index) / Double(points - 1)
-            let base = start + (end - start) * t
-            guard index > 0, index < points - 1 else { return base }
-            let random = Double(generator.next() % 10_000) / 10_000 - 0.5
-            return base + random * noise
-        }
-    }
-}
-
-extension String {
-    /// FNV-1a over the UTF-8 bytes: stable across launches and platforms, unlike `hashValue`.
-    fileprivate var hashValueStable: UInt64 {
-        utf8.reduce(0xcbf2_9ce4_8422_2325) { ($0 ^ UInt64($1)) &* 0x100_0000_01b3 }
-    }
 }

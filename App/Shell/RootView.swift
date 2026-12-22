@@ -242,6 +242,7 @@ struct RootView: View {
                 MarketDetailView(
                     market: market,
                     available: model.overview.available,
+                    priceHistory: model.priceHistory[market.listing.symbol],
                     activity: model.history,
                     positions: model.snapshots.filter { $0.position.marketSymbol == market.listing.symbol },
                     openPosition: { path.append(.position($0)) },
