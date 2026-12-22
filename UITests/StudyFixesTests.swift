@@ -1,6 +1,6 @@
 import XCTest
 
-/// Brief 17: the Caution line on Home, Add margin chips and write states, the Close money line,
+/// The Caution line on Home, Add margin chips and write states, the Close money line,
 /// the second position notice, banners and the Wallet reserve.
 final class StudyFixesTests: XCTestCase {
     @MainActor
@@ -36,13 +36,15 @@ final class StudyFixesTests: XCTestCase {
             app.staticTexts["addMargin.safeRule"].label, "Safe needs at least 5.5% to liquidation and under 45% lost")
         keepScreenshot(named: "positions-add-margin-reach-safe")
         app.buttons["addMargin.confirm"].tap()
-        // Proposal A: the sheet shows the Added result with the room coming back.
+        // The sheet shows the Added result with the room coming back.
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertEqual(result.label, "$50.00 added. Liquidation now $0.2060.")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation")
         XCTAssertTrue(
             app.staticTexts["PnL in dollars stays the same. Return % now uses $250.00 of margin."].exists)
+        // The figure steps 620 to 860 ms after the result appears: capture it settled.
+        sleep(1)
         keepScreenshot(named: "positions-add-margin-added-result")
         app.buttons["addMargin.done"].tap()
         XCTAssertTrue(element(containing: "Long 8X", in: app).waitForExistence(timeout: 5))
@@ -124,7 +126,7 @@ final class StudyFixesTests: XCTestCase {
         keepScreenshot(named: "wallet-reserved-for-orders")
     }
 
-    /// Brief 18 N1, N7, N8: Danger DOGE at $0.2150. Reach Safe first, Leave Danger second, none selected on open;
+    /// Danger DOGE at $0.2150. Reach Safe first, Leave Danger second, none selected on open;
     /// the card keeps the phrase whole and the State row keeps Caution's threshold.
     @MainActor
     func testDangerChipsOrderAndPreview() {
@@ -156,10 +158,12 @@ final class StudyFixesTests: XCTestCase {
         XCTAssertTrue(result.waitForExistence(timeout: 5))
         XCTAssertEqual(result.label, "$27.00 added. Liquidation now $0.2087.")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 2.9% to liquidation")
+        // The figure steps 620 to 860 ms after the result appears: capture it settled.
+        sleep(1)
         keepScreenshot(named: "position-add-margin-added")
     }
 
-    /// Brief 18 N2: Back returns to the screen the person came from.
+    /// Back returns to the screen the person came from.
     @MainActor
     func testBackReturnsToWhereThePersonCameFrom() {
         let app = launch()
@@ -178,7 +182,7 @@ final class StudyFixesTests: XCTestCase {
         XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
     }
 
-    /// Brief 18 N3: the confirmation sits at the bottom, above the dock, and covers no heading.
+    /// The confirmation sits at the bottom, above the dock, and covers no heading.
     @MainActor
     func testBannerSitsAboveTheDock() {
         let app = launch()
@@ -194,7 +198,7 @@ final class StudyFixesTests: XCTestCase {
         keepScreenshot(named: "wallet-addfunds-banner")
     }
 
-    /// Brief 18 N3 on P2 (CTO H2): the banner floats above the pinned Add margin and Close row, which stays put.
+    /// On P2 the banner floats above the pinned Add margin and Close row, which stays put.
     @MainActor
     func testBannerOnPositionKeepsTheActionsStill() {
         let app = launch()
@@ -212,7 +216,7 @@ final class StudyFixesTests: XCTestCase {
         keepScreenshot(named: "position-closed-part-banner")
     }
 
-    /// Brief 18 item 4: two open SOL longs read the count.
+    /// Two open SOL longs read the count.
     @MainActor
     func testThirdPositionNoticeCounts() {
         let app = launch()

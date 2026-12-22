@@ -1,6 +1,6 @@
 import XCTest
 
-/// Brief 19 (gate 4 fix cycle 1): pending writes, Home delayed, away events and the meter figure.
+/// Pending writes, Home delayed, away events and the meter figure.
 final class GateFourFixTests: XCTestCase {
     /// P1: an unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
     @MainActor
@@ -71,7 +71,7 @@ final class GateFourFixTests: XCTestCase {
         keepScreenshot(named: "home-while-away-ended")
     }
 
-    /// V-N1: the trade result reads the one phrase.
+    /// The trade result reads the one phrase.
     @MainActor
     func testResultUsesTheOnePhrase() {
         let app = launch([])

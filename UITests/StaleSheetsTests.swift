@@ -1,6 +1,6 @@
 import XCTest
 
-/// Open sheets turn read only when prices go Stale (CTO H1): Review, Close, Add margin, Auto close and Send.
+/// Open sheets turn read only when prices go Stale: Review, Close, Add margin, Auto close and Send.
 /// Also the price moved fixture: SOL from $187.01 to $188.00 while Review is open.
 final class StaleSheetsTests: XCTestCase {
     @MainActor

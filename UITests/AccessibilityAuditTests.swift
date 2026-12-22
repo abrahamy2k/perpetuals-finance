@@ -2,7 +2,7 @@ import XCTest
 
 /// Runs the system accessibility audit (contrast, hit regions, labels, Dynamic Type, traits) on each
 /// main screen and prints every issue, so the QA gate can count them. Hit areas, labels and traits fail the
-/// test; contrast is report only, printed per label (see out/qa/ios.md and the README).
+/// test; contrast is report only, printed per label (see the README).
 final class AccessibilityAuditTests: XCTestCase {
     @MainActor
     func testAuditEveryMainScreen() throws {
@@ -41,7 +41,7 @@ final class AccessibilityAuditTests: XCTestCase {
 
         print("A11Y-COUNT|\(issues.count)")
         // Gate: hit regions, labels and traits must be clean. Text clipped and potentially
-        // inaccessible text are printed and counted in out/qa/ios.md, and are open findings there.
+        // inaccessible text are printed and counted, not gated.
         // Contrast is report only: the audit's heuristic misreads glass and Archivo, and every flag so far measured
         // above 4.5:1 on the captures. Each flag is printed in its own A11Y-CONTRAST section of the log, marked
         // reviewed (with its measured ratio below) or new, for the design system lead to measure.
@@ -114,8 +114,8 @@ final class AccessibilityAuditTests: XCTestCase {
     }
 
     /// Contrast reports the audit makes on text that passes when measured on the composited CI captures
-    /// (out/reviews/ds-ios-ci-r1.md: text is the brightest 4% of pixels, background the darker half).
-    /// They are printed and counted as open findings in out/qa/ios.md. Reports with no element
+    /// (text is the brightest 4% of pixels, background the darker half).
+    /// They are printed and counted, not gated. Reports with no element
     /// (no label, zero frame) cannot be attributed to a view and are counted the same way.
     static let reviewedContrastLabels: Set<String> = [
         "+17.45%",  // Home gainer, 9.44:1
