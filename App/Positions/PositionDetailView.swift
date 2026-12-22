@@ -42,7 +42,7 @@ struct PositionDetailView: View {
                 if model.account.closed[positionID]?.kind == .liquidated {
                     // As on web: Done goes back, Browse markets opens Markets.
                     HStack(spacing: Spacing.s12) {
-                        Button("Done", action: back)
+                        Button("Done", action: Haptics.acting(back))
                             .buttonStyle(SecondaryButtonStyle())
                             .frame(maxWidth: 140)
                             .accessibilityIdentifier("closed.done")
@@ -273,7 +273,7 @@ struct PositionDetailView: View {
                     Text(position.autoClose.isEmpty ? "Set" : "Edit").textStyle(.brandLink)
                         .foregroundStyle(Color.brandAccentSoft).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .disabled(model.pendingWrite(onPosition: position.id) != nil)
                 .accessibilityIdentifier("position.autoClose")
             }

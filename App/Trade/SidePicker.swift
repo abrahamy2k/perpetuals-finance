@@ -35,7 +35,7 @@ struct SidePicker: View {
                 .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
                 .contentShape(Rectangle().inset(by: -6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ticket.side.\(title)")
     }
@@ -106,7 +106,7 @@ struct OrderTypeControl: View {
                 .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
                 .contentShape(Rectangle().inset(by: -8))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ticket.kind.\(title)")
     }

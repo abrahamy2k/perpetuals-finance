@@ -89,7 +89,7 @@ struct MarketsView: View {
                         .padding(.vertical, Spacing.s4)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityIdentifier("markets.market.\(market.listing.baseAsset)")
             }
         }
@@ -109,7 +109,7 @@ struct MarketsView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityAddTraits(isOn.wrappedValue ? .isSelected : [])
         .accessibilityIdentifier("markets.chip.\(title)")
     }

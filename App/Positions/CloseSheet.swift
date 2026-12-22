@@ -108,6 +108,7 @@ struct CloseSheet: View {
                     .accessibilityIdentifier("close.writeLine")
             }
             Button(writeTitle ?? closeTitle) {
+                Haptics.light()
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
@@ -193,9 +194,8 @@ struct CloseSheet: View {
                 .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .disabled(!allowed)
-        .opacity(allowed ? 1 : 0.4)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(allowed ? "" : "It would leave less than the minimum margin")
         .accessibilityIdentifier("close.chip.\(title)")

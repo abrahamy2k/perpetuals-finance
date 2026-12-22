@@ -124,7 +124,7 @@ struct OpenedResultView: View {
 
     private var buttons: some View {
         HStack(spacing: Spacing.s12) {
-            Button("Done") { go(.done) }
+            Button("Done", action: Haptics.acting { go(.done) })
                 .buttonStyle(SecondaryButtonStyle())
                 .frame(maxWidth: 140)
                 .accessibilityIdentifier("result.done")

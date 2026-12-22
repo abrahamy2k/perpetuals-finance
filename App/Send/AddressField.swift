@@ -36,7 +36,7 @@ struct AddressField: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
             case .invalid:
                 Label {
                     Text("This is not a valid Arbitrum address. Check it and paste it again.")

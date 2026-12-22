@@ -122,6 +122,7 @@ struct AddMarginSheet: View {
             }
             Button(writeTitle ?? addTitle) {
                 guard case .valid = state, let amount = input.value else { return }
+                Haptics.light()
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 flow.submit(
@@ -173,7 +174,7 @@ struct AddMarginSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("addMargin.chip.\(chip.title)")
                 }

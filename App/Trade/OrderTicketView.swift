@@ -225,7 +225,7 @@ struct OrderTicketView: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel("\(model.mode == .margin ? "Margin" : "Size"), \(model.input.display)")
         .accessibilityIdentifier("ticket.amount")
     }
@@ -306,7 +306,7 @@ private struct LimitPriceField: View {
                             .stroke(model.target == .limitPrice ? Color.brandAccent : Color.borderGlass, lineWidth: 1)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Limit price, \(model.limitInput.display)")
             .accessibilityIdentifier("ticket.limitPrice")
             Text(model.limitCaption).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)

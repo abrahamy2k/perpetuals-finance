@@ -44,7 +44,7 @@ struct MarketPositionCard: View {
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityHint("Opens the position")
         .accessibilityIdentifier("market.position")
     }

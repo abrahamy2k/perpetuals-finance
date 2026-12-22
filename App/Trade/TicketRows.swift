@@ -39,7 +39,7 @@ struct TicketRows: View {
             } label: {
                 row("Leverage", NumberFormat.leverage(model.leverage), symbol: "chevron.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel("Leverage")
             .accessibilityValue(NumberFormat.leverage(model.leverage))
             .accessibilityIdentifier("ticket.leverage")
@@ -50,7 +50,7 @@ struct TicketRows: View {
                     model.mode == .margin ? "Size" : "Margin", NumberFormat.dollars(other),
                     symbol: "arrow.up.arrow.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel(model.mode == .margin ? "Size" : "Margin")
             .accessibilityValue(NumberFormat.dollars(other))
             .accessibilityHint("Type the \(model.mode == .margin ? "size" : "margin") instead")
@@ -114,7 +114,7 @@ struct TicketRows: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             // One label, on one line or two.
             .accessibilityLabel(parts.joined(separator: " \u{00B7} "))
             .accessibilityHint("Edit Auto close")

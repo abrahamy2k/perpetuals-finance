@@ -141,7 +141,7 @@ struct ReviewSheet: View {
             }
             secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
-            Button(action: primaryAction) {
+            Button(action: Haptics.acting(primaryAction)) {
                 HStack(spacing: Spacing.s8) {
                     if isBusy { ProgressView().tint(Color.textPrimary) }
                     Text(buttonTitle(preview))

@@ -11,7 +11,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         if hollowWhenDisabled && !isEnabled {
             HollowDisabledLabel(label: configuration.label)
         } else {
-            filled(configuration)
+            filled(configuration).givesWay(configuration.isPressed)
         }
     }
 
@@ -38,7 +38,7 @@ struct SecondaryButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         if isEnabled {
-            filled(configuration)
+            filled(configuration).givesWay(configuration.isPressed)
         } else {
             HollowDisabledLabel(label: configuration.label)
         }
@@ -87,7 +87,7 @@ struct SheetCloseButton: View {
                 .background(Color.fillSecondary, in: Circle())
                 .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel("Close")
     }
 }
@@ -156,7 +156,7 @@ struct TextLink: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityIdentifier(identifier ?? title)
     }
 }

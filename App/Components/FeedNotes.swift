@@ -82,7 +82,7 @@ struct ConfirmationBannerView: View {
             .background(Color.bgRaised, in: Capsule())
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .padding(.horizontal, Spacing.s16)
         .accessibilityLabel(text)
         .accessibilityHint("Dismisses")
@@ -136,7 +136,7 @@ struct EventBannerView: View {
             .background(Color.bgRaised, in: Capsule())
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .padding(.horizontal, Spacing.s16)
         .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
         .accessibilityLabel(event.bannerText)

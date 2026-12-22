@@ -60,7 +60,7 @@ struct OrderResultView: View {
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center)
             HStack(spacing: Spacing.s12) {
-                Button("Done", action: done)
+                Button("Done", action: Haptics.acting(done))
                     .buttonStyle(SecondaryButtonStyle())
                     .frame(maxWidth: 140)
                     .accessibilityIdentifier("result.done")

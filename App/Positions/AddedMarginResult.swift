@@ -73,7 +73,7 @@ struct AddedMarginResult: View {
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
                 .fixedSize(horizontal: false, vertical: true)
-            Button("Done", action: done)
+            Button("Done", action: Haptics.acting(done))
                 .buttonStyle(PrimaryButtonStyle())
                 .accessibilityIdentifier("addMargin.done")
         }

@@ -97,7 +97,7 @@ struct SendResultView: View {
     }
 
     @ViewBuilder private var buttons: some View {
-        Button("Done", action: done)
+        Button("Done", action: Haptics.acting(done))
             .buttonStyle(SecondaryButtonStyle())
             .frame(maxWidth: 140)
         Button(primaryTitle, action: primary)

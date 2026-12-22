@@ -62,7 +62,7 @@ struct LeverageSheet: View {
                     .padding(.top, Spacing.s16)
                     .padding(.bottom, Spacing.s16)
             }
-            Button("Done", action: done)
+            Button("Done", action: Haptics.acting(done))
                 .buttonStyle(PrimaryButtonStyle())
                 .padding(.top, Spacing.s8)
                 // Done's bottom sits 8 pt above the bottom safe area: 42 pt from the edge at 874 (Figma).
@@ -195,9 +195,8 @@ private struct LeverageStepper: View {
                 .background(Color.fillSecondary, in: Circle())
                 .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(label)
     }
 }
@@ -234,7 +233,7 @@ private struct LeverageChips: View {
                     .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                     .overlay(Capsule().stroke(Color.borderGlass, lineWidth: selected ? 0 : 0.5))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("leverage.chip.\(chip.title)")
         }

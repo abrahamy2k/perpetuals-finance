@@ -90,7 +90,7 @@ private struct SendAmountStep: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityAddTraits(model.isMaxSelected ? .isSelected : [])
 
         if model.isMaxSelected {

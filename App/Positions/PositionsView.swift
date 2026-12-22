@@ -49,7 +49,7 @@ struct PositionsView: View {
                             } label: {
                                 ClosedRowView(summary: summary)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(PressStyle())
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("positions.closed.\(base(summary.marketSymbol))")
                         }
@@ -101,7 +101,7 @@ struct PositionsView: View {
                 } label: {
                     PendingRowView(write: write)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityIdentifier("positions.pending")
             }
         }
@@ -190,7 +190,7 @@ struct PositionsView: View {
         } label: {
             label(row)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityIdentifier("positions.row.\(row.ticker)")
         .opacity(model.landing?.isArriving(at: row.id) == true && arrivedID != row.id ? 0 : 1)
         .id(row.id)

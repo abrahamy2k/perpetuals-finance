@@ -47,7 +47,7 @@ struct WalletView: View {
                             .background(Color.fillSecondary, in: Circle())
                             .frame(width: 44, height: 44)
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
                     }
                 }
@@ -121,9 +121,8 @@ struct WalletView: View {
             }
             .frame(minWidth: 82)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .disabled(!enabled)
-        .opacity(enabled ? 1 : 0.4)
     }
 }
 

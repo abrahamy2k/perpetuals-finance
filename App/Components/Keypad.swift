@@ -67,5 +67,6 @@ private struct KeyStyle: ButtonStyle {
                         .fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceGlass)
                 }
             }
+            .givesWay(configuration.isPressed)
     }
 }

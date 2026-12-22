@@ -32,7 +32,7 @@ struct RewardsSection: View {
                         } label: {
                             RewardCard(reward: reward).contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(PressStyle())
                         // From the core: a paid card reads "Paid" on screen and keeps its market here.
                         .accessibilityLabel(reward.accessibilityLabel)
                         .accessibilityHint("Opens \(reward.ticker)-USD")
@@ -127,7 +127,7 @@ struct MoversSection: View {
         } label: {
             MoverView(mover: mover).frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(PressStyle())
         .accessibilityLabel("\(mover.ticker)-USD, \(mover.changeText) in 24 hours")
         .accessibilityIdentifier("home.mover.\(mover.ticker)")
     }
@@ -209,7 +209,7 @@ struct MarketsSection: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(PressStyle())
                 .accessibilityLabel("View all markets")
                 .accessibilityIdentifier("home.viewAll")
             }
@@ -222,7 +222,7 @@ struct MarketsSection: View {
                     } label: {
                         MarketRowView(row: row).padding(.vertical, Spacing.s4).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityIdentifier("home.market.\(row.ticker)")
                 }
             }

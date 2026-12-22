@@ -82,11 +82,11 @@ struct AutoCloseSheet: View {
             if stale { WritesPausedLine() }
             HStack(spacing: Spacing.s12) {
                 if editing {
-                    Button("Remove") { finish(AutoClose.none) }
+                    Button("Remove", action: Haptics.acting { finish(AutoClose.none) })
                         .buttonStyle(SecondaryButtonStyle())
                         .accessibilityIdentifier("autoClose.remove")
                 }
-                Button("Set") { finish(autoClose) }
+                Button("Set", action: Haptics.acting { finish(autoClose) })
                     .buttonStyle(PrimaryButtonStyle())
                     .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
                     .accessibilityIdentifier("autoClose.set")
@@ -166,7 +166,7 @@ struct AutoCloseSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(PressStyle())
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
             }
@@ -206,7 +206,7 @@ struct AutoCloseSheet: View {
                             )
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(PressStyle())
             .accessibilityLabel("\(label), \(text.isEmpty ? "empty" : text)")
             .accessibilityAddTraits(isActive ? .isSelected : [])
             .accessibilityIdentifier(
