@@ -124,8 +124,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
     public var text: String {
         switch self {
         case .closedPart(let share, let returned):
-            let percent = NumberFormat.fixedPlain((share * 100).rounded(scale: 0), scale: 0)
-            return "Closed \(percent)%. \(NumberFormat.dollars(returned)) back to available."
+            return "Closed \(CloseEstimate.shareText(share)). \(NumberFormat.dollars(returned)) back to available."
         case .fundsAdded(let amount): return "\(NumberFormat.dollars(amount)) added."
         case .orderCancelled(let amount): return "Order cancelled. \(NumberFormat.dollars(amount)) back to available."
         case .autoCloseSet: return "Auto close set."

@@ -64,7 +64,7 @@ final class FeedAndTriggerTests: XCTestCase {
         app.buttons["position.close"].tap()
         XCTAssertTrue(app.buttons["close.confirm"].waitForExistence(timeout: 5))
         for digit in "100" { app.buttons["close.key.\(digit)"].tap() }
-        XCTAssertTrue(app.buttons["close.confirm"].label.hasPrefix("Close 29% "))
+        XCTAssertEqual(app.buttons["close.confirm"].label, "Close 29%")
         keepScreenshot(named: "positions-close-typed")
         for _ in 0..<3 { app.buttons["Delete"].tap() }
         for digit in "320" { app.buttons["close.key.\(digit)"].tap() }

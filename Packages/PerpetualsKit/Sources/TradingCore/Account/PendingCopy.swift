@@ -70,7 +70,7 @@ public enum PendingCopy {
     }
 
     static func percent(_ share: Decimal) -> String {
-        "\(NSDecimalNumber(decimal: (share * 100).rounded(scale: 0)).intValue)%"
+        CloseEstimate.shareText(share)
     }
 
     static func closedAfterDelay(share: Decimal, returned: Decimal) -> String {

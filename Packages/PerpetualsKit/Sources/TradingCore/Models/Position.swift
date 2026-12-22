@@ -165,9 +165,17 @@ public struct CloseEstimate: Hashable, Sendable {
     public var feesOpenAndClose: Decimal { fee.cents + openFee.cents }
     public static let feesLabel = "Fees, open and close"
 
-    /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
+    /// One line for a close and its result: `Close 50% · about +$4.24 after fees`, on the one result after fees.
     public var confirmTitle: String {
         "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
+    }
+
+    /// The share in whole percent. A part is never called the whole and something is never called nothing: just under
+    /// all of it reads 99%, and the smallest part 1%.
+    public static func shareText(_ share: Decimal) -> String {
+        if share >= 1 { return "100%" }
+        let percent = NSDecimalNumber(decimal: (share * 100).rounded(scale: 0)).intValue
+        return "\(min(99, max(1, percent)))%"
     }
 
     /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.

@@ -21,10 +21,6 @@ struct CloseSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
-    private static let words: [Decimal: String] = [
-        .exact("0.25"): "A quarter of", .exact("0.5"): "Half of", .exact("0.75"): "Three quarters of", 1: "All of",
-    ]
-
     private var share: Decimal {
         if let chip { return chip }
         let size = snapshot.position.size
@@ -40,10 +36,22 @@ struct CloseSheet: View {
             && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
     }
 
-    private var caption: String {
-        let size = NumberFormat.dollars(snapshot.position.size)
-        if let chip, let word = Self.words[chip] { return "\(word) the \(size) size" }
-        return "Of the \(size) size"
+    /// The action and its share, nothing else: the result is in the rows above.
+    private var closeTitle: String { allowed ? "Close \(CloseEstimate.shareText(share))" : "Close" }
+
+    /// One line under the amount: what comes back, or the size that bounds it when the amount is not valid.
+    @ViewBuilder private func amountCaption(_ estimate: CloseEstimate) -> some View {
+        if allowed {
+            Text("Back to available " + NumberFormat.dollars(estimate.cashBack))
+                .textStyle(.bodyStrong)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityIdentifier("close.backToAvailable")
+        } else {
+            Text("Of the \(NumberFormat.dollars(snapshot.position.size)) size")
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityIdentifier("close.size")
+        }
     }
 
     var body: some View {
@@ -63,18 +71,8 @@ struct CloseSheet: View {
                         .foregroundStyle(Color.textPrimary)
                         .amountLine()
                         .contentTransition(.numericText())
-                        Text(caption)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondary)
-                        // The money back, directly under the amount closed (flows.md §8).
-                        Text(
-                            "Back to available "
-                                + NumberFormat.dollars(estimate.cashBack)
-                        )
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(Color.textPrimary)
-                        .padding(.top, Spacing.s4)
-                        .accessibilityIdentifier("close.backToAvailable")
+                        // The two lines share one height, so nothing below moves while typing.
+                        amountCaption(estimate).frame(minHeight: 22)
                     }
                     .accessibilityElement(children: .combine)
                     HStack(spacing: Spacing.s8) {
@@ -108,7 +106,7 @@ struct CloseSheet: View {
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("close.writeLine")
             }
-            Button(writeTitle ?? estimate.confirmTitle) {
+            Button(writeTitle ?? closeTitle) {
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
