@@ -28,6 +28,8 @@ struct ReviewSheet: View {
     @State private var answered = false
     /// Refused because the balance no longer covers the order.
     @State private var refused = false
+    /// Refused because the market had gone past the limit price when it was sent.
+    @State private var pastLimit: TicketIssue?
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
@@ -228,6 +230,8 @@ struct ReviewSheet: View {
             "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice)) while you were reviewing. "
                 + "Your liquidation price is now "
                 + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
+        case .rejected where pastLimit != nil:
+            pastLimit.flatMap(TicketCopy.limitNotPlaced)
         case .rejected where refused || pendingID != nil:
             "Not placed. Nothing was charged."
         case .rejected:
@@ -280,7 +284,8 @@ struct ReviewSheet: View {
             guard !Task.isCancelled else { return }
             // The balance as it is now: a limit order may have filled and taken its fee meanwhile.
             if let session { refused = !TicketValidator.covers(preview, available: session.account.available) }
-            let next: OrderAnswer = refused ? .rejected : answered ? .filled : answer
+            pastLimit = limitIssue(preview)
+            let next: OrderAnswer = refused || pastLimit != nil ? .rejected : answered ? .filled : answer
             answered = true
             state = flow.reduce(state, Self.event(for: next))
         case .unknown, .stillChecking:
@@ -295,6 +300,12 @@ struct ReviewSheet: View {
             break
         }
         if case .completed(let outcome) = state { completed(outcome) }
+    }
+
+    /// The limit against the price of now. This view's own market is the one of when the order was sent.
+    private func limitIssue(_ preview: OrderPreview) -> TicketIssue? {
+        let price = session?.market(symbol: preview.marketSymbol)?.markPrice ?? market.price
+        return TicketValidator.limitIssue(preview, marketPrice: price, ticker: market.baseAsset)
     }
 
     private static func event(for answer: OrderAnswer) -> OrderFlowEvent {

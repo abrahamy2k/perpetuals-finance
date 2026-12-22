@@ -13,9 +13,9 @@ final class TicketModel {
     }
 
     /// The market at its latest price: the ticket and its Review follow the demo tick.
-    var market: Market
+    private(set) var market: Market
     /// The rules of that market.
-    var rules: TradingRules
+    private(set) var rules: TradingRules
     /// Long or Short, switchable on the ticket.
     private(set) var direction: Direction
     /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
@@ -95,7 +95,7 @@ final class TicketModel {
     var note: (text: String, isDanger: Bool)? {
         if let duplicate { return (duplicate.text, false) }
         let issues = state.issues
-        if issues.contains(.limitPriceMissing) { return ("Enter a limit price.", false) }
+        if let issue = issues.first(where: \.isAboutTheLimitPrice) { return (TicketCopy.message(for: issue), false) }
         if let issue = issues.first(where: \.needsFunds) {
             return (TicketCopy.message(for: issue), false)
         }
@@ -170,12 +170,22 @@ final class TicketModel {
     /// Market or Limit. Limit opens with the mark prefilled at its display precision.
     func choose(limit: Bool) {
         isLimit = limit
-        if limit, limitInput.isEmpty {
-            let scale = NumberFormat.priceScale(for: market.price)
-            limitInput.paste(NumberFormat.fixedPlain(market.price.rounded(scale: scale), scale: scale))
-            prefillSelected = true
-        }
+        if limit, limitInput.isEmpty { prefillLimit() }
         target = limit ? .limitPrice : .amount
+    }
+
+    private func prefillLimit() {
+        let scale = NumberFormat.priceScale(for: market.price)
+        limitInput.clear()
+        limitInput.paste(NumberFormat.fixedPlain(market.price.rounded(scale: scale), scale: scale))
+        prefillSelected = true
+    }
+
+    /// The market at its latest price. A limit price nobody has edited follows it.
+    func update(_ market: Market, rules: TradingRules) {
+        self.market = market
+        self.rules = rules
+        if isLimit, prefillSelected { prefillLimit() }
     }
 
     /// The Size row's switch: the other figure becomes what is typed, so the order does not change.

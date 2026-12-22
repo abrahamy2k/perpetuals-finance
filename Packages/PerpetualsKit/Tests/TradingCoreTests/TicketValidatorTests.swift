@@ -92,6 +92,46 @@ final class TicketValidatorTests: XCTestCase {
         XCTAssertEqual(evaluate(protected).issues, [])
     }
 
+    /// A limit on the wrong side of the price would open at once, and at the worse price.
+    func testALimitWaitsOnItsOwnSideOfThePrice() throws {
+        func issues(_ direction: Direction, _ price: String) throws -> [TicketIssue] {
+            evaluate(try solTicket(direction, kind: .limit(price: .exact(price)))).issues
+        }
+        XCTAssertEqual(try issues(.long, "180.00"), [])
+        XCTAssertEqual(try issues(.long, "187.01"), [])
+        XCTAssertEqual(
+            try issues(.long, "190.00"), [.limitWrongSide(limitPrice: 190, direction: .long, ticker: "SOL")])
+        XCTAssertEqual(try issues(.short, "194.00"), [])
+        XCTAssertEqual(try issues(.short, "187.01"), [])
+        XCTAssertEqual(
+            try issues(.short, "180.00"), [.limitWrongSide(limitPrice: 180, direction: .short, ticker: "SOL")])
+    }
+
+    /// The two prices are compared as they are shown: live marks have more decimals than the screen.
+    func testALimitAtThePriceShownIsAccepted() throws {
+        for (direction, mark) in [(Direction.long, "187.0051"), (.short, "187.0149")] {
+            let preview = try XCTUnwrap(
+                evaluate(try solTicket(direction, kind: .limit(price: .exact("187.01")))).preview)
+            XCTAssertNil(TicketValidator.limitIssue(preview, marketPrice: .exact(mark), ticker: "SOL"))
+        }
+        let long = try XCTUnwrap(evaluate(try solTicket(kind: .limit(price: 180))).preview)
+        XCTAssertNotNil(TicketValidator.limitIssue(long, marketPrice: .exact("179.99"), ticker: "SOL"))
+        let market = try XCTUnwrap(evaluate(try solTicket()).preview)
+        XCTAssertNil(TicketValidator.limitIssue(market, marketPrice: 1, ticker: "SOL"))
+    }
+
+    func testTheWordsOfALimitOnTheWrongSide() {
+        let long = TicketIssue.limitWrongSide(limitPrice: 190, direction: .long, ticker: "SOL")
+        let short = TicketIssue.limitWrongSide(limitPrice: 180, direction: .short, ticker: "SOL")
+        XCTAssertEqual(
+            TicketCopy.message(for: long), "SOL is already below $190.00. Set a lower price or use Market.")
+        XCTAssertEqual(
+            TicketCopy.message(for: short), "SOL is already above $180.00. Set a higher price or use Market.")
+        XCTAssertEqual(
+            TicketCopy.limitNotPlaced(long), "Not placed. Nothing was charged. SOL is already below $190.00.")
+        XCTAssertNil(TicketCopy.limitNotPlaced(.limitPriceMissing))
+    }
+
     func testAutoCloseAgainstTheReferencePrice() throws {
         let wrong = evaluate(try solTicket(autoClose: AutoClose(takeProfit: 180, stopLoss: 190)))
         XCTAssertEqual(

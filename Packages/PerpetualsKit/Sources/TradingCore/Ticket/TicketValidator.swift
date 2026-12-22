@@ -8,12 +8,22 @@ public enum TicketIssue: Hashable, Sendable {
     case belowMinimum(minimumMargin: Decimal)
     case leverageOutOfRange(maximum: Int)
     case limitPriceMissing
+    /// The market is already past the limit price: the order would open at once, and at the worse price.
+    case limitWrongSide(limitPrice: Decimal, direction: Direction, ticker: String)
     /// The take profit is not beyond the reference price on the profitable side.
     case takeProfitWrongSide(referencePrice: Decimal)
     /// The stop loss is not between the reference price and the liquidation price: it would close at once.
     case stopLossWrongSide(referencePrice: Decimal)
     /// The position would be liquidated before the stop loss is reached.
     case stopLossBeyondLiquidation(liquidationPrice: Decimal)
+
+    /// Missing, or on the wrong side of the current price.
+    public var isAboutTheLimitPrice: Bool {
+        switch self {
+        case .limitPriceMissing, .limitWrongSide: true
+        default: false
+        }
+    }
 
     /// Solved by adding funds: the margin, or the margin with its fee, is above available.
     public var needsFunds: Bool {
@@ -94,6 +104,9 @@ public enum TicketValidator {
 
         let preview = OrderPreview(ticket: ticket, amount: amount, rules: rules)
         var issues: [TicketIssue] = []
+        if let issue = limitIssue(preview, marketPrice: ticket.market.price, ticker: ticket.market.baseAsset) {
+            issues.append(issue)
+        }
         if preview.margin > available {
             issues.append(.aboveAvailable(available: available))
         } else if !covers(preview, available: available) {
@@ -111,6 +124,16 @@ public enum TicketValidator {
         issues.append(contentsOf: autoCloseIssues(check))
 
         return issues.isEmpty ? .valid(preview) : .invalid(preview: preview, issues: issues)
+    }
+
+    /// A limit long waits at or below the current price and a limit short at or above it, both as they are shown. The
+    /// ticket asks it, and Review asks it again when the order is sent, because the price moves meanwhile.
+    public static func limitIssue(_ preview: OrderPreview, marketPrice: Decimal, ticker: String) -> TicketIssue? {
+        guard case .limit(let price) = preview.kind else { return nil }
+        let limit = price.rounded(scale: NumberFormat.priceScale(for: price))
+        let current = marketPrice.rounded(scale: NumberFormat.priceScale(for: marketPrice))
+        let waits = preview.direction == .long ? limit <= current : limit >= current
+        return waits ? nil : .limitWrongSide(limitPrice: price, direction: preview.direction, ticker: ticker)
     }
 
     /// Whether available covers the margin and its open fee. The ticket asks it, and Review asks it again when the

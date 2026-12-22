@@ -135,6 +135,25 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-result-limit")
     }
 
+    /// A limit on the wrong side of the price would open at once, at the worse price: it cannot be reviewed.
+    @MainActor
+    func testALimitOnTheWrongSideIsRefused() {
+        let app = launch()
+        openSOLTicket(in: app)
+        app.buttons["ticket.kind.Limit"].tap()
+        type("190", in: app)
+        app.buttons["ticket.amount"].tap()
+        type("70", in: app)
+        let note = "SOL is already below $190.00. Set a lower price or use Market."
+        XCTAssertTrue(app.staticTexts[note].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["ticket.review"].isEnabled)
+        keepScreenshot(named: "trade-ticket-limit-wrong-side")
+        // The same price is on the right side for a short.
+        app.buttons["ticket.side.Short"].tap()
+        XCTAssertTrue(app.staticTexts[note].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].isEnabled)
+    }
+
     /// A limit order whose answer comes late, with Review open, reads as placed and waits in Orders, once.
     @MainActor
     func testALateLimitReadsAsPlaced() {

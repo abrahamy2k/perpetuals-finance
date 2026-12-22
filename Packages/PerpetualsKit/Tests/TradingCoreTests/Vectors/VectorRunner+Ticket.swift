@@ -21,6 +21,7 @@ extension VectorRunner {
         case .belowMinimum(let minimum): IssueKey(type: "belowMinimum", value: minimum.rounded(scale: 8))
         case .leverageOutOfRange(let maximum): IssueKey(type: "leverageOutOfRange", value: Decimal(maximum))
         case .limitPriceMissing: IssueKey(type: "limitPriceMissing", value: nil)
+        case .limitWrongSide(let price, _, _): IssueKey(type: "limitWrongSide", value: price.rounded(scale: 8))
         case .takeProfitWrongSide(let price): IssueKey(type: "takeProfitWrongSide", value: price.rounded(scale: 8))
         case .stopLossWrongSide(let price): IssueKey(type: "stopLossWrongSide", value: price.rounded(scale: 8))
         case .stopLossBeyondLiquidation(let price):

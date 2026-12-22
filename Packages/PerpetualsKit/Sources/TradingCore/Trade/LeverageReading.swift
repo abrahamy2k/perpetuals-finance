@@ -119,6 +119,9 @@ public enum TicketCopy {
             "This market allows up to \(NumberFormat.leverage(maximum))."
         case .limitPriceMissing:
             "Enter a limit price."
+        case .limitWrongSide(let price, let direction, let ticker):
+            alreadyPast(price, direction, ticker)
+                + " Set a \(direction == .long ? "lower" : "higher") price or use Market."
         case .takeProfitWrongSide(let reference):
             "A take profit must be beyond the current price, \(NumberFormat.price(reference))."
         case .stopLossWrongSide(let reference):
@@ -126,6 +129,17 @@ public enum TicketCopy {
         case .stopLossBeyondLiquidation(let liquidation):
             "This position is liquidated at \(NumberFormat.price(liquidation)), before this stop loss."
         }
+    }
+
+    /// `SOL is already below $190.00.`
+    private static func alreadyPast(_ price: Decimal, _ direction: Direction, _ ticker: String) -> String {
+        "\(ticker) is already \(direction == .long ? "below" : "above") \(NumberFormat.price(price))."
+    }
+
+    /// A limit that was refused when it was sent: `Not placed. Nothing was charged. SOL is already below $190.00.`
+    public static func limitNotPlaced(_ issue: TicketIssue) -> String? {
+        guard case .limitWrongSide(let price, let direction, let ticker) = issue else { return nil }
+        return "Not placed. Nothing was charged. " + alreadyPast(price, direction, ticker)
     }
 
     /// `Long · $187.01` under the ticker in the ticket's toolbar.

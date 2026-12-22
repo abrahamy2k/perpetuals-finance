@@ -159,8 +159,7 @@ struct OrderTicketView: View {
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: session.market(model.market.baseAsset)) { _, new in
             guard let new else { return }
-            model.market = new.market
-            model.rules = new.rules
+            model.update(new.market, rules: new.rules)
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
