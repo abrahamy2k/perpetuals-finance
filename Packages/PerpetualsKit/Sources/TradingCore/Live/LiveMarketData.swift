@@ -255,6 +255,7 @@ public actor LiveMarketData: MarketData {
     /// A valid mark: Live, or Restored first when it ends a Stale gap. The price waits for the gap check.
     private func arrived(_ market: LiveMarket, at time: Int64) async -> [MarketDataEvent] {
         let symbol = market.id
+        let wasStale = feed[symbol]?.status == .stale
         let changes = feed.receiveMark(market.markPrice, symbol: symbol, at: time)
         if let held = restoring[symbol] {
             // The gap check is still running: keep the newest mark for when it ends.
@@ -286,7 +287,8 @@ public actor LiveMarketData: MarketData {
             self.finishRestore(symbol, token: token, gap: gap, candles: [], positions: positions)
         }
         restoreTasks[symbol] = [fetch, limit]
-        return []
+        // After a sleep nothing said this market was delayed: it is, until its gap check ends.
+        return wasStale ? [] : [.stale(symbol: symbol, since: gap.staleSince)]
     }
 
     /// The gap check is done: report Restored and each position's outcome, then the latest price.

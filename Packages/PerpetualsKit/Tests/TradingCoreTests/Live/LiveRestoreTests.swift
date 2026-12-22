@@ -43,6 +43,22 @@ final class LiveRestoreTests: XCTestCase, LiveSessionTesting {
         XCTAssertTrue(writable)
     }
 
+    /// The app was asleep, so no clock turned the market Stale before its first mark. The screens hear it at once: no
+    /// write goes through at the old price while the gap check runs.
+    func testAGapFoundAfterASleepIsDelayedWhileItIsChecked() async throws {
+        let endpoint = try FakeEndpoint(holdCandles: true)
+        let data = try session(positions: [solLong], endpoint: endpoint)
+        _ = await data.apply(.snapshot(try snapshot(), at: start))
+        let events = await data.apply(.assetContext(coin: "SOL", context: try context("187.00"), at: restoredAt))
+        XCTAssertEqual(events, [.stale(symbol: "SOL-USD", since: start)])
+        // The same when the connection is lost before the candles answer: every market is delayed, SOL too.
+        let lost = await data.apply(.disconnected(at: restoredAt + 100, retryInSeconds: 1))
+        let delayed = Set((events + lost).compactMap { if case .stale(let symbol, _) = $0 { symbol } else { nil } })
+        XCTAssertTrue(delayed.contains("SOL-USD"))
+        XCTAssertEqual(delayed.count, 5)
+        await endpoint.releaseCandles()
+    }
+
     /// A market with no open position needs no candles, and its price follows Restored at once.
     func testNoCandlesWithoutOpenPositions() async throws {
         let endpoint = try FakeEndpoint()
