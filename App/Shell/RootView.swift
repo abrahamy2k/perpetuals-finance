@@ -274,7 +274,8 @@ struct RootView: View {
                     finished: { outcome, view in
                         model.apply(outcome)
                         path.removeAll()
-                        if view { selection = .positions }
+                        // A placed limit has opened nothing: Done goes home, View order to where it waits.
+                        selection = view ? .positions : .home
                     }
                 )
             }
