@@ -64,7 +64,6 @@ struct OpenedResultView: View {
             GrainField().ignoresSafeArea()
                 .opacity(isShown && !isGroundGone ? 1 : 0)
         }
-        .accessibilityAddTraits(.isModal)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: lightTicks)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: firmTicks)
         .onAppear { withAnimation(.easeOut(duration: reduceMotion ? 0.12 : 0.24)) { isShown = true } }
