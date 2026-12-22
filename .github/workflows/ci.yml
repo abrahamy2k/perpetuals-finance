@@ -1,7 +1,8 @@
 name: CI
 
 # Lint and the core on Linux run on every push and pull request. The macOS job costs far more a minute, so it runs only
-# by hand: Run workflow, with `build` to compile the app and every test in a few minutes, or `full` to run them too.
+# by hand: Run workflow, with `build` to compile the app and every test in a few minutes, `full` to run them too, or `film` to
+# record the films and nothing else.
 on:
   # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
@@ -10,10 +11,15 @@ on:
   workflow_dispatch:
     inputs:
       macos:
-        description: "build: compile the app and all tests. full: compile, then run them on the Simulator."
+        description: "build: compile the app and all tests. full: compile, then run them on the Simulator. film: record the films."
         type: choice
-        options: [build, full]
+        options: [build, full, film]
         default: build
+      takes:
+        description: "film: takes of each shot."
+        type: choice
+        options: ["1", "3"]
+        default: "1"
 
 permissions:
   contents: read
@@ -74,7 +80,7 @@ jobs:
     needs: [lint, core-linux]
     runs-on: macos-26
     # A full run takes up to 45 minutes, a build about 10. A hung Simulator stops here.
-    timeout-minutes: ${{ inputs.macos == 'full' && 60 || 20 }}
+    timeout-minutes: ${{ inputs.macos == 'build' && 20 || 60 }}
     steps:
       - uses: actions/checkout@v5
       - name: Select Xcode
@@ -102,6 +108,7 @@ jobs:
           print((exact or phones)[0]["udid"])')
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
       - name: Build the app and all tests
+        if: inputs.macos != 'film'
         # Goes on after an error, so one pass lists the errors of every file.
         run: >
           xcodebuild build-for-testing
@@ -111,10 +118,11 @@ jobs:
           CODE_SIGNING_ALLOWED=NO
       - name: Test package on macOS
         # After the build and even if it failed, so one paid pass gives both answers. A hung test stops here.
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && inputs.macos != 'film' }}
         timeout-minutes: 5
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Print the app icon and launch screen
+        if: inputs.macos != 'film'
         # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
         continue-on-error: true
         run: |
@@ -128,13 +136,39 @@ jobs:
           echo
           xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|LaunchBackground|UIAppearance|NSAppearance|1024)' || true
       - name: Status bar at 9:41
-        if: inputs.macos == 'full'
+        if: inputs.macos != 'build'
         # Captures show the Figma status bar: 9:41, full bars and battery.
         run: |
           xcrun simctl boot "$SIMULATOR_UDID" || true
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl status_bar "$SIMULATOR_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+      - name: Record the films
+        if: inputs.macos == 'film'
+        env:
+          OUT: ${{ runner.temp }}/films
+          TAKES: ${{ inputs.takes }}
+        run: scripts/record-films.sh
+      - name: Print the films as text
+        # A small copy of each take in the log, enough to choose one. The full ones are in the artifact.
+        if: ${{ !cancelled() && inputs.macos == 'film' }}
+        continue-on-error: true
+        run: |
+          mkdir -p "$RUNNER_TEMP/films-small"
+          for clip in "$RUNNER_TEMP"/films/*.mp4; do
+            small="$RUNNER_TEMP/films-small/$(basename "$clip")"
+            avconvert --preset Preset960x540 --source "$clip" --output "$small" --replace > /dev/null || continue
+            echo "FILM-BEGIN $(basename "$clip")"
+            base64 -i "$small" | fold -w 76
+            echo "FILM-END"
+          done
+      - name: Upload the films
+        if: ${{ !cancelled() && inputs.macos == 'film' }}
+        uses: actions/upload-artifact@v4
+        with:
+          name: films
+          path: ${{ runner.temp }}/films
+          if-no-files-found: warn
       - name: Test on iOS Simulator
         id: tests
         if: inputs.macos == 'full'

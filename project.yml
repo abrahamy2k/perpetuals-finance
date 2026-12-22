@@ -80,4 +80,22 @@ schemes:
       targets:
         - package: PerpetualsKit/TradingCoreTests
         - package: PerpetualsKit/DesignSystemTests
-        - PerpetualsUITests
+        # The films are recorded by the scheme below, never by a run of the tests.
+        - name: PerpetualsUITests
+          skippedTests:
+            - FilmTests
+  # Records the films: the app as people get it, with no coverage and no screen capture of Xcode's own running beside
+  # the recorder. See scripts/record-films.sh.
+  Films:
+    build:
+      targets:
+        Perpetuals: all
+        PerpetualsUITests: [test]
+    test:
+      config: Release
+      gatherCoverageData: false
+      captureScreenshotsAutomatically: false
+      targets:
+        - name: PerpetualsUITests
+          selectedTests:
+            - FilmTests

@@ -51,7 +51,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 
 * **On every push, on Linux:** `TradingCore` and its 366 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
 * **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
-  * **The UI tests of this version have not run yet.** There are 114 of them.
+  * **The UI tests of this version have not run yet.** There are 114 of them, and five more that only record films.
   * The last commit that compiled on macOS, app and tests, is `6259f3a`. What came after it has only been checked on Linux, where the app itself does not compile.
   * The last green run of everything was on `637bd0f`, the version in `main`, with 82 UI tests.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
@@ -108,6 +108,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ├── scripts/check-danger-colour.sh  Checks that Danger has one colour
 ├── scripts/check-ui-tests-offline.sh  Checks that no UI test can use the network
 ├── scripts/mac-delta-round.sh    The CI macOS job, on your own Mac
+├── scripts/record-films.sh       Records the films of the app, one UI test per shot
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
@@ -150,7 +151,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of two passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles and then runs them on the Simulator. It waits for the other two jobs to pass.
+The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles and then runs them on the Simulator; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other two jobs to pass.
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
