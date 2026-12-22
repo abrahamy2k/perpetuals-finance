@@ -49,7 +49,8 @@ struct SplashView: View {
     private func words(in size: CGSize) -> some View {
         let underMark = size.height / 2 + max(size.height * 0.102, size.width * 0.2218) + Spacing.s24
         return VStack(spacing: 0) {
-            Color.clear.frame(maxHeight: underMark).accessibilityHidden(true)
+            // Before the space at the bottom, after the words: without it the two spaces could share what is left.
+            Color.clear.frame(maxHeight: underMark).layoutPriority(0.5).accessibilityHidden(true)
             if hasFailed {
                 ViewThatFits(in: .vertical) {
                     failure
