@@ -30,7 +30,17 @@ extension ActivityEntry {
         case .liquidated: "Margin lost"
         case .limitPlaced: "Margin reserved"
         case .orderCancelled: "Back to available"
-        case .funding, .notCompleted: nil
+        case .funding: cashMove?.note
+        case .notCompleted: nil
+        }
+    }
+
+    /// Whether the row is a result, and which way: closes, triggers, liquidations and funding. `nil` when it is zero or
+    /// when money only moved (opens, orders, margin, funds, sends, rewards), which reads in neutral text.
+    public var isGain: Bool? {
+        switch kind {
+        case .closed, .stopLoss, .autoClosed, .liquidated, .funding: amount == 0 ? nil : amount > 0
+        default: nil
         }
     }
 

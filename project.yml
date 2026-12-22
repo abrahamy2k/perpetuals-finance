@@ -41,10 +41,12 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.abrahamux.perpetuals
         PRODUCT_NAME: Perpetuals
         TARGETED_DEVICE_FAMILY: "1"
+        # Xcode generates the rest of the Info.plist; the file holds only the launch screen, whose colour has no build
+        # setting of its own. LaunchBackground is color/bg/canvas, so the app opens on its own background.
         GENERATE_INFOPLIST_FILE: YES
+        INFOPLIST_FILE: Resources/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Perpetuals
         INFOPLIST_KEY_LSApplicationCategoryType: public.app-category.finance
-        INFOPLIST_KEY_UILaunchScreen_Generation: YES
         INFOPLIST_KEY_UIApplicationSceneManifest_Generation: YES
         INFOPLIST_KEY_UISupportedInterfaceOrientations: UIInterfaceOrientationPortrait
         INFOPLIST_KEY_UIUserInterfaceStyle: Dark

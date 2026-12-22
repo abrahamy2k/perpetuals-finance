@@ -43,6 +43,7 @@ enum Palette {
     static let heat500 = Color(hex: 0xFF6A2B)
 
     static let white100 = Color(hex: 0xFFFFFF)
+    static let whiteA85 = Color(hex: 0xFFFFFF, opacity: 0.85)
     static let whiteA72 = Color(hex: 0xFFFFFF, opacity: 0.72)
     static let whiteA64 = Color(hex: 0xFFFFFF, opacity: 0.64)
     static let whiteA50 = Color(hex: 0xFFFFFF, opacity: 0.50)
@@ -117,6 +118,8 @@ extension Color {
     public static let textGain = Palette.green350
     public static let textLoss = Palette.red400
     public static let textWarning = Palette.amber400
+    /// The letters under the keypad digits.
+    public static let keypadLetters = Palette.whiteA85
 }
 
 // MARK: - Fill

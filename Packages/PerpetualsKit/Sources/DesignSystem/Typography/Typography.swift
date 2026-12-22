@@ -212,7 +212,7 @@ extension TextStyleToken {
         usesTabularFigures: true, relativeTo: .title2, maximumSize: 28
     )
     public static let keypadLetters = TextStyleToken(
-        size: 10, lineHeight: 12, width: 100, weight: 600, trackingPercent: 10,
+        size: 10, lineHeight: 12, width: 100, weight: 600, trackingPercent: 15,
         relativeTo: .caption2, maximumSize: 10
     )
     /// Buttons: normal width, because what you press is not wide.

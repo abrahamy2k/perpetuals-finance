@@ -87,6 +87,23 @@ final class MarketsWalletTests: XCTestCase {
         XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
     }
 
+    /// PENGU has no licensed mark: its row and its market show the letter P on the plate.
+    @MainActor
+    func testPENGUShowsItsInitial() {
+        let app = launch()
+        app.buttons["Markets"].tap()
+        let search = app.textFields["markets.search"]
+        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        search.tap()
+        search.typeText("PENGU\n")
+        let row = app.buttons["markets.market.PENGU"]
+        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        keepScreenshot(named: "markets-pengu")
+        row.tap()
+        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "market-detail-pengu")
+    }
+
     /// With no positions, Positions leads to the Markets tab.
     @MainActor
     func testEmptyPositionsBrowsesMarkets() {
@@ -98,6 +115,7 @@ final class MarketsWalletTests: XCTestCase {
         app.buttons["Positions"].tap()
         let browse = app.buttons["positions.browse"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["positions.historyEmpty"].label, "Nothing yet.")
         keepScreenshot(named: "positions-empty")
         browse.tap()
         XCTAssertTrue(app.buttons["markets.market.BTC"].waitForExistence(timeout: 5))

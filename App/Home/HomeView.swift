@@ -288,7 +288,9 @@ private struct SafetyLineView: View {
                 Text(line.actionTitle)
                     .textStyle(.brandLink)
                     .foregroundStyle(Color.brandAccentSoft)
-                    .padding(.horizontal, Spacing.s12)
+                    // Under the text at accessibility sizes, it starts where the text does.
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : Spacing.s12)
+                    .padding(.trailing, Spacing.s12)
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }

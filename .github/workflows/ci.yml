@@ -106,8 +106,8 @@ jobs:
           -project Perpetuals.xcodeproj -scheme Perpetuals
           -destination "id=$SIMULATOR_UDID"
           CODE_SIGNING_ALLOWED=NO
-      - name: Print the app icon
-        # Evidence only: the icon files and catalog entries the build put in the app.
+      - name: Print the app icon and launch screen
+        # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
         continue-on-error: true
         run: |
           app=$(find "$HOME/Library/Developer/Xcode/DerivedData" -type d -name Perpetuals.app \
@@ -116,7 +116,9 @@ jobs:
           ls -l "$app" | grep -i AppIcon || echo "No AppIcon files"
           plutil -extract CFBundleIcons json -o - "$app/Info.plist" || echo "No CFBundleIcons"
           echo
-          xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|UIAppearance|NSAppearance|1024)' || true
+          plutil -extract UILaunchScreen json -o - "$app/Info.plist" || echo "No UILaunchScreen"
+          echo
+          xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|LaunchBackground|UIAppearance|NSAppearance|1024)' || true
       - name: Status bar at 9:41
         # Captures show the Figma status bar: 9:41, full bars and battery.
         run: |

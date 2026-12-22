@@ -69,6 +69,7 @@ struct MarketsView: View {
                 .padding(.vertical, Spacing.s4)
             }
             .scrollIndicators(.hidden)
+            .topListEdge()
             .bannerScrollSpace()
             .scrollDismissesKeyboard(.immediately)
         }

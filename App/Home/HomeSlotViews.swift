@@ -34,7 +34,8 @@ struct AwayLineView: View {
                         .foregroundStyle(dangerColor)
                         .accessibilityHidden(true)
                 }
-                Text(slot.text)
+                // At accessibility sizes it breaks at the dot, as the ticket's line does, so no line starts with one.
+                Text(typeSize.isAccessibilitySize ? stackedText : slot.text)
                     .textStyle(.wideLabel)
                     .foregroundStyle(isLiquidation ? Color.textPrimary : Color.textSecondary)
                     .lineLimit(typeSize.isAccessibilitySize ? nil : 1)
@@ -48,7 +49,9 @@ struct AwayLineView: View {
                 Text("View")
                     .textStyle(.brandLink)
                     .foregroundStyle(Color.brandAccentSoft)
-                    .padding(.horizontal, Spacing.s12)
+                    // Under the text at accessibility sizes, it starts where the text does.
+                    .padding(.leading, typeSize.isAccessibilitySize ? 0 : Spacing.s12)
+                    .padding(.trailing, Spacing.s12)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
@@ -63,6 +66,8 @@ struct AwayLineView: View {
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.awayLine")
     }
+
+    private var stackedText: String { slot.text.replacingOccurrences(of: " \u{00B7} ", with: "\n") }
 
     private var accessibilityText: String {
         if case .away(let event) = slot { return event.bannerText }

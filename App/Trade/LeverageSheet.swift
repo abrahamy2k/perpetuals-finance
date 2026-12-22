@@ -214,6 +214,9 @@ struct MeterLine: View {
                     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1), value: x)
             }
         }
+        // The dot's animation covers its whole position, not only `x`: when the line above the meter goes at the same
+        // moment, the dot travelled to the new height by itself. Grouped, the meter moves as one and only `x` animates.
+        .geometryGroup()
         .accessibilityHidden(true)
     }
 

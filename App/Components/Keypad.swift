@@ -40,7 +40,9 @@ struct Keypad: View {
             VStack(spacing: 0) {
                 Text(label).textStyle(.keypadDigit)
                 if !letters.isEmpty {
-                    Text(letters).textStyle(.keypadLetters).foregroundStyle(Color.textSecondary)
+                    Text(letters).textStyle(.keypadLetters).foregroundStyle(Color.keypadLetters)
+                        // Tracking also follows the last letter: the same 1.5 pt before the first keeps them centred.
+                        .padding(.leading, 1.5)
                 }
             }
             .foregroundStyle(Color.textPrimary)

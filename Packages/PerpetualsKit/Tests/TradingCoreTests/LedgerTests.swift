@@ -3,6 +3,19 @@ import XCTest
 @testable import TradingCore
 
 final class LedgerTests: XCTestCase {
+    /// Positions history: results take gain or loss colour, money that only moved is neutral, funding names its size.
+    func testHistoryResultsAndFundingNote() throws {
+        let rows = Dictionary(uniqueKeysWithValues: DemoData.history.map { ($0.id, $0) })
+        func row(_ number: Int) throws -> ActivityEntry { try XCTUnwrap(rows["demo-activity-\(number)"]) }
+        XCTAssertNil(try row(1).isGain, "opened")
+        XCTAssertEqual(try row(3).isGain, true, "closed, +$34.27")
+        XCTAssertEqual(try row(4).isGain, false, "stop loss, -$5.65")
+        XCTAssertEqual(try row(5).isGain, false, "funding, -$0.06")
+        XCTAssertNil(try row(6).isGain, "add funds")
+        XCTAssertEqual(try row(5).note, "On $1,500.00")
+        XCTAssertNil(ActivityEntry(id: "r", kind: .reward, marketSymbol: "XRP-USD", amount: 5).isGain)
+    }
+
     /// Every Wallet row is the change in available it caused, with what is inside (flows.md §8 v2.6).
     func testWalletListsCashMoves() {
         let rows = DemoAccount().history.compactMap(\.cash)

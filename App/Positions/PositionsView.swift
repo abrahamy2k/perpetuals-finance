@@ -121,6 +121,10 @@ struct PositionsView: View {
 
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("History")
+                    if model.history.isEmpty {
+                        Text("Nothing yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                            .accessibilityIdentifier("positions.historyEmpty")
+                    }
                     ForEach(model.history) { entry in
                         HistoryRowView(entry: entry)
                     }
@@ -304,89 +308,5 @@ struct OrderRowView: View {
         } message: {
             Text("\(NumberFormat.dollars(order.margin)) margin returns to available.")
         }
-    }
-}
-
-/// A history row: what happened, the market, and the dollar effect in neutral text.
-struct HistoryRowView: View {
-    let entry: ActivityEntry
-
-    var body: some View {
-        LedgerRowView(
-            symbol: entry.marketSymbol,
-            row: LedgerRow(
-                title: ActivityText.title(entry), detail: "", value: ActivityText.amount(entry), note: entry.note
-            ),
-            entry: entry
-        )
-    }
-}
-
-/// A history or cash row: mark, title and detail with its time, then the value and its note.
-struct LedgerRowView: View {
-    let symbol: String?
-    let row: LedgerRow
-    let entry: ActivityEntry
-    /// Wallet rows use the row's own detail; history rows build theirs with market, leverage and time.
-    var usesRowDetail = false
-
-    var body: some View {
-        HStack(alignment: .top, spacing: Spacing.s8) {
-            if let symbol {
-                CoinMark(ticker: base(symbol))
-            } else {
-                // Cash rows lead with the USDC mark, the only collateral.
-                CoinMark(ticker: "USDC")
-            }
-            VStack(alignment: .leading, spacing: Spacing.s2) {
-                // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
-                Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
-                TimelineView(.periodic(from: .now, by: 60)) { context in
-                    HStack(spacing: 0) {
-                        // The market name truncates first; the leverage and the time always stay whole.
-                        Text(placeParts.name).lineLimit(1).truncationMode(.tail)
-                        if let leverage = placeParts.leverage {
-                            Text(" " + leverage).lineLimit(1).fixedSize().layoutPriority(1)
-                        }
-                        if let time = time(now: context.date) {
-                            Text(" \u{00B7} " + time).lineLimit(1).fixedSize().layoutPriority(1)
-                        }
-                    }
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                }
-            }
-            // The text takes all the room up to 8 pt from the value, so "ETH-USD 10X · 1d ago" stays whole at 402 pt.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, Spacing.s4)
-            .layoutPriority(1)
-            VStack(alignment: .trailing, spacing: Spacing.s2) {
-                Text(row.value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-                if let note = row.note {
-                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                }
-            }
-            .fixedSize()
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private var place: String {
-        usesRowDetail ? row.detail : ActivityText.place(entry)
-    }
-
-    /// `ETH-USD 10X` split into `ETH-USD` and `10X`.
-    private var placeParts: (name: String, leverage: String?) {
-        let text = place
-        guard let space = text.lastIndex(of: " ") else { return (text, nil) }
-        let last = text[text.index(after: space)...]
-        guard last.hasSuffix("X"), last.dropLast().allSatisfy(\.isNumber), last.count > 1 else { return (text, nil) }
-        return (String(text[..<space]), String(last))
-    }
-
-    private func time(now: Date) -> String? {
-        entry.at.map { RelativeTime.text($0, now: now) }
     }
 }
