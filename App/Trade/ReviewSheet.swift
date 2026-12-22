@@ -32,6 +32,8 @@ struct ReviewSheet: View {
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
+    /// Presses on the sheet away from its button.
+    @State private var pressesElsewhere = 0
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
@@ -100,7 +102,6 @@ struct ReviewSheet: View {
     }
 
     private func content(_ preview: OrderPreview) -> some View {
-        let side = preview.direction == .long ? "Long" : "Short"
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let reading = LeverageReading(
             market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
@@ -110,7 +111,7 @@ struct ReviewSheet: View {
             SheetHeader(title: "Review order", close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
-                    header(preview, side: side)
+                    ReviewHeader(preview: preview, ticker: market.baseAsset)
                     VStack(spacing: Spacing.s12) {
                         FigureRow(label: "Leverage", value: NumberFormat.leverage(preview.leverage))
                         FigureRow(label: "Size", value: NumberFormat.dollars(preview.size))
@@ -121,7 +122,7 @@ struct ReviewSheet: View {
                         )
                     }
                     ReviewDistanceCard(reading: reading)
-                    autoCloseRows(preview.autoClose)
+                    ReviewAutoCloseRows(autoClose: preview.autoClose)
                     if let note {
                         Text(note)
                             .textStyle(.wideCaption)
@@ -138,9 +139,34 @@ struct ReviewSheet: View {
                         .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
+                .contentShape(Rectangle())
+                .onTapGesture { pressesElsewhere += 1 }
             }
             secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
+            sendButton(preview)
+            if case .unknown = state {
+                checkingLine
+            } else if case .stillChecking = state {
+                checkingLine
+            }
+        }
+    }
+
+    @ViewBuilder private func sendButton(_ preview: OrderPreview) -> some View {
+        if isHeld(preview) {
+            // The balance can move while this is open: a limit order fills, a write is resolved.
+            let fits = session.map { TicketValidator.covers(preview, available: $0.account.available) } ?? true
+            if !fits, let session {
+                InlineNotice(
+                    text: TicketCopy.message(for: .aboveAvailable(available: session.account.available)),
+                    identifier: "review.aboveAvailable")
+            }
+            HoldButton(
+                order: stale || !fits ? nil : preview, label: TicketCopy.holdButton(preview, again: wasNotPlaced),
+                confirmLabel: TicketCopy.confirmButton(preview), dismissals: pressesElsewhere,
+                send: { state = flow.reduce(state, .held($0)) })
+        } else {
             Button(action: Haptics.acting(primaryAction)) {
                 HStack(spacing: Spacing.s8) {
                     if isBusy { ProgressView().tint(Color.textPrimary) }
@@ -151,54 +177,6 @@ struct ReviewSheet: View {
             .disabled(stale && !isBusy)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
-            if case .unknown = state {
-                checkingLine
-            } else if case .stillChecking = state {
-                checkingLine
-            }
-        }
-    }
-
-    private func header(_ preview: OrderPreview, side: String) -> some View {
-        let amount = Text(NumberFormat.wholeOrCents(preview.margin))
-            .textStyle(.wideBalance)
-            .foregroundStyle(Color.textPrimary)
-            .amountLine()
-        return ViewThatFits(in: .horizontal) {
-            HStack {
-                marketAndSide(preview, side: side)
-                Spacer()
-                amount
-            }
-            VStack(alignment: .leading, spacing: Spacing.s4) {
-                marketAndSide(preview, side: side)
-                amount
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        .accessibilityElement(children: .combine)
-    }
-
-    private func marketAndSide(_ preview: OrderPreview, side: String) -> some View {
-        HStack(spacing: Spacing.s12) {
-            CoinMark(ticker: market.baseAsset, size: 32)
-            VStack(alignment: .leading, spacing: 0) {
-                Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                Text(side).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-            }
-        }
-    }
-
-    @ViewBuilder private func autoCloseRows(_ autoClose: AutoClose) -> some View {
-        if !autoClose.isEmpty {
-            VStack(spacing: Spacing.s12) {
-                if let tp = autoClose.takeProfit {
-                    FigureRow(label: "Take profit", value: NumberFormat.price(tp))
-                }
-                if let sl = autoClose.stopLoss {
-                    FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
-                }
-            }
         }
     }
 
@@ -217,6 +195,20 @@ struct ReviewSheet: View {
         Text("You can close this. It stays in Positions as Pending until it clears.")
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textSecondary)
+    }
+
+    /// What sends an order that opens in Danger is held, not tapped. Accepting new figures sends nothing: it is a tap.
+    private func isHeld(_ preview: OrderPreview) -> Bool {
+        guard preview.assessment.state == .danger else { return false }
+        if case .reviewing = state { return true }
+        return wasNotPlaced
+    }
+
+    private var wasNotPlaced: Bool {
+        switch state {
+        case .rejected, .notSent: true
+        default: false
+        }
     }
 
     private var isBusy: Bool {
@@ -331,47 +323,6 @@ struct ReviewSheet: View {
             }
             try? await Task.sleep(for: .milliseconds(300))
         }
-    }
-}
-
-/// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
-private struct ReviewDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: LeverageReading
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            if typeSize.isAccessibilitySize {
-                // The Full meter as a stack: the figure, its words, then the state.
-                DistanceLine(text: reading.distanceText, state: reading.state)
-                stateLabel
-            } else {
-                HStack(alignment: .firstTextBaseline) {
-                    stateLabel
-                    Spacer(minLength: Spacing.s8)
-                    DistanceLine(text: reading.distanceText, state: reading.state)
-                }
-            }
-            DistanceMeter(reading: reading).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.card")
-    }
-
-    private var stateLabel: some View {
-        HStack(spacing: Spacing.s8) {
-            if reading.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-            }
-            Text(reading.stateWord).textStyle(.bodyStrong)
-        }
-        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
     }
 }
 

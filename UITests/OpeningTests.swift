@@ -19,7 +19,13 @@ final class OpeningTests: XCTestCase {
     @MainActor
     func testDangerOpensAndLeadsToItsPosition() {
         let app = launch()
-        open("BTC", chip: "Max", in: app)
+        open("BTC", chip: "Max", in: app, sends: false)
+        // In Danger the button is held until it fills.
+        let confirm = app.buttons["review.confirm"]
+        XCTAssertEqual(confirm.label, "Hold to open long \u{00B7} $70")
+        confirm.waitUntilSettled()
+        keepScreenshot(named: "review-danger")
+        confirm.press(forDuration: 1.5)
         let reading = app.descendants(matching: .any)["result.toLiquidation"]
         XCTAssertTrue(reading.waitForExistence(timeout: 10))
         XCTAssertTrue(reading.label.hasSuffix("% to liquidation, Danger"), reading.label)
@@ -34,6 +40,26 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(card.waitForLabel(containing: figure, timeout: 2), card.label)
         XCTAssertTrue(app.buttons["result.view"].waitForNonExistence(timeout: 3))
         keepScreenshot(named: "opened-view-position")
+    }
+
+    /// Let go early, nothing is sent. A tap asks, and a second press after the pause sends.
+    @MainActor
+    func testDangerCanBeConfirmedInTwoTaps() {
+        let app = launch()
+        open("BTC", chip: "Max", in: app, sends: false)
+        let confirm = app.buttons["review.confirm"]
+        confirm.waitUntilSettled()
+        confirm.press(forDuration: 0.5)
+        sleep(3)
+        XCTAssertFalse(app.descendants(matching: .any)["result.toLiquidation"].exists)
+        XCTAssertEqual(confirm.label, "Hold to open long \u{00B7} $70")
+        confirm.tap()
+        XCTAssertTrue(confirm.waitForLabel(containing: "Confirm: open long", timeout: 5), confirm.label)
+        sleep(1)
+        XCTAssertFalse(app.descendants(matching: .any)["result.toLiquidation"].exists)
+        keepScreenshot(named: "review-danger-confirm")
+        confirm.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["result.toLiquidation"].waitForExistence(timeout: 10))
     }
 
     /// Done: Positions, with the new position in it.
@@ -75,7 +101,7 @@ final class OpeningTests: XCTestCase {
     }
 
     @MainActor
-    private func open(_ ticker: String, chip: String?, in app: XCUIApplication) {
+    private func open(_ ticker: String, chip: String?, in app: XCUIApplication, sends: Bool = true) {
         app.buttons["dock.trade"].tap()
         XCTAssertTrue(app.buttons["picker.market.\(ticker)"].waitForExistence(timeout: 5))
         app.buttons["picker.market.\(ticker)"].tap()
@@ -89,7 +115,7 @@ final class OpeningTests: XCTestCase {
         }
         app.buttons["ticket.review"].tap()
         XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
-        app.buttons["review.confirm"].tap()
+        if sends { app.buttons["review.confirm"].tap() }
     }
 
     @MainActor

@@ -139,6 +139,20 @@ extension TicketCopy {
         return "Open \(side) \u{00B7} \(margin)"
     }
 
+    /// The Review button of an order in Danger, and the question a tap turns it into.
+    public static func holdButton(_ preview: OrderPreview, again: Bool) -> String {
+        again ? "Hold to try again" : "Hold to " + lowercased(reviewButton(preview))
+    }
+
+    public static func confirmButton(_ preview: OrderPreview) -> String {
+        "Confirm: " + lowercased(reviewButton(preview))
+    }
+
+    public static let holdHint = "Hold until it fills"
+    public static let keepHolding = "Keep holding"
+
+    private static func lowercased(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
+
     /// The Review risk line.
     public static func riskLine(_ preview: OrderPreview) -> String {
         "You can lose your full \(NumberFormat.dollars(preview.margin)) margin on this position, quickly. "

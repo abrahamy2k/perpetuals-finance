@@ -51,7 +51,10 @@ public enum OrderFlowEvent: Hashable, Sendable {
     /// A fresh preview computed from the latest price.
     case priceUpdated(OrderPreview)
     case acceptNewPrice
+    /// Sends the order. In Danger it does nothing: see `held`.
     case confirm
+    /// Sends an order that opens in Danger, the first time or again after it was not placed.
+    case held(HeldOrder)
     case filled
     case rejected
     case notSent
@@ -63,6 +66,7 @@ public enum OrderFlowEvent: Hashable, Sendable {
     case absent
     /// 60 seconds of queries passed without an answer.
     case lookupExpired
+    /// Sends it again. In Danger it does nothing: see `held`.
     case retry
     case edit
 }
@@ -112,7 +116,8 @@ public struct OrderFlow: Hashable, Sendable {
         switch event {
         case .priceUpdated(let current):
             return hasPriceMoved(from: preview, to: current) ? .priceMoved(reviewed: preview, current: current) : nil
-        case .confirm: return submit(preview)
+        case .confirm: return isDanger(preview) ? nil : submit(preview)
+        case .held(let held): return held.order == preview ? submit(preview) : nil
         case .edit: return .editing
         default: return nil
         }
@@ -156,11 +161,14 @@ public struct OrderFlow: Hashable, Sendable {
     /// Retry and edit are offered only once nothing was charged.
     private func reduceNotPlaced(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
         switch event {
-        case .retry: return submit(preview)
+        case .retry: return isDanger(preview) ? nil : submit(preview)
+        case .held(let held): return held.order == preview ? submit(preview) : nil
         case .edit: return .editing
         default: return nil
         }
     }
+
+    private func isDanger(_ preview: OrderPreview) -> Bool { preview.assessment.state == .danger }
 
     private func submit(_ preview: OrderPreview) -> OrderFlowState {
         let limit = TradingMath.slippageLimit(
