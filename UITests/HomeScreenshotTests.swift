@@ -11,7 +11,7 @@ final class HomeScreenshotTests: XCTestCase {
         XCTAssertTrue(app.buttons["View DOGE"].exists)
         XCTAssertFalse(app.buttons["Add margin to DOGE"].exists)
         XCTAssertTrue(app.staticTexts["home.available"].exists)
-        XCTAssertTrue(app.buttons["New trade"].exists)
+        XCTAssertEqual(app.buttons["dock.trade"].label, "Trade")
         keepScreenshot(named: "home-default")
     }
 

@@ -1,7 +1,7 @@
 import DesignSystem
 import SwiftUI
 
-/// The dock: four labelled tabs in a glass pill and the + for a new trade in its own glass circle.
+/// The dock: four labelled tabs in a glass pill and Trade in its own glass circle, with the icon Home uses.
 struct Dock: View {
     @Binding var selection: AppTab
     let newTrade: () -> Void
@@ -19,7 +19,7 @@ struct Dock: View {
                 .dockGlass(in: Capsule())
 
                 Button(action: newTrade) {
-                    Image("UI/plus")
+                    Image("UI/trade")
                         .resizable()
                         .frame(width: 24, height: 24)
                         .foregroundStyle(Color.iconPrimary)
@@ -28,12 +28,13 @@ struct Dock: View {
                 }
                 .buttonStyle(.plain)
                 .dockGlass(in: Circle())
-                .accessibilityLabel("New trade")
+                .accessibilityLabel("Trade")
+                .accessibilityIdentifier("dock.trade")
                 .accessibilityShowsLargeContentViewer {
                     Label {
-                        Text("New trade")
+                        Text("Trade")
                     } icon: {
-                        Image("UI/plus")
+                        Image("UI/trade")
                     }
                 }
             }

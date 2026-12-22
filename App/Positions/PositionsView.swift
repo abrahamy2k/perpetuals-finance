@@ -16,11 +16,7 @@ struct PositionsView: View {
         let snapshots = model.snapshots
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
-                Text("Positions")
-                    .textStyle(.brandSheetTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                titleBlock(snapshots)
                 if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
 
                 // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
@@ -40,25 +36,8 @@ struct PositionsView: View {
                     }
                 }
 
-                VStack(alignment: .leading, spacing: Spacing.s12) {
-                    sectionTitle("Open positions")
-                    if snapshots.isEmpty {
-                        Text("No open positions. Pick a market to open one.")
-                            .textStyle(.wideLabel)
-                            .foregroundStyle(Color.textSecondary)
-                        Button(action: browseMarkets) {
-                            Text("Browse markets")
-                                .textStyle(.brandLink)
-                                .foregroundStyle(Color.brandAccentSoft)
-                                .frame(minHeight: 44)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("positions.browse")
-                    } else {
-                        Text(PositionRow.summary(snapshots))
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondary)
+                if !snapshots.isEmpty {
+                    VStack(alignment: .leading, spacing: Spacing.s12) {
                         ForEach(snapshots, id: \.position.id) { snapshot in
                             let row = PositionRow(snapshot: snapshot, baseAsset: base(snapshot.position.marketSymbol))
                             Button {
@@ -116,12 +95,26 @@ struct PositionsView: View {
                 }
             }
             .padding(.horizontal, Spacing.s16)
-            .padding(.top, Spacing.s16)
+            .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
-        .topScrollEdge()
+        .titleScrollEdge("Positions")
         .bannerScrollSpace()
+    }
+
+    /// The title, then what it holds: the summary of the open positions, or the way to a first one.
+    private func titleBlock(_ snapshots: [PositionSnapshot]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s4) {
+            ScreenTitle("Positions")
+            Text(snapshots.isEmpty ? "No open positions. Pick a market to open one." : PositionRow.summary(snapshots))
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityIdentifier("positions.summary")
+            if snapshots.isEmpty {
+                TextLink(title: "Browse markets", identifier: "positions.browse", action: browseMarkets)
+            }
+        }
     }
 
     /// Two positions in one market and side read apart: `Entry $182.40 · 2h ago`.

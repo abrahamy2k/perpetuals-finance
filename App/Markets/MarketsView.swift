@@ -11,69 +11,86 @@ struct MarketsView: View {
     let open: (String) -> Void
 
     @State private var filter = MarketFilter()
+    @FocusState private var isTyping: Bool
+
+    /// While a search is on, the title gives it the room.
+    private var isSearching: Bool { isTyping || !filter.query.isEmpty }
 
     var body: some View {
-        let shown = filter.apply(markets)
-        VStack(spacing: Spacing.s16) {
-            Text("Markets")
-                .textStyle(.brandSheetTitle)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, Spacing.s16)
-            HStack(spacing: Spacing.s8) {
-                Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary).accessibilityHidden(true)
-                TextField("Search", text: $filter.query)
-                    .textStyle(.bodyLarge)
-                    .foregroundStyle(Color.textPrimary)
-                    .autocorrectionDisabled()
-                    .textInputAutocapitalization(.never)
-                    .submitLabel(.search)
-                    .accessibilityIdentifier("markets.search")
+        ScrollView {
+            VStack(alignment: .leading, spacing: Spacing.s16) {
+                if !isSearching { ScreenTitle("Markets") }
+                if feed == .stale { StaleNote(lastUpdate: lastUpdate) }
+                search
+                chips
+                if feed == .error {
+                    FeedErrorNote(retry: retry)
+                } else {
+                    list
+                }
             }
+            .padding(.top, Spacing.s8)
+            .padding(.bottom, Spacing.s32)
             .padding(.horizontal, Spacing.s16)
-            .frame(minHeight: 44)
-            .background(Color.surfaceGlass, in: Capsule())
-            ScrollView(.horizontal) {
-                HStack(spacing: Spacing.s8) {
-                    chip("Gainers", isOn: $filter.gainers)
-                    chip("Losers", isOn: $filter.losers)
-                    chip("80X", isOn: $filter.maxLeverage80)
-                }
-            }
-            .scrollIndicators(.hidden)
-            if feed == .stale { StaleNote(lastUpdate: lastUpdate) }
-            ScrollView {
-                // Rows are 36 pt drawn in 44 pt targets: 16 pt here is 24 pt between what is seen.
-                LazyVStack(spacing: Spacing.s16) {
-                    if feed == .error {
-                        FeedErrorNote(retry: retry)
-                    } else if shown.isEmpty {
-                        VStack(spacing: Spacing.s12) {
-                            Text(filter.emptyMessage).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                            TextLink(title: "Clear filters", identifier: "markets.clear") { filter = MarketFilter() }
-                        }
-                        .padding(.top, Spacing.s32)
-                    }
-                    ForEach(feed == .error ? [] : shown) { market in
-                        Button {
-                            open(market.listing.baseAsset)
-                        } label: {
-                            MarketRowView(row: HomeOverview.row(for: market))
-                                .padding(.vertical, Spacing.s4)
-                                .contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        .accessibilityIdentifier("markets.market.\(market.listing.baseAsset)")
-                    }
-                }
-                .padding(.vertical, Spacing.s4)
-            }
-            .scrollIndicators(.hidden)
-            .topListEdge()
-            .bannerScrollSpace()
-            .scrollDismissesKeyboard(.immediately)
+        }
+        .scrollIndicators(.hidden)
+        .titleScrollEdge("Markets", isQuiet: isSearching)
+        .bannerScrollSpace()
+        .scrollDismissesKeyboard(.immediately)
+    }
+
+    private var search: some View {
+        HStack(spacing: Spacing.s8) {
+            Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary).accessibilityHidden(true)
+            TextField("Search", text: $filter.query)
+                .textStyle(.bodyLarge)
+                .foregroundStyle(Color.textPrimary)
+                .autocorrectionDisabled()
+                .textInputAutocapitalization(.never)
+                .submitLabel(.search)
+                .focused($isTyping)
+                .accessibilityIdentifier("markets.search")
         }
         .padding(.horizontal, Spacing.s16)
+        .frame(minHeight: 44)
+        .background(Color.surfaceGlass, in: Capsule())
+    }
+
+    private var chips: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: Spacing.s8) {
+                chip("Gainers", isOn: $filter.gainers)
+                chip("Losers", isOn: $filter.losers)
+                chip("80X", isOn: $filter.maxLeverage80)
+            }
+        }
+        .scrollIndicators(.hidden)
+    }
+
+    @ViewBuilder private var list: some View {
+        let shown = filter.apply(markets)
+        if shown.isEmpty {
+            VStack(spacing: Spacing.s12) {
+                Text(filter.emptyMessage).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                TextLink(title: "Clear filters", identifier: "markets.clear") { filter = MarketFilter() }
+            }
+            .frame(maxWidth: .infinity)
+            .padding(.top, Spacing.s32)
+        }
+        // Rows are 36 pt drawn in 44 pt targets: 16 pt here is 24 pt between what is seen.
+        LazyVStack(spacing: Spacing.s16) {
+            ForEach(shown) { market in
+                Button {
+                    open(market.listing.baseAsset)
+                } label: {
+                    MarketRowView(row: HomeOverview.row(for: market))
+                        .padding(.vertical, Spacing.s4)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("markets.market.\(market.listing.baseAsset)")
+            }
+        }
     }
 
     private func chip(_ title: String, isOn: Binding<Bool>) -> some View {

@@ -177,7 +177,7 @@ final class TradeFlowTests: XCTestCase {
     @MainActor
     func testBTCFromThePlusReachesDanger() {
         let app = launch()
-        app.buttons["New trade"].tap()
+        app.buttons["dock.trade"].tap()
         let search = app.textFields["picker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

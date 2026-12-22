@@ -25,11 +25,11 @@ struct HomeBackground: View {
                 .clipped()
                 .overlay(Color.bgCanvas.opacity(0.5))
                 .mask { fade(solidUntil: 0.35, fadesIn: true) }
-                .offset(y: 942)
+                .offset(y: 910)
 
             scrim
                 .frame(height: 413)
-                .offset(y: 71)
+                .offset(y: 39)
         }
         .opacity(preferences.increaseContrast ? 0.55 : 1)
         .frame(maxWidth: .infinity, alignment: .top)

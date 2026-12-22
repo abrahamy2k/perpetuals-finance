@@ -68,6 +68,11 @@ extension TextStyleToken {
         size: 17, lineHeight: 22, width: 125, weight: 700, trackingPercent: 6,
         isUppercase: true, relativeTo: .headline, maximumSize: 24
     )
+    /// The title of a tab's own screen: Markets, Positions, Wallet.
+    public static let titleLevelOne = TextStyleToken(
+        size: 28, lineHeight: 34, width: 125, weight: 550, trackingPercent: -1.5,
+        relativeTo: .title, maximumSize: 49
+    )
     public static let titleSection = TextStyleToken(
         size: 13, lineHeight: 16, width: 125, weight: 650, trackingPercent: 8,
         isUppercase: true, relativeTo: .footnote, maximumSize: 20

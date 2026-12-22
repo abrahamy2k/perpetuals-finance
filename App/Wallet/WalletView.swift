@@ -15,11 +15,7 @@ struct WalletView: View {
         let available = model.account.available
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
-                Text("Wallet")
-                    .textStyle(.brandSheetTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                ScreenTitle("Wallet")
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Text("Available (USDC)").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                     HStack {
@@ -104,11 +100,11 @@ struct WalletView: View {
                 }
             }
             .padding(.horizontal, Spacing.s16)
-            .padding(.top, Spacing.s16)
+            .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
-        .topScrollEdge()
+        .titleScrollEdge("Wallet")
         .bannerScrollSpace()
     }
 

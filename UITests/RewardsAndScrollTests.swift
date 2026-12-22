@@ -53,17 +53,20 @@ final class RewardsAndScrollTests: XCTestCase {
         keepScreenshot(named: "positions-reward-history")
     }
 
-    /// A market row half under the filter chips fades into them instead of being cut.
+    /// A market row half under the small title fades into it instead of being cut.
     @MainActor
-    func testMarketRowsFadeUnderTheChips() {
+    func testMarketRowsFadeUnderTheTitle() {
         let app = launch()
         app.buttons["Markets"].tap()
         let first = app.buttons["markets.market.BTC"]
         XCTAssertTrue(first.waitForExistence(timeout: 5))
-        // The list's top edge, 4 pt above its first row at rest.
-        let edge = first.frame.minY - 4
-        let rows = ["BTC", "ETH", "XRP", "SOL", "DOGE"].map { app.buttons["markets.market.\($0)"] }
-        func isHalfUnder() -> Bool { rows.contains { $0.exists && abs($0.frame.midY - edge) < 12 } }
+        // The large title starts 8 pt under the status bar; the small one's band ends about 60 pt under it.
+        let edge = app.staticTexts["Markets"].firstMatch.frame.minY - 8 + 52
+        let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'markets.market.'"))
+        func isHalfUnder() -> Bool {
+            rows.allElementsBoundByIndex.contains { abs($0.frame.midY - edge) < 12 }
+        }
+        app.swipeUp(velocity: .slow)
         var drags = 0
         while !isHalfUnder(), drags < 10 {
             let start = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.6))
@@ -73,7 +76,24 @@ final class RewardsAndScrollTests: XCTestCase {
             drags += 1
         }
         XCTAssertTrue(isHalfUnder())
-        keepScreenshot(named: "markets-row-under-chips")
+        keepScreenshot(named: "markets-row-under-title")
+    }
+
+    /// Markets, Positions and Wallet start at the same height, on the margin, and Home's first line with them.
+    @MainActor
+    func testTitlesShareOneHeight() {
+        let app = launch()
+        let balance = app.staticTexts["Total equity (USDC)"]
+        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        let top = balance.frame.minY
+        for name in ["Markets", "Positions", "Wallet"] {
+            app.buttons[name].tap()
+            let title = app.staticTexts[name].firstMatch
+            XCTAssertTrue(title.waitForExistence(timeout: 5), name)
+            XCTAssertEqual(title.frame.minX, 16, accuracy: 1, name)
+            XCTAssertEqual(title.frame.minY, top, accuracy: 6, name)
+            keepScreenshot(named: "title-\(name.lowercased())")
+        }
     }
 
     /// Content that has scrolled under the status bar fades out behind the clock.

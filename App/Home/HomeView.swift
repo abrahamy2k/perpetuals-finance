@@ -32,16 +32,16 @@ struct HomeView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s32) {
                 VStack(alignment: .leading, spacing: 0) {
-                    // Status banners sit in the layout, first, 8 pt above the header (design-system.md §18.6).
-                    if feed == .stale {
-                        HomeStatusBanner(text: HomeDelayed.staleBanner).padding(.bottom, Spacing.s8)
-                    } else if feed == .error {
-                        HomeStatusBanner(text: HomeDelayed.errorBanner, retry: retry).padding(.bottom, Spacing.s8)
-                    }
                     BalanceHeader(
                         equityText: overview.equityText, availableText: overview.availableText,
                         lastUpdate: feed == .live ? nil : lastUpdate, isHidden: $isBalanceHidden
                     )
+                    // Status banners sit in the layout, under the title of the screen, which here is the balance.
+                    if feed == .stale {
+                        HomeStatusBanner(text: HomeDelayed.staleBanner).padding(.top, Spacing.s12)
+                    } else if feed == .error {
+                        HomeStatusBanner(text: HomeDelayed.errorBanner, retry: retry).padding(.top, Spacing.s12)
+                    }
                     ActionRow(actions: overview.actions, perform: perform)
                     if !whileAway.isEmpty {
                         WhileAwayCard(events: whileAway, view: viewWhileAway).padding(.bottom, Spacing.s8)
@@ -67,7 +67,8 @@ struct HomeView: View {
                     .padding(.horizontal, Spacing.s16)
                 MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
             }
-            .padding(.top, Spacing.s40)
+            // The first line sits as high as the titles of the other tabs, so changing tab does not jump.
+            .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
             // The content takes the scroll view's width, so the 16 pt insets land on the screen edges.
             .containerRelativeFrame(.horizontal, alignment: .leading)
