@@ -20,6 +20,13 @@ final class AccessibilityAuditTests: XCTestCase {
         try audit("positions", app, into: &issues)
         app.buttons["positions.row.SOL"].tap()
         try audit("position-detail", app, into: &issues)
+        let edit = app.buttons["position.autoClose"]
+        edit.scrollAbove(app.buttons["position.close"].frame.minY - 32, in: app)
+        edit.tap()
+        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        try audit("auto-close", app, into: &issues)
+        app.buttons["Close"].firstMatch.tap()
+        XCTAssertTrue(app.buttons["autoClose.set"].waitForNonExistence(timeout: 5))
         app.buttons["Back"].tap()
         app.buttons["Wallet"].tap()
         try audit("wallet", app, into: &issues)

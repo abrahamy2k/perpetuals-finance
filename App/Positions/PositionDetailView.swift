@@ -204,7 +204,10 @@ struct PositionDetailView: View {
                     entryPrice: position.entryPrice,
                     margin: position.margin
                 ),
-                current: position.autoClose
+                current: position.autoClose,
+                chart: AutoCloseChartSource(
+                    points: model.prices.chart(position.marketSymbol).history?.points(in: .oneDay, now: Date()) ?? [],
+                    isDanger: snapshot.assessment.state == .danger)
             ) { set in
                 if let set { model.setAutoClose(set, positionID: positionID) }
                 self.sheet = nil

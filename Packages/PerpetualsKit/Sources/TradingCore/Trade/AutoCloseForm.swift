@@ -72,6 +72,11 @@ public enum AutoCloseForm {
         return (pnl < 0 ? "Lose " : "Gain ") + NumberFormat.dollars(abs(pnl)) + " before fees"
     }
 
+    /// The same estimate where there is little room: `+$35.00` or `−$17.50`.
+    public static func signedResult(at price: Decimal, _ basis: AutoCloseBasis) -> String? {
+        resultValue(at: price, basis).map { NumberFormat.signedDollars($0) }
+    }
+
     /// The PnL before fees at a price, measured from the return base; `nil` until the size is known.
     public static func resultValue(at price: Decimal, _ basis: AutoCloseBasis) -> Decimal? {
         guard let size = basis.size, size > 0 else { return nil }

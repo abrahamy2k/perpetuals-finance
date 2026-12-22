@@ -4,11 +4,9 @@ import TradingCore
 
 /// T3 Auto close (flows.md §6 and §8): each side takes a price or a return on margin, linked.
 /// Chips set the return. The dollar result shows "before fees" once the size is known.
+/// On an open position the two lines on the chart say the same thing by hand, in the keypad's place.
 struct AutoCloseSheet: View {
-    enum Side: Hashable {
-        case takeProfit
-        case stopLoss
-    }
+    typealias Side = AutoCloseSide
 
     enum Source: Hashable {
         case price
@@ -21,23 +19,40 @@ struct AutoCloseSheet: View {
     }
 
     let basis: AutoCloseBasis
+    /// The day's price, to set the lines by hand. Without it the sheet has only its keypad.
+    let chart: AutoCloseChartSource?
     let finish: (AutoClose?) -> Void
 
     private let editing: Bool
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
     @State private var active = Field(side: .takeProfit, source: .price)
+    @State private var typing: Bool
+    /// Why a dragged line does not go further.
+    @State private var stop: AutoCloseDrag.Stop?
     @Environment(\.pricesStale) private var stale
+    @Environment(\.dynamicTypeSize) private var typeSize
 
-    init(basis: AutoCloseBasis, current: AutoClose, finish: @escaping (AutoClose?) -> Void) {
+    init(
+        basis: AutoCloseBasis,
+        current: AutoClose,
+        chart: AutoCloseChartSource? = nil,
+        finish: @escaping (AutoClose?) -> Void
+    ) {
         self.basis = basis
+        self.chart = chart
+        _typing = State(initialValue: chart == nil)
         self.finish = finish
         editing = !current.isEmpty
-        func start(_ price: Decimal?) -> (source: Source, input: AmountInput) {
-            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-            if let price { input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price))) }
-            return (.price, input)
-        }
-        _inputs = State(initialValue: [.takeProfit: start(current.takeProfit), .stopLoss: start(current.stopLoss)])
+        _inputs = State(initialValue: [
+            .takeProfit: Self.typed(current.takeProfit), .stopLoss: Self.typed(current.stopLoss),
+        ])
+    }
+
+    /// A price as if it had been typed, so the figures are always those of the price that is shown.
+    private static func typed(_ price: Decimal?) -> (source: Source, input: AmountInput) {
+        var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+        if let price { input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price))) }
+        return (.price, input)
     }
 
     /// The side's price and return, one typed and one derived.
@@ -72,6 +87,7 @@ struct AutoCloseSheet: View {
     var body: some View {
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Auto close") { finish(nil) }
+                .overlay(alignment: .trailing) { modeLink }
             ScrollView {
                 VStack(spacing: Spacing.s24) {
                     section(.takeProfit, title: "Take profit", chips: AutoCloseForm.takeProfitChips)
@@ -91,17 +107,7 @@ struct AutoCloseSheet: View {
                     .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
                     .accessibilityIdentifier("autoClose.set")
             }
-            Keypad(identifier: "autoClose.key") { key in
-                var entry = inputs[active.side] ?? (.price, AmountInput())
-                if entry.source != active.source {
-                    entry = (
-                        active.source,
-                        AmountInput(maxIntegerDigits: 7, maxFractionDigits: active.source == .price ? 6 : 2)
-                    )
-                }
-                entry.input.press(key)
-                inputs[active.side] = entry
-            }
+            entry
         }
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
@@ -111,10 +117,61 @@ struct AutoCloseSheet: View {
         .presentationCornerRadius(Radius.sheet)
     }
 
+    /// Type brings the keypad, Chart brings the lines back. Both take the same place.
+    @ViewBuilder private var modeLink: some View {
+        if chart != nil {
+            TextLink(title: typing ? "Chart" : "Type", identifier: "autoClose.mode") {
+                typing.toggle()
+                stop = nil
+            }
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
+        }
+    }
+
+    @ViewBuilder private var entry: some View {
+        if let chart, !typing {
+            AutoCloseChart(basis: basis, values: shownPrices, source: chart, stop: $stop) { side, step in
+                inputs[side] = Self.typed(AutoCloseDrag.price(atStep: step, basis))
+                active = Field(side: side, source: .price)
+            }
+            .disabled(stale)
+        } else {
+            Keypad(identifier: "autoClose.key", press: press)
+        }
+    }
+
+    private var shownPrices: [Side: Decimal] {
+        var prices: [Side: Decimal] = [:]
+        for side in Side.allCases { prices[side] = read(side).price }
+        return prices
+    }
+
+    private func press(_ key: AmountInput.Key) {
+        var entry = inputs[active.side] ?? (.price, AmountInput())
+        if entry.source != active.source {
+            entry = (
+                active.source, AmountInput(maxIntegerDigits: 7, maxFractionDigits: active.source == .price ? 6 : 2)
+            )
+        }
+        entry.input.press(key)
+        inputs[active.side] = entry
+    }
+
+    /// A chip sets the return.
+    private func choose(_ target: Decimal, _ side: Side) {
+        var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
+        input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
+        inputs[side] = (.returnOnMargin, input)
+        active = Field(side: side, source: .returnOnMargin)
+        stop = nil
+    }
+
     private func section(_ side: Side, title: String, chips: [Decimal]) -> some View {
         let values = read(side)
+        // At the largest text sizes the reason a line stopped is read here, where it fits.
         let error = error(side)
-        let result = values.price.flatMap { error == nil ? AutoCloseForm.result(at: $0, basis) : nil }
+        let note = error ?? (typeSize.isAccessibilitySize && active.side == side ? stop?.reason : nil)
+        let result = values.price.flatMap { note == nil ? AutoCloseForm.result(at: $0, basis) : nil }
         return VStack(alignment: .leading, spacing: Spacing.s8) {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
@@ -126,8 +183,8 @@ struct AutoCloseSheet: View {
                 field(Field(side: side, source: .returnOnMargin), label: "Return", isError: false)
             }
             Group {
-                if let error {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color.textPrimary)
+                if let note {
+                    Label(note, systemImage: "exclamationmark.circle").foregroundStyle(Color.textPrimary)
                 } else if let result, let price = values.price {
                     ViewThatFits(in: .horizontal) {
                         HStack {
@@ -152,10 +209,7 @@ struct AutoCloseSheet: View {
                 ForEach(chips, id: \.self) { target in
                     let selected = inputs[side]?.source == .returnOnMargin && values.ret == target
                     Button {
-                        var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
-                        input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
-                        inputs[side] = (.returnOnMargin, input)
-                        active = Field(side: side, source: .returnOnMargin)
+                        choose(target, side)
                     } label: {
                         Text(NumberFormat.signedPercent(target).replacingOccurrences(of: ".00", with: ""))
                             .textStyle(.labelChip)
@@ -185,11 +239,13 @@ struct AutoCloseSheet: View {
             if field.source == .price { return values.price.map { NumberFormat.price($0) } ?? "" }
             return values.ret.map { NumberFormat.signedPercent($0) } ?? ""
         }()
-        let isActive = active == field
+        let isActive = typing && active == field
         return VStack(alignment: .leading, spacing: Spacing.s4) {
             Text(label).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
             Button {
                 active = field
+                typing = true
+                stop = nil
             } label: {
                 Text(text.isEmpty ? (field.source == .price ? "$0.00" : "0%") : text)
                     .textStyle(.wideLabel)

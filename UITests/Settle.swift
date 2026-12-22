@@ -22,6 +22,18 @@ extension XCUIElement {
         return false
     }
 
+    /// Scrolls the page up until the element ends above a line, then waits for it to stop: a tap on a page still moving
+    /// only stops it.
+    @MainActor
+    func scrollAbove(_ line: CGFloat, in app: XCUIApplication) {
+        var swipes = 0
+        while !exists || frame.maxY > line, swipes < 8 {
+            app.swipeUp(velocity: .slow)
+            swipes += 1
+        }
+        waitUntilSettled()
+    }
+
     /// Waits until the label holds a text.
     @MainActor
     func waitForLabel(containing text: String, timeout: TimeInterval) -> Bool {
