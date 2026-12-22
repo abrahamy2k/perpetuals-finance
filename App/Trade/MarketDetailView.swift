@@ -7,8 +7,8 @@ import TradingCore
 struct MarketDetailView: View {
     let market: LiveMarket
     let available: Decimal
-    /// The market's prices for its chart.
-    let priceHistory: PriceHistory?
+    let chart: MarketChart
+    let retryChart: () -> Void
     let activity: [ActivityEntry]
     /// The open positions in this market, riskiest first.
     let positions: [PositionSnapshot]
@@ -31,11 +31,9 @@ struct MarketDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header
                     if stale { StaleNote(lastUpdate: lastUpdate) }
-                    if let priceHistory {
-                        PriceChartSection(
-                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale,
-                            reader: reader)
-                    }
+                    MarketChartView(
+                        symbol: market.listing.symbol, chart: chart, height: 200, stale: stale, reader: reader,
+                        retry: retryChart)
                     if !positions.isEmpty { openPositions }
                     ViewThatFits(in: .horizontal) {
                         HStack(spacing: Spacing.s4) { availableToTrade }
@@ -137,16 +135,25 @@ struct MarketDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Info").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
             FigureRow(label: "Max leverage", value: row.leverageText)
-            if market.listing.baseAsset == "SOL" {
-                let stats = DemoData.solStats
-                FigureRow(label: "24h volume", value: NumberFormat.compactDollars(stats.volume24h))
-                FigureRow(label: "24h high", value: NumberFormat.price(stats.high24h))
-                FigureRow(label: "Open interest", value: NumberFormat.compactDollars(stats.openInterest))
-                FigureRow(
-                    label: "Funding",
-                    value: NumberFormat.fundingPercent(stats.fundingRatePerHour) + " per hour"
-                )
+            if let volume = market.volume24h {
+                FigureRow(label: "24h volume", value: NumberFormat.compactDollars(volume))
             }
+            if let high { FigureRow(label: "24h high", value: high) }
+            if let interest = market.openInterest {
+                FigureRow(label: "Open interest", value: NumberFormat.compactDollars(interest))
+            }
+            if let funding = market.fundingRatePerHour {
+                FigureRow(label: "Funding", value: NumberFormat.fundingPercent(funding) + " per hour")
+            }
+        }
+    }
+
+    /// Never under the price beside it: a new high shows before its candle is asked for.
+    private var high: String? {
+        switch chart.status {
+        case .ready: chart.high24h.map { NumberFormat.price(max($0, market.markPrice)) }
+        case .loading: "Loading"
+        case .failed: "Not available"
         }
     }
 

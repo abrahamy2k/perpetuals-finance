@@ -123,10 +123,11 @@ public struct DemoAccount: Hashable, Sendable {
         symbol: String?,
         amount: Decimal,
         positionID: String? = nil,
-        cash: CashMove? = nil
+        cash: CashMove? = nil,
+        at: Date = Date()
     ) {
         let entry = ActivityEntry(
-            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(),
+            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: at,
             positionID: positionID,
             cashMove: cash
         )
@@ -220,7 +221,7 @@ public struct DemoAccount: Hashable, Sendable {
     /// the rest stays open with the same liquidation price. Returns the estimate that was applied.
     @discardableResult
     public mutating func close(
-        positionID: String, share: Decimal, markPrice: Decimal, rules: TradingRules = DemoData.rules
+        positionID: String, share: Decimal, markPrice: Decimal, rules: TradingRules
     ) -> CloseEstimate? {
         guard let index = positions.firstIndex(where: { $0.id == positionID }) else { return nil }
         let position = positions[index]
@@ -229,7 +230,7 @@ public struct DemoAccount: Hashable, Sendable {
         // Each leg in cents (flows.md §7 v2.6): back = closed margin + gross − close fee; the result after fees also
         // takes the open fee of the closed share, so it is the sum of the position's cash rows.
         let returned = estimate.cashBack
-        let result = Self.result(estimate, position: position, rules: rules)
+        let result = estimate.resultAfterFees
         available += returned
         if estimate.share >= 1 {
             positions.remove(at: index)
@@ -285,7 +286,7 @@ public struct DemoAccount: Hashable, Sendable {
     /// then each position checks liquidation first, then its stop loss and take profit.
     @discardableResult
     public mutating func process(
-        marks: [String: Decimal], rules: TradingRules = DemoData.rules, fillIDs: [String] = []
+        marks: [String: Decimal], rules: RulesByMarket, fillIDs: [String] = []
     ) -> Events {
         var events = Events()
         var fillIDs = fillIDs
@@ -304,18 +305,30 @@ public struct DemoAccount: Hashable, Sendable {
                 leverage: order.leverage, autoClose: order.autoClose
             )
             let id = fillIDs.isEmpty ? nil : fillIDs.removeFirst()
-            open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules), id: id, fromLimit: true)
+            open(
+                OrderPreview(ticket: ticket, amount: order.margin, rules: rules(order.marketSymbol)), id: id,
+                fromLimit: true)
             events.filled.append(order.id)
         }
         for position in positions {
             guard let mark = marks[position.marketSymbol],
-                let trigger = Trigger.check(position, mark: mark, rules: rules)
+                let trigger = Trigger.check(position, mark: mark, rules: rules(position.marketSymbol))
             else { continue }
             positions.removeAll { $0.id == position.id }
             events.triggered.append(position.id)
-            applyTrigger(trigger, to: position, rules: rules)
+            applyTrigger(trigger, to: position)
         }
         return events
+    }
+
+    /// Prices came back and show that a position reached its liquidation price while they were delayed: it ended then,
+    /// at that price. False when the position is already gone.
+    @discardableResult
+    public mutating func liquidate(positionID: String, price: Decimal, at: Date) -> Bool {
+        guard let index = positions.firstIndex(where: { $0.id == positionID }) else { return false }
+        let position = positions.remove(at: index)
+        applyTrigger(.liquidated(price: price), to: position, whileDelayedAt: at)
+        return true
     }
 
     public mutating func setAutoClose(_ autoClose: AutoClose, positionID: String) {

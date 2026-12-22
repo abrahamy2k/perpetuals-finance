@@ -48,7 +48,7 @@ extension VectorRunner {
 
     private func rewardCards(paid: Set<String>) -> [HomeOverview.Reward] {
         HomeOverview(
-            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard), rules: rules,
+            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard),
             paidRewards: paid
         ).rewards
     }
@@ -78,7 +78,7 @@ extension VectorRunner {
             if step["outcome"].text == "stillChecking" {
                 account.markStillChecking(pendingID)
             } else if let outcome = PendingOutcome(rawValue: step["outcome"].text) {
-                account.resolvePending(pendingID, outcome: outcome, rules: rules)
+                account.resolvePending(pendingID, outcome: outcome, rules: { _ in self.rules })
             } else {
                 expect(step["outcome"].text, "a known outcome", label)
             }

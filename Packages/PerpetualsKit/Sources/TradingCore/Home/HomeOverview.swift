@@ -124,11 +124,13 @@ public struct HomeOverview: Hashable, Sendable {
         rewardOffers.first { "\($0.ticker)-USD" == symbol }.map { Decimal($0.amount) }
     }
 
+    /// - Parameter ranking: the markets as of the last minute on live prices, so the lists change order at most once a
+    ///   minute. The markets themselves otherwise.
     public init(
         account: Account,
         positions: [Position],
         markets: [LiveMarket],
-        rules: TradingRules,
+        ranking: [LiveMarket]? = nil,
         reserved: Decimal = 0,
         paidRewards: Set<String> = [],
         riskRule: RiskRule = .standard
@@ -136,7 +138,7 @@ public struct HomeOverview: Hashable, Sendable {
         let bySymbol = Dictionary(markets.map { ($0.listing.symbol, $0) }, uniquingKeysWith: { first, _ in first })
         let snapshots = positions.compactMap { position in
             bySymbol[position.marketSymbol].map {
-                position.snapshot(markPrice: $0.markPrice, rules: rules, riskRule: riskRule)
+                position.snapshot(markPrice: $0.markPrice, rules: $0.rules, riskRule: riskRule)
             }
         }
         let summary = account.summary(of: snapshots)
@@ -168,12 +170,13 @@ public struct HomeOverview: Hashable, Sendable {
         banner = Banner(
             ticker: "ETH",
             title: "Trade ETH perpetuals",
-            body: "Long or short ETH-USD from \(Self.wholeDollars(rules.minimumMargin)) of margin."
+            body: "Long or short ETH-USD from \(Self.wholeDollars(TradingRules.demo.minimumMargin)) of margin."
         )
 
-        let movers = LiveMarkets.gainersAndLosers(markets)
-        gainers = movers.gainers.map { Self.mover($0) }
-        losers = movers.losers.map { Self.mover($0) }
+        // Who is in the lists, and in what order, comes from `ranking`; what they read is the figure now.
+        let movers = LiveMarkets.gainersAndLosers(ranking ?? markets)
+        gainers = movers.gainers.map { Self.mover(bySymbol[$0.id] ?? $0) }
+        losers = movers.losers.map { Self.mover(bySymbol[$0.id] ?? $0) }
 
         self.markets = Self.marketOrder.compactMap { ticker in
             bySymbol["\(ticker)-USD"].map(Self.row(for:))
@@ -221,8 +224,7 @@ extension HomeOverview {
         HomeOverview(
             account: demoAccount(scenario),
             positions: demoPositions(scenario),
-            markets: demoMarkets(scenario),
-            rules: DemoData.rules
+            markets: demoMarkets(scenario)
         )
     }
 
@@ -259,6 +261,10 @@ extension LiveMarket {
             change24h: market.change24h,
             maxLeverage: market.maxLeverage,
             margin: VenueMarginRule(maxLeverage: market.maxLeverage),
+            // The dataset has these figures for SOL alone.
+            fundingRatePerHour: market.baseAsset == "SOL" ? DemoData.solStats.fundingRatePerHour : nil,
+            openInterest: market.baseAsset == "SOL" ? DemoData.solStats.openInterest : nil,
+            volume24h: market.baseAsset == "SOL" ? DemoData.solStats.volume24h : nil,
             rules: DemoData.rules
         )
     }

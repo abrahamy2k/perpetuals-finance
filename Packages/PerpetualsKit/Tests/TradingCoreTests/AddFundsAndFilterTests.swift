@@ -32,10 +32,10 @@ final class MarketFilterTests: XCTestCase {
             MarketFilter(gainers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["SUI", "AVAX", "NEAR"])
         XCTAssertEqual(
             MarketFilter(losers: true).apply(markets).prefix(3).map(\.listing.baseAsset), ["RENDER", "LDO", "TIA"])
-        XCTAssertEqual(MarketFilter(maxLeverage80: true).apply(markets).map(\.listing.baseAsset), ["BTC", "ARB"])
-        let empty = MarketFilter(losers: true, maxLeverage80: true)
+        XCTAssertEqual(MarketFilter(highLeverage: true).apply(markets).map(\.listing.baseAsset), ["BTC", "ARB"])
+        let empty = MarketFilter(losers: true, highLeverage: true)
         XCTAssertTrue(empty.apply(markets).isEmpty)
-        XCTAssertEqual(empty.emptyMessage, "No markets match Losers and 80X.")
+        XCTAssertEqual(empty.emptyMessage(in: markets), "No markets match Losers and 80X.")
         XCTAssertEqual(MarketFilter(query: "sol").apply(markets).map(\.listing.baseAsset), ["SOL"])
         XCTAssertEqual(MarketFilter().apply(markets).count, 22)
     }

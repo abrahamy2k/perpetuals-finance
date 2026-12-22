@@ -7,6 +7,7 @@ import TradingCore
 struct AddMarginSheet: View {
     let position: Position
     let markPrice: Decimal
+    let rules: TradingRules
     let available: Decimal
     /// Adds the margin and returns the position after it, for the Added result.
     let confirm: (Decimal) -> PositionSnapshot?
@@ -27,7 +28,7 @@ struct AddMarginSheet: View {
 
     private var state: AddMarginState {
         AddMarginState.evaluate(
-            position, amount: input.value ?? 0, available: available, markPrice: markPrice, rules: DemoData.rules
+            position, amount: input.value ?? 0, available: available, markPrice: markPrice, rules: rules
         )
     }
 
@@ -66,7 +67,7 @@ struct AddMarginSheet: View {
     }
 
     private func apply(_ amount: Decimal) {
-        let before = position.snapshot(markPrice: markPrice, rules: DemoData.rules)
+        let before = position.snapshot(markPrice: markPrice, rules: rules)
         guard let after = confirm(amount) else {
             // The balance moved while it was sent: back to the form, which says what is available now.
             write = nil
@@ -108,7 +109,7 @@ struct AddMarginSheet: View {
                         // Visible on open with the position now; a valid amount steps it to the after reading
                         // (design-system.md §18.1). Clearing the amount returns to now.
                         AfterCard(
-                            now: position.snapshot(markPrice: markPrice, rules: DemoData.rules),
+                            now: position.snapshot(markPrice: markPrice, rules: rules),
                             result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
                     }
                 }
@@ -152,7 +153,7 @@ struct AddMarginSheet: View {
     /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,
     /// none selected on open: order is the only emphasis (v2.4).
     @ViewBuilder private var chips: some View {
-        let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules)
+        let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: rules)
         if !chips.isEmpty {
             // Left aligned with an 8 pt gap (design-system.md §17.3).
             HStack(spacing: Spacing.s8) {

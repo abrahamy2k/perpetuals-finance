@@ -2,11 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Registers Archivo once per process, for the app and for previews.
-enum BundledFonts {
-    static let registered = Archivo.register()
-}
-
+/// The app of a visit, once it has prices: its tabs, its screens and the sheets over them.
 struct RootView: View {
     let configuration: LaunchConfiguration
 
@@ -24,42 +20,24 @@ struct RootView: View {
     @State private var addingFunds = false
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var deviceReducesMotion
+    @Environment(\.reducesMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
-    init(configuration: LaunchConfiguration) {
-        _ = BundledFonts.registered
+    init(configuration: LaunchConfiguration, model: HomeModel) {
         self.configuration = configuration
-        let model = HomeModel(
-            scenario: configuration.scenario,
-            holdsPrices: configuration.scenario != nil,
-            feed: configuration.feed,
-            marks: configuration.marks,
-            whileAway: configuration.whileAway
-        )
-        model.resolveOutcome = configuration.resolveOutcome
-        model.resolveAfter = configuration.resolveAfter
-        model.writeAnswer = configuration.orderAnswer
         _model = State(initialValue: model)
     }
 
     var body: some View {
-        tracked(withBanners(Opening(isOn: configuration.showsSplash, holds: configuration.holdsSplash) { screens }))
-            .environment(\.reducesMotion, reduceMotion)
-            .preferredColorScheme(.dark)
-            .task { await model.follow() }
+        tracked(withBanners(screens))
+            .task { await model.prices.follow() }
             .task {
                 if let seconds = configuration.staleAfter {
                     try? await Task.sleep(for: .seconds(seconds))
-                    model.goStale()
+                    model.prices.goStale()
                 }
             }
-            .task {
-                if let move = configuration.fixtureMove {
-                    try? await Task.sleep(for: .seconds(configuration.fixtureAfter))
-                    model.move(move.ticker, to: move.price)
-                }
-            }
+            .task { await playFixtures() }
     }
 
     private var screens: some View {
@@ -138,7 +116,7 @@ struct RootView: View {
             .environment(\.dangerColor, overlayDanger)
             .animation(.snappy, value: model.banner)
             .animation(.snappy, value: model.eventBanner)
-            .environment(\.pricesStale, model.isStale)
+            .environment(\.pricesStale, topSymbol.map { model.prices.isDelayed($0) } ?? model.isStale)
             .environment(\.bannerSpace, bannerSpaceHeight)
     }
 
@@ -146,6 +124,7 @@ struct RootView: View {
         content
             .onChange(of: selection, initial: true) { _, tab in tabChanged(tab) }
             .onChange(of: path) { _, new in pathChanged(new) }
+            .onChange(of: chartSymbol, initial: true) { _, symbol in model.prices.openChart(symbol) }
     }
 
     private func perform(_ action: HomeOverview.ActionKind) {
@@ -175,9 +154,10 @@ struct RootView: View {
             case .markets:
                 MarketsView(
                     markets: model.allMarkets,
+                    ranking: model.prices.ranking,
                     feed: model.feed,
                     lastUpdate: model.lastUpdate,
-                    retry: model.retry,
+                    retry: model.prices.retry,
                     open: { path.append(.market($0)) }
                 )
             case .positions:
@@ -197,7 +177,7 @@ struct RootView: View {
             overview: model.overview, perform: perform,
             openPosition: { path.append(.position($0)) },
             slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
-            lastUpdate: model.lastUpdate, retry: model.retry,
+            lastUpdate: model.lastUpdate, retry: model.prices.retry,
             viewAway: { viewAway($0) },
             whileAway: model.whileAway, viewWhileAway: viewWhileAway,
             openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets }
@@ -247,12 +227,13 @@ struct RootView: View {
                 MarketDetailView(
                     market: market,
                     available: model.overview.available,
-                    priceHistory: model.priceHistory[market.listing.symbol],
+                    chart: model.prices.chart(market.id),
+                    retryChart: { model.prices.openChart(market.id) },
                     activity: model.history,
                     positions: model.snapshots.filter { $0.position.marketSymbol == market.listing.symbol },
                     openPosition: { path.append(.position($0)) },
-                    stale: model.isStale,
-                    lastUpdate: model.lastUpdate,
+                    stale: model.prices.isDelayed(market.id),
+                    lastUpdate: model.prices.lastUpdate(of: market.id),
                     back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
@@ -261,7 +242,7 @@ struct RootView: View {
         case .ticket(let ticker, let direction):
             if let market = model.market(ticker) {
                 OrderTicketView(
-                    market: market.market,
+                    market: market,
                     direction: direction,
                     available: model.overview.available,
                     lastLeverage: model.lastLeverage(on: market.listing.symbol),
@@ -335,8 +316,6 @@ struct SendResult: Identifiable {
 
 /// Small reactions and measures of the root, kept apart so the view type stays short.
 extension RootView {
-    private var reduceMotion: Bool { configuration.reduceMotion || deviceReducesMotion }
-
     private func tabChanged(_ tab: AppTab) {
         model.isOnHome = tab == .home && path.isEmpty
     }
@@ -348,6 +327,21 @@ extension RootView {
         } else {
             model.visiblePositionID = nil
         }
+    }
+
+    /// The market the top screen is about, if it is about one.
+    private var topSymbol: String? {
+        switch path.last {
+        case .market(let ticker)?, .ticket(let ticker, _)?: model.market(ticker)?.id
+        case .position(let id)?: model.account.positions.first { $0.id == id }?.marketSymbol
+        case .pending?, nil: nil
+        }
+    }
+
+    /// The market whose chart is on screen. A position that ended shows none.
+    private var chartSymbol: String? {
+        if case .ticket? = path.last { return nil }
+        return topSymbol
     }
 
     private func viewAway(_ slot: HomeSlot) {

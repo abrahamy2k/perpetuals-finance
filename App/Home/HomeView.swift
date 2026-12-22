@@ -55,11 +55,16 @@ struct HomeView: View {
 
                 RewardsSection(rewards: overview.rewards, open: openMarket)
                     .enters(.rewards)
-                MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
-                    .enters(.movers)
-                MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
-                    .padding(.top, Spacing.s16)
-                    .enters(.movers)
+                // On a day when nothing rose, or nothing fell, there is no such list.
+                if !overview.gainers.isEmpty {
+                    MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
+                        .enters(.movers)
+                }
+                if !overview.losers.isEmpty {
+                    MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
+                        .padding(.top, Spacing.s16)
+                        .enters(.movers)
+                }
                 banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
                     .enters(.banner)

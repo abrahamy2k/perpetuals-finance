@@ -38,6 +38,29 @@ final class HeldPositionsTests: XCTestCase {
         XCTAssertNil(PositionRow(snapshot: inBand, baseAsset: "DOGE").rowLabel)
     }
 
+    /// The band covers the loss too. SOL's distance is Safe here, so only what it has lost counts: 52% of its room left
+    /// after 48% keeps the card with no word, 23% after 19% stays held as Danger and reads Caution in its short label.
+    func testTheBandHoldsTheLossToo() throws {
+        func label(_ mark: String) throws -> String? {
+            PositionRow(snapshot: try snapshot("SOL", at: mark), baseAsset: "SOL").rowLabel
+        }
+        var list = HeldPositions().next([try snapshot("SOL", at: "163.90")])
+        XCTAssertEqual(list.rows.map(\.state), [.caution])
+        list = list.next([try snapshot("SOL", at: "165.70")])
+        XCTAssertEqual(list.rows.map(\.state), [.caution])
+        XCTAssertNil(try label("165.70"))
+        list = list.next([try snapshot("SOL", at: "166.80")])
+        XCTAssertEqual(list.rows.map(\.state), [.safe])
+
+        list = list.next([try snapshot("SOL", at: "153.60")])
+        XCTAssertEqual(list.rows.map(\.state), [.danger])
+        list = list.next([try snapshot("SOL", at: "155.02")])
+        XCTAssertEqual(list.rows.map(\.state), [.danger])
+        XCTAssertEqual(try label("155.02"), "Caution \u{00B7} over half lost")
+        list = list.next([try snapshot("SOL", at: "156.20")])
+        XCTAssertEqual(list.rows.map(\.state), [.caution])
+    }
+
     func testAddingMarginReadsTheStateFresh() throws {
         let list = HeldPositions().next([try snapshot("DOGE", at: "0.2227")])
         XCTAssertEqual(list.next([try snapshot("DOGE", at: "0.2235")]).rows.map(\.state), [.caution])

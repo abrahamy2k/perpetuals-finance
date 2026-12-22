@@ -64,7 +64,7 @@ final class LeverageReadingTests: XCTestCase {
 
     func testChipsClampToTheMarket() {
         XCTAssertEqual(LeverageReading.chips(maximum: 25).map(\.leverage), [1, 2, 5, 10, 25])
-        XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5, 5, 5])
+        XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5])
     }
 
     func testTicketCopy() {

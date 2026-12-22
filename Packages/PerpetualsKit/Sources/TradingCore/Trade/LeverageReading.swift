@@ -86,15 +86,11 @@ public struct LeverageReading: Hashable, Sendable {
         return "\(leverage)X. Liquidation price \(price), \(distanceText) \(side).\(word)"
     }
 
-    /// The chips under the ruler: Min, 2X, 5X, 10X and Max, each clamped to the market.
+    /// The chips under the ruler: Min, then 2X, 5X and 10X when the market allows more, then Max.
     public static func chips(maximum: Int) -> [LeverageChip] {
-        [
-            LeverageChip(title: "Min", leverage: 1),
-            LeverageChip(title: "2X", leverage: min(2, maximum)),
-            LeverageChip(title: "5X", leverage: min(5, maximum)),
-            LeverageChip(title: "10X", leverage: min(10, maximum)),
-            LeverageChip(title: "Max", leverage: maximum),
-        ]
+        [LeverageChip(title: "Min", leverage: 1)]
+            + [2, 5, 10].filter { $0 < maximum }.map { LeverageChip(title: "\($0)X", leverage: $0) }
+            + [LeverageChip(title: "Max", leverage: maximum)]
     }
 }
 

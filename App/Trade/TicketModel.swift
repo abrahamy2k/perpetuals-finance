@@ -14,6 +14,8 @@ final class TicketModel {
 
     /// The market at its latest price: the ticket and its Review follow the demo tick.
     var market: Market
+    /// The rules of that market.
+    var rules: TradingRules
     /// Long or Short, switchable on the ticket.
     private(set) var direction: Direction
     /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
@@ -35,12 +37,13 @@ final class TicketModel {
     /// `You already have a SOL long. This opens a second position.`, when one is open.
     var secondPosition: String?
 
-    init(market: Market, direction: Direction, available: Decimal, lastLeverage: Int?) {
+    init(market: Market, rules: TradingRules, direction: Direction, available: Decimal, lastLeverage: Int?) {
         self.market = market
+        self.rules = rules
         self.direction = direction
         self.available = available
         leverage = OrderTicket.rememberedLeverage(
-            last: lastLeverage, rules: DemoData.rules, maximum: market.maxLeverage
+            last: lastLeverage, rules: rules, maximum: market.maxLeverage
         )
     }
 
@@ -61,7 +64,7 @@ final class TicketModel {
     }
 
     var state: TicketState {
-        TicketValidator.evaluate(ticket, available: available, rules: DemoData.rules)
+        TicketValidator.evaluate(ticket, available: available, rules: rules)
     }
 
     /// Margin and size for what is typed, zero while nothing is.
@@ -70,11 +73,14 @@ final class TicketModel {
         return ticket.marginAndSize(for: value)
     }
 
-    var reading: LeverageReading {
+    var reading: LeverageReading { reading(at: leverage) }
+
+    /// What a leverage would mean here, for the ruler's steps.
+    func reading(at leverage: Int) -> LeverageReading {
         let kind: OrderKind = isLimit && (limitInput.value ?? 0) > 0 ? kind : .market
         return LeverageReading(
             market: market, direction: direction, kind: kind, leverage: leverage,
-            margin: figures.margin > 0 ? figures.margin : nil, rules: DemoData.rules
+            margin: figures.margin > 0 ? figures.margin : nil, rules: rules
         )
     }
 

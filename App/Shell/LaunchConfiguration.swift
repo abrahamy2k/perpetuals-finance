@@ -2,8 +2,32 @@ import Foundation
 import TradingCore
 
 /// What the app opens to, read from launch arguments so previews, UI tests and the case's scenarios
-/// can open a fixed state. With no arguments Home opens on the standard account and prices move.
+/// can open a fixed state. With none of them the app opens on live prices. Any of them keeps the app on the fixed
+/// table, away from the network, unless `-prices` says otherwise.
 struct LaunchConfiguration {
+    enum Prices: String {
+        case live
+        /// The venue's saved answer: the example prices. With `-home-state` they hold still.
+        case snapshot
+        case table
+    }
+
+    /// `-live-start waiting` or `-live-start failed`: the splash while live prices are asked for, and after they did
+    /// not answer. Neither asks anyone for anything.
+    enum StartFixture: String {
+        case waiting
+        case failed
+    }
+
+    /// `-prices live|snapshot|table`.
+    var prices = Prices.table
+    var startFixture: StartFixture?
+    /// `-chart loading|failed`: every chart in that state.
+    var chartStatus: MarketChart.Status?
+    /// `-late-liquidation DOGE`: the position in this market is found liquidated when delayed prices return, 5 s in or
+    /// `-fixture-after N` seconds in.
+    var lateLiquidation: String?
+
     /// Scripted Home state. Set means prices hold still, so the state stays exactly as designed.
     var scenario: HomeOverview.Scenario?
     /// Forces the Increase Contrast treatment on top of the system setting.
@@ -49,7 +73,15 @@ struct LaunchConfiguration {
         self.reduceTransparency = reduceTransparency
     }
 
+    /// Every argument of the app starts a scripted visit.
+    private static let own = [
+        "-home-state", "-splash", "-splash-hold", "-increase-contrast", "-reduce-transparency", "-reduce-motion",
+        "-send-outcome", "-add-funds-fails", "-add-funds-unknown", "-while-away", "-resolve", "-resolve-after", "-feed",
+        "-stale-after", "-fixture-move", "-fixture-after", "-mark", "-order-answer", "-chart", "-late-liquidation",
+    ]
+
     init(arguments: [String]) {
+        readPrices(arguments)
         if let index = arguments.lastIndex(of: "-home-state"), arguments.indices.contains(index + 1) {
             scenario = HomeOverview.Scenario(rawValue: arguments[index + 1])
         }
@@ -94,6 +126,20 @@ struct LaunchConfiguration {
         if let index = arguments.firstIndex(of: "-order-answer"), arguments.indices.contains(index + 1) {
             orderAnswer = OrderAnswer(rawValue: arguments[index + 1]) ?? .filled
         }
+    }
+
+    /// Where prices come from, and the states only live prices have.
+    private mutating func readPrices(_ arguments: [String]) {
+        func value(_ name: String) -> String? {
+            guard let index = arguments.lastIndex(of: name), arguments.indices.contains(index + 1) else { return nil }
+            return arguments[index + 1]
+        }
+        startFixture = value("-live-start").flatMap { StartFixture(rawValue: $0) }
+        let isScripted = Self.own.contains { arguments.contains($0) }
+        prices = startFixture == nil && isScripted ? .table : .live
+        if let choice = value("-prices").flatMap({ Prices(rawValue: $0) }) { prices = choice }
+        chartStatus = ["loading": MarketChart.Status.loading, "failed": .failed][value("-chart") ?? ""]
+        lateLiquidation = value("-late-liquidation")
     }
 
     /// The pending write fixtures (flows.md §6 v2.5).

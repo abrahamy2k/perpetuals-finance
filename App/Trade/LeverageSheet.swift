@@ -51,9 +51,12 @@ struct LeverageSheet: View {
                     LeverageStepper(leverage: $model.leverage, maximum: reading.maximum)
                         .padding(.top, Spacing.s8)
                 } else {
-                    LeverageRuler(leverage: $model.leverage, maximum: reading.maximum, reading: reading)
-                        .frame(height: 132)
-                        .padding(.top, Spacing.s4)
+                    LeverageRuler(
+                        leverage: $model.leverage, maximum: reading.maximum, reading: reading,
+                        state: { model.reading(at: $0).state }
+                    )
+                    .frame(height: 132)
+                    .padding(.top, Spacing.s4)
                 }
                 LeverageChips(leverage: $model.leverage, maximum: reading.maximum)
                     .padding(.top, Spacing.s16)

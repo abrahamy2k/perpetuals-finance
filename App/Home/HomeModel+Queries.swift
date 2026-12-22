@@ -3,6 +3,27 @@ import TradingCore
 
 /// Read-only questions the screens ask the session.
 extension HomeModel {
+    var allMarkets: [LiveMarket] { prices.markets }
+
+    func market(_ ticker: String) -> LiveMarket? { prices.market("\(ticker)-USD") }
+
+    func market(symbol: String) -> LiveMarket? { prices.market(symbol) }
+
+    /// The leverage of the open position on a market, the ticket's remembered leverage.
+    func lastLeverage(on symbol: String) -> Int? {
+        account.positions.first { $0.marketSymbol == symbol }?.leverage
+    }
+
+    /// The markets the account is valued on.
+    private var used: Set<String> { HomeDelayed.usedSymbols(account) }
+
+    /// Prices for the account as a whole: delayed when a market it uses is.
+    var feed: FeedMode { prices.feed(using: used) }
+    var isStale: Bool { feed != .live }
+
+    /// When those prices last arrived, for "Last updated 6 min ago."
+    var lastUpdate: Date { prices.oldestUpdate(among: used) }
+
     /// Whether a market and side already has an open position (the second position notice).
     /// The count aware notice for a ticket (v2.4): one open reads "a second position", two or more
     /// "You already have 2 SOL longs. This opens another position."; nothing when none is open.

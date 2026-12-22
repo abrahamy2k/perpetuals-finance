@@ -41,6 +41,8 @@ public struct ClosedSummary: Hashable, Sendable {
     public let returned: Decimal
     public let price: Decimal
     public let margin: Decimal
+    /// Liquidated while prices were delayed, found when they came back.
+    public var whileDelayed = false
 
     /// `Closed by take profit`, `Closed by stop loss`, `Liquidated` or `Closed`.
     public var title: String {
@@ -59,7 +61,7 @@ public struct ClosedSummary: Hashable, Sendable {
         switch kind {
         case .liquidated:
             let at = NumberFormat.liquidationPrice(price, direction: direction)
-            return "\(base) \(side) was liquidated at \(at). "
+            return "\(base) \(side) was liquidated at \(at)\(whileDelayed ? " while prices were delayed" : ""). "
                 + "You lost the \(NumberFormat.dollars(margin)) margin on this position. "
                 + "Your other funds were not affected."
         default:

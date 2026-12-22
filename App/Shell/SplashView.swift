@@ -10,8 +10,14 @@ enum SplashPhase {
 }
 
 /// The splash: the field the system already shows while the app starts, then the mark over it. Both are one size in
-/// one box, so they never drift. Opacity only.
+/// one box, so they never drift. Opacity only. It is also the ground for what can happen before Home: a slow network,
+/// which gets one line under the mark, and prices that do not answer, which get the choice.
 struct SplashView: View {
+    let isSlow: Bool
+    let hasFailed: Bool
+    let tryAgain: () -> Void
+    let openExamples: () -> Void
+
     @State private var isMarkIn = false
     @Environment(\.reducesMotion) private var reduceMotion
 
@@ -22,55 +28,79 @@ struct SplashView: View {
             .clipped()
             .ignoresSafeArea()
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("Perpetuals Finance")
+            .accessibilityLabel(isSlow && !hasFailed ? "Perpetuals Finance. Getting live prices" : "Perpetuals Finance")
             .accessibilityIdentifier("splash")
+            .overlay { GeometryReader { words(in: $0.size) } }
             .onAppear {
                 let seconds = Double(SplashTimeline.mark) / 1_000
                 let delay = Double(SplashTimeline.markDelay) / 1_000
                 withAnimation(.timingCurve(0.42, 0, 1, 1, duration: seconds).delay(delay)) { isMarkIn = true }
             }
-    }
-}
-
-/// The app under its splash. Home waits below it, built and final, and comes in when the splash leaves.
-struct Opening<Content: View>: View {
-    /// Keeps the splash, to look at it.
-    let holds: Bool
-    let content: Content
-
-    @State private var phase: SplashPhase
-    @Environment(\.reducesMotion) private var reduceMotion
-
-    init(isOn: Bool, holds: Bool, @ViewBuilder content: () -> Content) {
-        self.holds = holds
-        self.content = content()
-        _phase = State(initialValue: isOn ? .on : .over)
-    }
-
-    var body: some View {
-        content
-            .environment(\.hasEntered, phase != .on)
-            .accessibilityHidden(phase == .on)
-            .overlay {
-                if phase != .over {
-                    SplashView()
-                        .opacity(phase == .leaving ? 0 : 1)
-                        .allowsHitTesting(phase == .on)
-                        .accessibilityHidden(phase == .leaving)
-                }
+            .onChange(of: isSlow) { _, slow in
+                if slow { AccessibilityNotification.Announcement("Getting live prices").post() }
             }
-            .task { await openHome() }
+            .onChange(of: hasFailed) { _, failed in
+                if failed { AccessibilityNotification.Announcement("Live prices did not answer.").post() }
+            }
     }
 
-    /// The splash goes on to Home by itself, once the mark has been seen at rest.
-    private func openHome() async {
-        guard phase == .on, !holds else { return }
-        try? await Task.sleep(for: .milliseconds(SplashTimeline.seen(reduceMotion: reduceMotion)))
-        guard !Task.isCancelled else { return }
-        let seconds = reduceMotion ? 0.12 : Double(SplashTimeline.handOver) / 1_000
-        withAnimation(.easeOut(duration: seconds)) { phase = .leaving }
-        try? await Task.sleep(for: .milliseconds(SplashTimeline.handOver))
-        phase = .over
+    /// Under the mark, which ends 10.2% of the image's height below the middle. On a short screen, or with large text,
+    /// that space gives way before the words do.
+    private func words(in size: CGSize) -> some View {
+        let underMark = size.height / 2 + max(size.height * 0.102, size.width * 0.2218) + Spacing.s24
+        return VStack(spacing: 0) {
+            Color.clear.frame(maxHeight: underMark).accessibilityHidden(true)
+            if hasFailed {
+                ViewThatFits(in: .vertical) {
+                    failure
+                    ScrollView { failure }
+                }
+                .layoutPriority(1)
+                .transition(.opacity)
+            } else if isSlow {
+                Text("Getting live prices")
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textPrimary)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, Spacing.s16)
+                    .padding(.vertical, Spacing.s8)
+                    .background(Color.bgCanvas.opacity(0.85), in: Capsule())
+                    .layoutPriority(1)
+                    .accessibilityHidden(true)
+                    .transition(.opacity)
+            }
+            Spacer(minLength: Spacing.s16)
+        }
+        .padding(.horizontal, Spacing.s24)
+        .frame(width: size.width, height: size.height)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: hasFailed)
+    }
+
+    private var failure: some View {
+        VStack(alignment: .leading, spacing: Spacing.s24) {
+            VStack(alignment: .leading, spacing: Spacing.s12) {
+                Text("Live prices did not answer.")
+                    .textStyle(.wideLabel)
+                    .foregroundStyle(Color.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                Text(
+                    "You can try again, or open the demo with example prices from \(SavedPrices.day), "
+                        + "moved by a script. Open the app again to come back to live prices."
+                )
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondaryStrong)
+                .accessibilityIdentifier("splash.failed")
+            }
+            VStack(spacing: Spacing.s8) {
+                Button("Try again", action: tryAgain)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("splash.tryAgain")
+                TextLink(title: "Open with example prices", identifier: "splash.examples", action: openExamples)
+            }
+            .frame(maxWidth: .infinity)
+        }
+        .padding(Spacing.s16)
+        .background(Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 

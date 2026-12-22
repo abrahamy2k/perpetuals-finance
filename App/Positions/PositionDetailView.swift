@@ -64,7 +64,7 @@ struct PositionDetailView: View {
         // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
         // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
         VStack(spacing: 0) {
-            if model.isStale {
+            if isDelayed {
                 Text("Prices delayed. Trading resumes when prices update.")
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
@@ -85,7 +85,7 @@ struct PositionDetailView: View {
                     .accessibilityIdentifier("position.close")
             }
             .disabled(paused)
-            .accessibilityHint(model.isStale ? "Prices delayed. Trading resumes when prices update." : "")
+            .accessibilityHint(isDelayed ? "Prices delayed. Trading resumes when prices update." : "")
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
@@ -105,9 +105,13 @@ struct PositionDetailView: View {
         }
     }
 
+    private var symbol: String? { model.account.positions.first { $0.id == positionID }?.marketSymbol }
+    private var isDelayed: Bool { symbol.map { model.prices.isDelayed($0) } ?? false }
+    private var lastUpdate: Date { symbol.map { model.prices.lastUpdate(of: $0) } ?? Date() }
+
     /// Writes pause while prices are delayed or a close or margin write on this position is being checked.
     private var paused: Bool {
-        model.isStale || model.pendingWrite(onPosition: positionID) != nil
+        isDelayed || model.pendingWrite(onPosition: positionID) != nil
     }
 
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -117,7 +121,7 @@ struct PositionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(position)
-                    if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                    if isDelayed { StaleNote(lastUpdate: lastUpdate) }
                     // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
                     if let pending = model.pendingWrite(onPosition: position.id),
                         let text = PendingCopy.positionBanner(pending)
@@ -130,11 +134,10 @@ struct PositionDetailView: View {
                         if model.landing?.isTravelling(to: positionID) == true { model.landing?.target = frame }
                     }
                     pnl(snapshot)
-                    if let history = model.priceHistory[position.marketSymbol] {
-                        PriceChartSection(
-                            symbol: position.marketSymbol, history: history, snapshot: snapshot, height: 160,
-                            stale: model.isStale)
-                    }
+                    MarketChartView(
+                        symbol: position.marketSymbol, chart: model.prices.chart(position.marketSymbol),
+                        snapshot: snapshot, height: 160, stale: isDelayed,
+                        retry: { model.prices.openChart(position.marketSymbol) })
                     figures(snapshot, market: market)
                     autoClose(position)
                     recent(position)
@@ -159,6 +162,7 @@ struct PositionDetailView: View {
         case .close:
             CloseSheet(
                 snapshot: snapshot,
+                rules: market.rules,
                 confirm: { share in
                     model.close(positionID: positionID, share: share)
                     self.sheet = nil
@@ -171,6 +175,7 @@ struct PositionDetailView: View {
             AddMarginSheet(
                 position: position,
                 markPrice: market.markPrice,
+                rules: market.rules,
                 available: model.account.available,
                 confirm: { amount in model.addMargin(positionID: positionID, amount: amount, announce: false) },
                 cancel: { self.sheet = nil },

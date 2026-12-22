@@ -24,7 +24,7 @@ extension VectorRunner {
             let expected = item["expected"]
             expect(PendingCopy.rowLine(write), expected["line"].text, "\(id) line")
             let before = account.available
-            let resolution = account.resolvePending(write.id, outcome: outcome, rules: rules)
+            let resolution = account.resolvePending(write.id, outcome: outcome, rules: { _ in self.rules })
             expectScaled(account.available - before, expected["returned"], "\(id) returned")
             expectScaled(account.available, expected["available"], "\(id) available")
             expect(account.positions.count, expected["positions"].int ?? -1, "\(id) positions")
@@ -64,7 +64,7 @@ extension VectorRunner {
             expectScaled(account.held, during["held"], "\(id) during held")
 
             let rowsBefore = Set(account.history.map(\.id))
-            let resolution = account.resolvePending(write.id, outcome: outcome, rules: rules)
+            let resolution = account.resolvePending(write.id, outcome: outcome, rules: { _ in self.rules })
             let after = item["expected"]["after"]
             expectScaled(account.available, after["available"], "\(id) after available")
             expectScaled(account.held, after["held"], "\(id) after held")
@@ -95,7 +95,7 @@ extension VectorRunner {
             let home = HomeOverview(
                 account: Account(available: decimal(item["available"])),
                 positions: DemoAccount().positions.filter { kept.contains($0.id) },
-                markets: HomeOverview.demoMarkets(.standard), rules: rules)
+                markets: HomeOverview.demoMarkets(.standard))
             let expected = item["expected"]
             expectScaled(home.equity, expected["equity"], "\(id) equity")
             expect(home.equityText, expected["equityDisplay"].text, "\(id) equity text")

@@ -2,110 +2,44 @@ import Foundation
 import Observation
 import TradingCore
 
-/// The session's state, fed by the demo market session and the demo account. A scripted scenario
-/// holds prices still so the state stays exactly as designed; otherwise every new mark recomputes
-/// equity, risk and movers.
+/// The session's state: the account, valued on the prices of the visit. Every new price recomputes equity, risk and
+/// movers, and fills or ends what it reaches.
 @MainActor
 @Observable
 final class HomeModel {
     private(set) var overview: HomeOverview
     private(set) var account: DemoAccount
-    /// Observed, so a ticket, its Review and the positions follow the demo tick.
-    private(set) var markets: [LiveMarket]
-    /// Each market's chart, by symbol: the day before the visit, then every mark since.
-    private(set) var priceHistory: [String: PriceHistory] = [:]
+    let prices: PriceBoard
 
     /// An opening on its way from its result to where the position lives.
     var landing: OpeningLanding?
 
-    private(set) var feed: FeedMode
-    /// When the marks last arrived, for "Last updated 6 min ago."
-    private(set) var lastUpdate: Date
-
-    private let session: DemoMarketData
-    private let holdsPrices: Bool
-
-    init(
-        scenario: HomeOverview.Scenario?,
-        holdsPrices: Bool? = nil,
-        feed: FeedMode = .live,
-        marks: [String: Decimal] = [:],
-        whileAway: Bool = false
-    ) {
+    init(prices: PriceBoard, whileAway: Bool = false) {
         openingAfterAway = whileAway
-        let scenario = scenario ?? .standard
-        let markets = HomeOverview.demoMarkets(scenario).map { market in
-            guard let mark = marks[market.listing.baseAsset] else { return market }
-            var moved = market.market
-            let previousDay = moved.price / (1 + moved.change24h)
-            moved.price = mark
-            moved.change24h = LiveMarkets.change24h(mark: mark, previousDay: previousDay) ?? 0
-            return LiveMarket(demo: moved)
-        }
-        let account = DemoAccount(
-            available: HomeOverview.demoAccount(scenario).available,
-            positions: HomeOverview.demoPositions(scenario),
-            history: scenario == .zeroBalance ? [] : DemoData.history
-        )
-        self.markets = markets
+        self.prices = prices
+        let account = Self.startingAccount(on: prices)
         self.account = account
-        self.feed = feed
-        // A Stale feed opens as the case's scenario does: the last marks arrived 6 minutes ago.
-        lastUpdate = feed == .stale ? Date().addingTimeInterval(-360) : Date()
-        self.holdsPrices = holdsPrices ?? true
-        // One walk step every 3 s, so a normal review does not open on a moved price. The walk itself is shared.
-        // Seed 7, shared with the web demo (flows.md §7).
-        session = DemoMarketData(seed: DemoData.seed, markets: markets, stepSeconds: 3)
-        overview = HomeOverview(
-            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules
-        )
-        for market in markets { startHistory(market) }
+        overview = HomeOverview(account: account.account, positions: account.positions, markets: prices.markets)
+        prices.changed = { [weak self] in self?.refresh() }
+        if case .live(let feed) = prices.source {
+            feed.openPositions = { [weak self] in self?.account.positions ?? [] }
+            feed.onLiquidation = { [weak self] id, price, at in self?.liquidateLate(id, price: price, at: at) }
+        }
         refresh()
         openingAfterAway = false
     }
 
-    /// Writes and fills stop while prices are not live.
-    var isStale: Bool { feed != .live }
-
-    /// Prices stop arriving: the last reading stays and writes stop.
-    func goStale() {
-        feed = .stale
-        refresh()
-    }
-
-    /// One scripted mark, as the §7 fixtures do.
-    func move(_ ticker: String, to price: Decimal) {
-        guard let index = markets.firstIndex(where: { $0.listing.baseAsset == ticker }) else { return }
-        var market = markets[index].market
-        let previousDay = market.price / (1 + market.change24h)
-        market.price = price
-        market.change24h = LiveMarkets.change24h(mark: price, previousDay: previousDay) ?? 0
-        markets[index] = LiveMarket(demo: market)
-        lastUpdate = Date()
-        priceHistory[market.symbol]?.append(mark: price, at: lastUpdate)
-        refresh()
-    }
-
-    /// The feed never connected; Try again connects it.
-    func retry() {
-        feed = .live
-        lastUpdate = Date()
-        refresh()
-    }
-
-    var allMarkets: [LiveMarket] { markets }
-
-    func market(_ ticker: String) -> LiveMarket? {
-        markets.first { $0.listing.baseAsset == ticker }
-    }
-
-    func market(symbol: String) -> LiveMarket? {
-        markets.first { $0.listing.symbol == symbol }
-    }
-
-    /// The leverage of the open position on a market, the ticket's remembered leverage.
-    func lastLeverage(on symbol: String) -> Int? {
-        account.positions.first { $0.marketSymbol == symbol }?.leverage
+    /// The table's account is the one its tests know, figure by figure. On real prices the examples are placed around
+    /// them, now.
+    private static func startingAccount(on prices: PriceBoard) -> DemoAccount {
+        guard case .table(let scenario) = prices.source else {
+            return DemoAccount.examples(on: prices.markets)
+                ?? DemoAccount(available: DemoData.account.available, positions: [], history: [])
+        }
+        return DemoAccount(
+            available: HomeOverview.demoAccount(scenario).available,
+            positions: HomeOverview.demoPositions(scenario),
+            history: scenario == .zeroBalance ? [] : DemoData.history)
     }
 
     var history: [ActivityEntry] { account.history }
@@ -113,8 +47,8 @@ final class HomeModel {
     /// Open positions at the latest marks, riskiest first.
     var snapshots: [PositionSnapshot] {
         account.positions.compactMap { position in
-            market(symbol: position.marketSymbol).map {
-                position.snapshot(markPrice: $0.markPrice, rules: DemoData.rules)
+            prices.market(position.marketSymbol).map {
+                position.snapshot(markPrice: $0.markPrice, rules: $0.rules)
             }
         }
         .sortedByRisk()
@@ -209,9 +143,9 @@ final class HomeModel {
         if eventBanner?.id == id || id == nil { dismissEvent() }
     }
 
-    private func announceAway(_ events: DemoAccount.Events) {
-        for id in events.triggered {
-            guard let summary = account.closed[id], let event = AwayEvent(positionID: id, summary: summary, at: Date())
+    private func announceAway(_ ended: [String], at time: Date = Date()) {
+        for id in ended {
+            guard let summary = account.closed[id], let event = AwayEvent(positionID: id, summary: summary, at: time)
             else { continue }
             if openingAfterAway {
                 whileAway.append(event)
@@ -257,7 +191,7 @@ final class HomeModel {
     }
 
     func resolve(_ id: String, _ outcome: PendingOutcome) {
-        guard let resolution = account.resolvePending(id, outcome: outcome) else { return }
+        guard let resolution = account.resolvePending(id, outcome: outcome, rules: { prices.rules($0) }) else { return }
         resolutions[id] = resolution
         refresh()
         if !watching.contains(id) { report(resolution) }
@@ -308,9 +242,10 @@ final class HomeModel {
     @discardableResult
     func close(positionID: String, share: Decimal) -> CloseEstimate? {
         guard let position = account.positions.first(where: { $0.id == positionID }),
-            let mark = market(symbol: position.marketSymbol)?.markPrice
+            let market = prices.market(position.marketSymbol)
         else { return nil }
-        let estimate = account.close(positionID: positionID, share: share, markPrice: mark)
+        let estimate = account.close(
+            positionID: positionID, share: share, markPrice: market.markPrice, rules: market.rules)
         refresh()
         if let estimate, estimate.share < 1 {
             show(
@@ -345,51 +280,24 @@ final class HomeModel {
         show(autoClose.isEmpty ? .autoCloseRemoved : .autoCloseSet)
     }
 
-    /// Follows the session's prices until the view goes away.
-    func follow() async {
-        guard !holdsPrices, feed == .live else { return }
-        for await event in session.events() {
-            // Stale: the last marks stay, and so do the charts.
-            if isStale { continue }
-            switch event {
-            case .markets(let current):
-                markets = current
-                for market in current { addMark(of: market) }
-            case .price(let market, _):
-                guard let index = markets.firstIndex(where: { $0.id == market.id }) else { continue }
-                markets[index] = market
-                addMark(of: market)
-            default:
-                continue
-            }
-            lastUpdate = Date()
-            refresh()
-        }
-    }
-
-    /// The day before the visit ends at the market's opening price. A fixture's mark comes after it.
-    private func startHistory(_ market: LiveMarket) {
-        let symbol = market.listing.symbol
-        let opening = DemoData.market(symbol) ?? market.market
-        var history = PriceHistory(market: opening, endingAt: lastUpdate)
-        if market.markPrice != opening.price { history.append(mark: market.markPrice, at: lastUpdate) }
-        priceHistory[symbol] = history
-    }
-
-    private func addMark(of market: LiveMarket) {
-        priceHistory[market.listing.symbol]?.append(mark: market.markPrice, at: Date())
+    /// Prices came back and show that a position was liquidated while they were delayed. Before the fresh price shows.
+    func liquidateLate(_ positionID: String, price: Decimal, at time: Date) {
+        guard account.liquidate(positionID: positionID, price: price, at: time) else { return }
+        announceAway([positionID], at: time)
+        refresh()
     }
 
     private func refresh() {
         // Triggers and fills run on live marks only: a Stale reading never closes a position.
-        if !isStale {
+        let marks = prices.markets.filter { !prices.isDelayed($0.id) }.map { ($0.id, $0.markPrice) }
+        if !marks.isEmpty {
             let events = account.process(
-                marks: Dictionary(markets.map { ($0.listing.symbol, $0.markPrice) }, uniquingKeysWith: { a, _ in a }))
-            announceAway(events)
+                marks: Dictionary(marks, uniquingKeysWith: { first, _ in first }), rules: { prices.rules($0) })
+            announceAway(events.triggered)
         }
         // Equity keeps what is reserved for orders and held while checking (flows.md §7).
         overview = HomeOverview(
-            account: account.account, positions: account.positions, markets: markets, rules: DemoData.rules,
+            account: account.account, positions: account.positions, markets: prices.markets, ranking: prices.ranking,
             reserved: account.reserved + account.held, paidRewards: account.paidRewards
         )
     }

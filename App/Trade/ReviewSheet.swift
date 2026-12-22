@@ -14,6 +14,7 @@ enum OrderAnswer: String, CaseIterable {
 /// T4 Review (Figma 1495:2372 and the review states), on the order flow of flows.md §6.
 struct ReviewSheet: View {
     let market: Market
+    let rules: TradingRules
     /// The ticket's preview at the latest price. A move of 0.50% or a state change asks for new figures.
     let current: OrderPreview?
     var secondPosition: String?
@@ -40,6 +41,7 @@ struct ReviewSheet: View {
 
     init(
         market: Market,
+        rules: TradingRules,
         preview: OrderPreview,
         current: OrderPreview?,
         secondPosition: String? = nil,
@@ -50,6 +52,7 @@ struct ReviewSheet: View {
     ) {
         self.session = session
         self.market = market
+        self.rules = rules
         self.current = current
         self.secondPosition = secondPosition
         self.answer = answer
@@ -101,7 +104,7 @@ struct ReviewSheet: View {
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let reading = LeverageReading(
             market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
-            margin: preview.margin, rules: DemoData.rules
+            margin: preview.margin, rules: rules
         )
         return VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Review order", close: close)

@@ -1,13 +1,13 @@
 import SwiftUI
 
-/// Entry point. Home opens on the demo account with a balance; the other screens follow in the build order.
+/// Entry point. A visit opens on the splash, gets its prices and goes on to Home.
 @main
 struct PerpetualsApp: App {
     private let configuration = LaunchConfiguration(arguments: ProcessInfo.processInfo.arguments)
 
     var body: some Scene {
         WindowGroup {
-            RootView(configuration: configuration)
+            StartView(configuration: configuration)
         }
     }
 }

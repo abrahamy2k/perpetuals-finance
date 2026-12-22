@@ -28,7 +28,7 @@ struct OrderTicketView: View {
     @State private var outcomeAfterSheet: OutcomeItem?
 
     init(
-        market: Market,
+        market: LiveMarket,
         direction: Direction,
         available: Decimal,
         lastLeverage: Int?,
@@ -42,7 +42,8 @@ struct OrderTicketView: View {
     ) {
         _model = State(
             initialValue: TicketModel(
-                market: market, direction: direction, available: available, lastLeverage: lastLeverage
+                market: market.market, rules: market.rules, direction: direction, available: available,
+                lastLeverage: lastLeverage
             )
         )
         self.session = session
@@ -156,8 +157,10 @@ struct OrderTicketView: View {
                 .animation(.easeOut(duration: 0.2), value: showsLeverage)
         }
         .toolbar(.hidden, for: .navigationBar)
-        .onChange(of: session.market(model.market.baseAsset)?.market) { _, new in
-            if let new { model.market = new }
+        .onChange(of: session.market(model.market.baseAsset)) { _, new in
+            guard let new else { return }
+            model.market = new.market
+            model.rules = new.rules
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
@@ -177,6 +180,7 @@ struct OrderTicketView: View {
         .sheet(item: $reviewing, onDismiss: showOutcome) { item in
             ReviewSheet(
                 market: model.market,
+                rules: model.rules,
                 preview: item.preview,
                 current: model.state.preview,
                 secondPosition: model.secondPosition,

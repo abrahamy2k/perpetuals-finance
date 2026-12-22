@@ -6,6 +6,8 @@ public enum SplashTimeline {
     public static let markDelay = 150
     public static let mark = 600
     public static let rest = 400
+    /// Prices that take longer than this get a line under the mark.
+    public static let slowLine = 2_000
     /// The splash leaves while Home comes in.
     public static let handOver = 320
 

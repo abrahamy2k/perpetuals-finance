@@ -26,6 +26,8 @@ struct LeverageRuler: View {
     @Binding var leverage: Int
     let maximum: Int
     let reading: LeverageReading
+    /// The state a leverage opens in, on this market and side.
+    let state: (Int) -> RiskState
 
     @State private var position: Int?
     /// Where the needle is, in steps, while the ruler moves: 1 at 1X, fractional mid drag.
@@ -123,12 +125,6 @@ struct LeverageRuler: View {
     /// `.selection` per detent; `.impact(.light)` at 1X and at the maximum; `.decrease` entering
     /// Caution or Danger and `.increase` leaving, each in place of that detent's selection.
     private func haptic(from old: Int, to new: Int) -> SensoryFeedback? {
-        let rules = DemoData.rules
-        func state(_ value: Int) -> RiskState {
-            RiskRule.standard.assess(
-                RiskReading(distanceToLiquidation: rules.moveToLiquidation(leverage: value), bufferLeft: 1)
-            ).state
-        }
         let before = state(old)
         let after = state(new)
         if after > before { return .decrease }

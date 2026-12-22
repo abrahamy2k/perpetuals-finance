@@ -1,5 +1,8 @@
 import Foundation
 
+/// The rules of each market, by symbol: every figure is worked out with the rules of its own market.
+public typealias RulesByMarket = (_ symbol: String) -> TradingRules
+
 /// The venue rules every calculation depends on.
 ///
 /// Demo mode uses stated assumptions (`demo`). Live mode uses the venue's maintenance rule for each

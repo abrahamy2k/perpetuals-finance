@@ -135,7 +135,7 @@ extension DemoAccount {
     /// and not sent release it and record the outcome.
     @discardableResult
     public mutating func resolvePending(
-        _ id: String, outcome: PendingOutcome, rules: TradingRules = DemoData.rules
+        _ id: String, outcome: PendingOutcome, rules: RulesByMarket
     ) -> PendingResolution? {
         guard let index = pending.firstIndex(where: { $0.id == id }) else { return nil }
         let write = pending.remove(at: index)
@@ -150,14 +150,17 @@ extension DemoAccount {
         return applyFill(write, rules: rules)
     }
 
-    private mutating func applyFill(_ write: PendingWrite, rules: TradingRules) -> PendingResolution {
+    private mutating func applyFill(_ write: PendingWrite, rules: RulesByMarket) -> PendingResolution {
         var resultID: String?
         var text = PendingCopy.resolution(write, outcome: .filled)
         switch write.kind {
         case .open(let preview):
             if case .limit = preview.kind { resultID = place(preview).id } else { resultID = open(preview).id }
         case .close(let positionID, let share, let markPrice):
-            if let estimate = close(positionID: positionID, share: share, markPrice: markPrice, rules: rules) {
+            if let symbol = positions.first(where: { $0.id == positionID })?.marketSymbol,
+                let estimate = close(
+                    positionID: positionID, share: share, markPrice: markPrice, rules: rules(symbol))
+            {
                 text = PendingCopy.closedAfterDelay(share: estimate.share, returned: estimate.cashBack)
             }
         case .addMargin(let positionID, let amount):

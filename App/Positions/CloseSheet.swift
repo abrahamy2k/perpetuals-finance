@@ -6,6 +6,7 @@ import TradingCore
 /// estimate after fees, then Close. A close that would leave under the minimum margin is not offered.
 struct CloseSheet: View {
     let snapshot: PositionSnapshot
+    let rules: TradingRules
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
     var answer = OrderAnswer.filled
@@ -33,7 +34,7 @@ struct CloseSheet: View {
 
     private var allowed: Bool {
         share > 0 && !overSize
-            && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
+            && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: rules)
     }
 
     /// The action and its share, nothing else: the result is in the rows above.
@@ -56,7 +57,7 @@ struct CloseSheet: View {
 
     var body: some View {
         let position = snapshot.position
-        let estimate = snapshot.closeEstimate(share: share, rules: DemoData.rules)
+        let estimate = snapshot.closeEstimate(share: share, rules: rules)
         // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
         let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
@@ -123,7 +124,7 @@ struct CloseSheet: View {
                 Text(
                     overSize
                         ? "This position's size is \(NumberFormat.dollars(snapshot.position.size))."
-                        : "Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, "
+                        : "Leave at least \(NumberFormat.dollars(rules.minimumMargin)) of margin, "
                             + "or close it all."
                 )
                 .textStyle(.wideCaption)
@@ -179,7 +180,7 @@ struct CloseSheet: View {
 
     private func chip(_ option: Decimal, position: Position) -> some View {
         let selected = option == chip
-        let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: DemoData.rules)
+        let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: rules)
         let title = "\(NSDecimalNumber(decimal: option * 100).intValue)%"
         return Button {
             chip = option
