@@ -10,12 +10,15 @@ enum BundledFonts {
 struct RootView: View {
     let configuration: LaunchConfiguration
 
-    @State private var model: HomeModel
-    @State private var selection = AppTab.home
+    @State var model: HomeModel
+    @State var selection = AppTab.home
     @State private var send: SendModel?
     @State private var result: SendResult?
     @State private var resultAfterSheet: SendResult?
-    @State private var path: [TradeRoute] = []
+    @State var path: [TradeRoute] = []
+    /// The result of an opening, over the whole app, and whether Review has left so it may be drawn.
+    @State var opened: OrderOutcome?
+    @State var mayDraw = false
     @State private var picking = false
     @State private var pickedAfterSheet: String?
     @State private var addingFunds = false
@@ -66,7 +69,7 @@ struct RootView: View {
                 reduceTransparency: configuration.reduceTransparency
             )
         ) {
-            withSheets(stack)
+            withSheets(withOpening(stack))
         }
     }
 
@@ -266,13 +269,12 @@ struct RootView: View {
                     session: model,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
+                    opened: { opened = $0 },
+                    reviewClosed: { mayDraw = opened != nil },
                     finished: { outcome, view in
-                        let id = model.apply(outcome)
+                        model.apply(outcome)
                         path.removeAll()
-                        guard view else { return }
-                        selection = .positions
-                        if outcome.isLimit { return }
-                        path.append(.position(id))
+                        if view { selection = .positions }
                     }
                 )
             }

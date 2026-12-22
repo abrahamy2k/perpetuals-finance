@@ -5,13 +5,6 @@ import TradingCore
 /// The session's state, fed by the demo market session and the demo account. A scripted scenario
 /// holds prices still so the state stays exactly as designed; otherwise every new mark recomputes
 /// equity, risk and movers.
-/// The feed's mode for the demo: live, Stale (no marks for over 10 s), or never connected.
-enum FeedMode: String {
-    case live
-    case stale
-    case error
-}
-
 @MainActor
 @Observable
 final class HomeModel {
@@ -21,6 +14,9 @@ final class HomeModel {
     private(set) var markets: [LiveMarket]
     /// Each market's chart, by symbol: the day before the visit, then every mark since.
     private(set) var priceHistory: [String: PriceHistory] = [:]
+
+    /// An opening on its way from its result to where the position lives.
+    var landing: OpeningLanding?
 
     private(set) var feed: FeedMode
     /// When the marks last arrived, for "Last updated 6 min ago."

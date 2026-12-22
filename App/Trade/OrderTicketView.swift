@@ -14,7 +14,11 @@ struct OrderTicketView: View {
     let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
-    /// The outcome, and whether to view the position or order rather than return Home.
+    /// A position opened: its result is drawn over the whole app, so its reading can travel to where it lives.
+    let opened: (OrderOutcome) -> Void
+    /// Review has left the screen: an opening may be drawn.
+    let reviewClosed: () -> Void
+    /// A limit order placed, and whether to view it rather than return Home.
     let finished: (OrderOutcome, Bool) -> Void
 
     @State private var showsLeverage = false
@@ -32,6 +36,8 @@ struct OrderTicketView: View {
         session: HomeModel,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
+        opened: @escaping (OrderOutcome) -> Void,
+        reviewClosed: @escaping () -> Void,
         finished: @escaping (OrderOutcome, Bool) -> Void
     ) {
         _model = State(
@@ -43,6 +49,8 @@ struct OrderTicketView: View {
         self.addFunds = addFunds
         self.answer = answer
         self.back = back
+        self.opened = opened
+        self.reviewClosed = reviewClosed
         self.finished = finished
     }
 
@@ -175,7 +183,7 @@ struct OrderTicketView: View {
                 answer: answer,
                 session: session,
                 completed: { result in
-                    outcomeAfterSheet = OutcomeItem(outcome: result)
+                    if result.isLimit { outcomeAfterSheet = OutcomeItem(outcome: result) } else { opened(result) }
                     reviewing = nil
                 },
                 close: { reviewing = nil }
@@ -221,6 +229,7 @@ struct OrderTicketView: View {
     private func showOutcome() {
         outcome = outcomeAfterSheet
         outcomeAfterSheet = nil
+        reviewClosed()
     }
 }
 

@@ -2,15 +2,13 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// T5: the order's real figures (Figma 1528:4348 and the result states).
+/// A limit order placed: nothing has opened yet. The calm receipt, and when it opens.
 struct OrderResultView: View {
     let outcome: OrderOutcome
     let done: () -> Void
-    /// View position, or View order for a placed limit.
     let view: () -> Void
 
     private var preview: OrderPreview { outcome.preview }
-    private var isLimit: Bool { outcome.isLimit }
 
     var body: some View {
         let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
@@ -28,11 +26,9 @@ struct OrderResultView: View {
                         .textStyle(.brandButton)
                         .foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
-                    if isLimit {
-                        Text("Opens if \(base) reaches \(NumberFormat.price(preview.entryPrice))")
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondary)
-                    }
+                    Text("Opens if \(base) reaches \(NumberFormat.price(preview.entryPrice))")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondary)
                     Text("Size").textStyle(.wideLabel).foregroundStyle(Color.textSecondary).padding(.top, Spacing.s8)
                     Text(NumberFormat.dollars(preview.size))
                         .textStyle(.wideBalance)
@@ -41,10 +37,8 @@ struct OrderResultView: View {
                         .minimumScaleFactor(0.5)
                     VStack(spacing: Spacing.s16) {
                         FigureRow(label: "Margin", value: NumberFormat.dollars(preview.margin))
-                        FigureRow(
-                            label: isLimit ? "Limit price" : "Entry price",
-                            value: NumberFormat.price(preview.entryPrice))
-                        FigureRow(label: isLimit ? "Fee at the fill" : "Fee", value: NumberFormat.dollars(preview.fee))
+                        FigureRow(label: "Limit price", value: NumberFormat.price(preview.entryPrice))
+                        FigureRow(label: "Fee at the fill", value: NumberFormat.dollars(preview.fee))
                         FigureRow(
                             label: "Liquidation price",
                             value: NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
@@ -70,7 +64,7 @@ struct OrderResultView: View {
                     .buttonStyle(SecondaryButtonStyle())
                     .frame(maxWidth: 140)
                     .accessibilityIdentifier("result.done")
-                Button(isLimit ? "View order" : "View position", action: view)
+                Button("View order", action: view)
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("result.view")
             }

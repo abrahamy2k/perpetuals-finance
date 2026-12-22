@@ -124,7 +124,11 @@ struct PositionDetailView: View {
                     {
                         PendingBanner(text: pending.stillChecking ? PendingCopy.stillChecking : text)
                     }
-                    PositionDistanceCard(reading: reading)
+                    PositionDistanceCard(
+                        reading: reading, isHidden: model.landing?.isTravelling(to: positionID) == true
+                    ) { frame in
+                        if model.landing?.isTravelling(to: positionID) == true { model.landing?.target = frame }
+                    }
                     pnl(snapshot)
                     if let history = model.priceHistory[position.marketSymbol] {
                         PriceChartSection(
@@ -287,67 +291,6 @@ struct PositionDetailView: View {
             // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
             ForEach(model.account.activity(positionID: position.id)) { HistoryRowView(entry: $0) }
         }
-    }
-}
-
-/// The distance reading of an open position, for its card.
-struct PositionReading {
-    let distanceText: String
-    let liquidationText: String
-    let state: RiskState
-    let reasonText: String?
-    let meter: MeterPosition
-
-    init(snapshot: PositionSnapshot) {
-        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
-        liquidationText =
-            "Liquidation at "
-            + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: snapshot.position.direction)
-        state = snapshot.assessment.state
-        // The threshold is said once: when the label already carries it, the distance reason is dropped.
-        let labelSaysIt = snapshot.assessment.label?.contains("% to liquidation") ?? false
-        reasonText =
-            switch snapshot.assessment.reason {
-            case nil: nil
-            case .distanceUnder5?: labelSaysIt ? nil : "Under 5% from liquidation."
-            case .distanceUnder2?: labelSaysIt ? nil : "Under 2% from liquidation."
-            case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
-            case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
-            }
-        meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
-        stateWord = snapshot.assessment.label ?? "Safe"
-    }
-
-    /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
-    let stateWord: String
-}
-
-/// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
-struct PositionDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: PositionReading
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            DistanceLine(text: reading.distanceText, state: reading.state, size: .display, words: .wideLabel)
-            HStack(spacing: Spacing.s8) {
-                if reading.state == .danger {
-                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                }
-                Text(reading.stateWord).textStyle(.bodyStrong)
-            }
-            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
-            if let reason = reading.reasonText {
-                Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            MeterLine(fraction: reading.meter.fraction, state: reading.state).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("position.card")
     }
 }
 

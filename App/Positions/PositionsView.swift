@@ -12,8 +12,18 @@ struct PositionsView: View {
     /// Opens the Markets tab, from the empty list.
     let browseMarkets: () -> Void
 
+    /// The opening whose row has come in.
+    @State private var arrivedID: String?
+
     var body: some View {
         let snapshots = model.snapshots
+        ScrollViewReader { reader in
+            list(snapshots)
+                .onChange(of: model.landing?.positionID, initial: true) { _, _ in arrive(reader) }
+        }
+    }
+
+    private func list(_ snapshots: [PositionSnapshot]) -> some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 titleBlock(snapshots)
@@ -21,20 +31,7 @@ struct PositionsView: View {
 
                 // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
                 let orders = model.account.pending.filter(\.isOrder)
-                if !orders.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.s12) {
-                        if orders.count >= 2 { sectionTitle("Pending") }
-                        ForEach(orders) { write in
-                            Button {
-                                openPending(write.id)
-                            } label: {
-                                PendingRowView(write: write)
-                            }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("positions.pending")
-                        }
-                    }
-                }
+                if !orders.isEmpty { pendingOrders(orders) }
 
                 if !snapshots.isEmpty { openPositions(snapshots) }
 
@@ -85,6 +82,21 @@ struct PositionsView: View {
         .bannerScrollSpace()
     }
 
+    private func pendingOrders(_ orders: [PendingWrite]) -> some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            if orders.count >= 2 { sectionTitle("Pending") }
+            ForEach(orders) { write in
+                Button {
+                    openPending(write.id)
+                } label: {
+                    PendingRowView(write: write)
+                }
+                .buttonStyle(.plain)
+                .accessibilityIdentifier("positions.pending")
+            }
+        }
+    }
+
     /// The title, then what it holds: the summary of the open positions, or the way to a first one.
     private func titleBlock(_ snapshots: [PositionSnapshot]) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
@@ -122,6 +134,16 @@ struct PositionsView: View {
         }
     }
 
+    /// A position that has just opened: its place is kept, the list shows it, and it comes in last.
+    private func arrive(_ reader: ScrollViewProxy) {
+        guard let landing = model.landing, landing.exit == .done else { return }
+        let id = landing.positionID
+        // Once the list is laid out, so the row has a place to scroll to.
+        Task { reader.scrollTo(id) }
+        let seconds = Double(LeaveMoment.row) / 1_000
+        withAnimation(.easeOut(duration: seconds).delay(Double(LeaveMoment.rowDelay) / 1_000)) { arrivedID = id }
+    }
+
     private func link(
         _ snapshot: PositionSnapshot, @ViewBuilder label: (PositionRow) -> some View
     ) -> some View {
@@ -133,6 +155,8 @@ struct PositionsView: View {
         }
         .buttonStyle(.plain)
         .accessibilityIdentifier("positions.row.\(row.ticker)")
+        .opacity(model.landing?.isArriving(at: row.id) == true && arrivedID != row.id ? 0 : 1)
+        .id(row.id)
     }
 
     /// The last line, when there is one: a pending close or margin, or what tells two positions of a market apart.
