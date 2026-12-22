@@ -30,7 +30,7 @@ struct LeverageRuler: View {
     @State private var position: Int?
     /// Where the needle is, in steps, while the ruler moves: 1 at 1X, fractional mid drag.
     @State private var needleAt: CGFloat?
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
     @Environment(\.displayPreferences) private var preferences
 
     var body: some View {

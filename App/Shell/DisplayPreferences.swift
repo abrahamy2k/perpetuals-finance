@@ -10,6 +10,10 @@ extension EnvironmentValues {
     @Entry var displayPreferences = DisplayPreferences()
     /// True while prices are Stale or the feed failed: every write reads it, including open sheets.
     @Entry var pricesStale = false
+    /// False only while the splash is on: Home's blocks wait under it and come in when it leaves.
+    @Entry var hasEntered = true
+    /// Reduce Motion: the system's, or forced on at launch. Every movement reads it.
+    @Entry var reducesMotion = false
     /// risk/danger for the current contrast: heat/500, or heat/400 under Increase Contrast. Every Danger glyph,
     /// word, line and track reads this; no view uses the colour directly (scripts/check-danger-colour.sh).
     @Entry var dangerColor = Color.riskDanger

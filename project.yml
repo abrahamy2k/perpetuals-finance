@@ -42,7 +42,7 @@ targets:
         PRODUCT_NAME: Perpetuals
         TARGETED_DEVICE_FAMILY: "1"
         # Xcode generates the rest of the Info.plist; the file holds only the launch screen, whose colour has no build
-        # setting of its own. LaunchBackground is color/bg/canvas, so the app opens on its own background.
+        # setting of its own: the splash field over color/bg/canvas, which the app then goes on from.
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_FILE: Resources/Info.plist
         INFOPLIST_KEY_CFBundleDisplayName: Perpetuals

@@ -97,7 +97,7 @@ private struct TitleScrollEdge: ViewModifier {
 
     @State private var isGone = false
     @ScaledMetric(relativeTo: .title) private var titleHeight: CGFloat = 34
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         // The title starts 8 pt down and its style stops growing at 60 pt of line.

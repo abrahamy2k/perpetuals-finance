@@ -11,7 +11,7 @@ struct LeverageSheet: View {
     let done: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
 
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
@@ -171,7 +171,7 @@ struct MeterLine: View {
     /// The reading before a change, drawn as a hollow 6 pt ring on the same track (Add margin preview).
     var before: (fraction: Decimal, state: RiskState)?
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
         GeometryReader { proxy in
@@ -267,7 +267,7 @@ private struct LeverageChips: View {
     @Binding var leverage: Int
     let maximum: Int
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
         let chips = LeverageReading.chips(maximum: maximum)

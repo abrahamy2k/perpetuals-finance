@@ -18,7 +18,7 @@ struct DistanceFigure: View {
     /// text/primary, or text/secondary for a past reading (the before figure of the Add margin result).
     var color = Color.textPrimary
 
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
         let axes = MeterStyle.axes(state)

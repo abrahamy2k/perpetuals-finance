@@ -10,6 +10,8 @@ struct LaunchConfiguration {
     var increaseContrast = false
     /// Forces the Reduce Transparency treatment on top of the system setting.
     var reduceTransparency = false
+    /// Forces Reduce Motion on top of the system setting.
+    var reduceMotion = false
     /// The outcome a send produces, the demo scenario setting of flows.md §6. Sent by default.
     var sendOutcome = SendOutcome.sent
     /// How the simulated venue answers the next confirmed order. Filled by default.
@@ -36,6 +38,11 @@ struct LaunchConfiguration {
     var fixtureMove: (ticker: String, price: Decimal)?
     var fixtureAfter = 10
 
+    /// The app opens on the splash. A scripted state opens straight on it; `-splash` shows it there too, and
+    /// `-splash-hold` keeps it, to look at it.
+    var showsSplash = false
+    var holdsSplash = false
+
     init(scenario: HomeOverview.Scenario? = nil, increaseContrast: Bool = false, reduceTransparency: Bool = false) {
         self.scenario = scenario
         self.increaseContrast = increaseContrast
@@ -46,8 +53,11 @@ struct LaunchConfiguration {
         if let index = arguments.lastIndex(of: "-home-state"), arguments.indices.contains(index + 1) {
             scenario = HomeOverview.Scenario(rawValue: arguments[index + 1])
         }
+        holdsSplash = arguments.contains("-splash-hold")
+        showsSplash = scenario == nil || holdsSplash || arguments.contains("-splash")
         increaseContrast = arguments.contains("-increase-contrast")
         reduceTransparency = arguments.contains("-reduce-transparency")
+        reduceMotion = arguments.contains("-reduce-motion")
         if let index = arguments.firstIndex(of: "-send-outcome"), arguments.indices.contains(index + 1) {
             sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
         }

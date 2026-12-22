@@ -18,7 +18,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, New trade, market detail, a price chart with five ranges, 1m to 1d, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator before a merge |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
-The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens on the splash and goes on to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|
@@ -30,6 +30,9 @@ The app opens to Home on the demo account, with a balance. Prices move with the 
 | `-resolve filled`, `rejected`, `notSent` or `stuck` | How a write with no answer resolves; `stuck` never does and reads Still checking after 20 s |
 | `-resolve-after 30` | Seconds until it resolves, 2 to 120 (12 by default) |
 | `-while-away` | The launch marks count as prices that moved while the app was closed, to show While you were away (with `-mark DOGE=0.2100`) |
+| `-splash` | The splash before a scripted state. Without arguments the app always opens on it |
+| `-splash-hold` | The splash stays, to look at it |
+| `-reduce-motion` | Reduce Motion, on top of the system setting |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
 | `-reduce-transparency` | The Reduce Transparency treatment (opaque dock and sheets), on top of the system setting |
 | `-feed stale` or `-feed error` | The Stale and feed error states, writes off |
@@ -242,7 +245,7 @@ The 22 markets are real tickers with demo prices. Each market's maximum leverage
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
 * **The interface icons:** [Tabler Icons](https://tabler.io/icons), MIT, with their licence and sources in `Resources/UIIcons/`.
-* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, and the app icon:** not covered by the repository licence. They may not be reused.
+* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, the app icon and the splash:** not covered by the repository licence. They may not be reused.
 
 ## Typography and third-party assets
 

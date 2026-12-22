@@ -17,7 +17,7 @@ struct AddedMarginResult: View {
     let done: () -> Void
 
     @State private var arrived = false
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.reducesMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// The state whose style the after figure takes: the one before until the step, its own from the first frame

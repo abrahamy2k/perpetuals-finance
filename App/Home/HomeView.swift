@@ -36,6 +36,7 @@ struct HomeView: View {
                         equityText: overview.equityText, availableText: overview.availableText,
                         lastUpdate: feed == .live ? nil : lastUpdate, isHidden: $isBalanceHidden
                     )
+                    .enters(.balance)
                     // Status banners sit in the layout, under the title of the screen, which here is the balance.
                     if feed == .stale {
                         HomeStatusBanner(text: HomeDelayed.staleBanner).padding(.top, Spacing.s12)
@@ -43,29 +44,27 @@ struct HomeView: View {
                         HomeStatusBanner(text: HomeDelayed.errorBanner, retry: retry).padding(.top, Spacing.s12)
                     }
                     ActionRow(actions: overview.actions, perform: perform)
+                        .enters(.actions)
                     if !whileAway.isEmpty {
                         WhileAwayCard(events: whileAway, view: viewWhileAway).padding(.bottom, Spacing.s8)
+                            .enters(.risk)
                     }
-                    switch slot {
-                    case .risk(let line)?:
-                        SafetyLineView(line: line, delayedSince: isDelayed ? lastUpdate : nil) {
-                            openPosition(line.positionID)
-                        }
-                    case let slot?:
-                        AwayLineView(slot: slot) { viewAway(slot) }
-                    case nil:
-                        EmptyView()
-                    }
+                    riskSlot.enters(.risk)
                 }
                 .padding(.horizontal, Spacing.s16)
 
                 RewardsSection(rewards: overview.rewards, open: openMarket)
+                    .enters(.rewards)
                 MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
+                    .enters(.movers)
                 MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
                     .padding(.top, Spacing.s16)
+                    .enters(.movers)
                 banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
+                    .enters(.banner)
                 MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
+                    .enters(.markets)
             }
             // The first line sits as high as the titles of the other tabs, so changing tab does not jump.
             .padding(.top, Spacing.s8)
@@ -77,6 +76,19 @@ struct HomeView: View {
         .scrollIndicators(.hidden)
         .topScrollEdge()
         .bannerScrollSpace()
+    }
+
+    @ViewBuilder private var riskSlot: some View {
+        switch slot {
+        case .risk(let line)?:
+            SafetyLineView(line: line, delayedSince: isDelayed ? lastUpdate : nil) {
+                openPosition(line.positionID)
+            }
+        case let slot?:
+            AwayLineView(slot: slot) { viewAway(slot) }
+        case nil:
+            EmptyView()
+        }
     }
 
     private func banner(_ banner: HomeOverview.Banner) -> some View {

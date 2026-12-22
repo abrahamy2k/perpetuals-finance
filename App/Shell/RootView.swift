@@ -21,7 +21,7 @@ struct RootView: View {
     @State private var addingFunds = false
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.accessibilityReduceMotion) private var systemReduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(configuration: LaunchConfiguration) {
@@ -41,7 +41,8 @@ struct RootView: View {
     }
 
     var body: some View {
-        tracked(withBanners(screens))
+        tracked(withBanners(Opening(isOn: configuration.showsSplash, holds: configuration.holdsSplash) { screens }))
+            .environment(\.reducesMotion, reduceMotion)
             .preferredColorScheme(.dark)
             .task { await model.follow() }
             .task {
@@ -75,6 +76,7 @@ struct RootView: View {
                 .toolbar(.hidden, for: .navigationBar)
                 .safeAreaInset(edge: .bottom, spacing: 0) {
                     Dock(selection: $selection) { picking = true }
+                        .enters(.dock)
                         .onGeometryChange(for: CGFloat.self) {
                             $0.size.height
                         } action: {
@@ -330,6 +332,8 @@ struct SendResult: Identifiable {
 
 /// Small reactions and measures of the root, kept apart so the view type stays short.
 extension RootView {
+    private var reduceMotion: Bool { configuration.reduceMotion || systemReduceMotion }
+
     private func tabChanged(_ tab: AppTab) {
         model.isOnHome = tab == .home && path.isEmpty
     }
