@@ -6,7 +6,7 @@ Wherever the app shows leverage, it shows the liquidation price and the distance
 
 Designed and built by Abraham Toro Gómez.
 
-The design story, decisions and trade-offs are on the case page at [abrahamux.com](https://abrahamux.com).
+The case study, with its decisions and trade-offs, is not published yet. It will be at [abrahamux.com](https://abrahamux.com).
 
 ## Status
 
@@ -15,7 +15,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Stack: Swift package, app target, tooling, CI | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, Trade, market detail, a price chart with five ranges, 1m to 1d, that reads point by point under a finger, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review, held in Danger, and a result that draws the new position's distance, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator, by hand, before a merge |
+| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, Trade, market detail, a price chart with five ranges, 1m to 1d, that reads point by point under a finger, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review, held in Danger, and a result that draws the new position's distance, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. The UI tests of this version have not run yet (see What has been verified) |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
 The app opens on the splash, asks for live prices and goes on to Home by itself. **Opening it connects the device to Hyperliquid's public API**, read only and with no key; this project has no link with Hyperliquid. If the prices do not answer within 6 seconds, the splash says so and offers two ways on: try again, or open with example prices, which are one real answer of 22 December 2026 moved by a script. A visit never goes from one to the other by itself, and nothing is kept between visits.
@@ -50,7 +50,10 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ### What has been verified
 
 * **On every push, on Linux:** `TradingCore` and its 347 tests. Every one of the 678 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
-* **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
+* **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
+  * **The UI tests of this version have not run yet.** There are 108 of them.
+  * The last commit that compiled on macOS, app and tests, is `6259f3a`. What came after it has only been checked on Linux, where the app itself does not compile.
+  * The last green run of everything was on `637bd0f`, the version in `main`, with 82 UI tests.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
 * The accessibility audit fails CI on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed.
@@ -69,7 +72,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 │   ├── Trade/                    Market picker, market detail, order ticket, Leverage sheet and ruler
 │   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
 │   ├── Home/                     Home screen, its sections, model, background and previews
-│   ├── Components/               Dock, Liquid Glass modifier, top scroll edge, coin mark
+│   ├── Components/               Buttons, press response, keypad, dock, Liquid Glass modifier, top scroll edge, coin mark
 │   └── Assets.xcassets           App icon (default, dark, tinted), coin marks (copies of Resources/CoinIcons), Home images
 ├── UITests/                      Every flow and state, with screenshots kept in the test results
 ├── Packages/PerpetualsKit/
@@ -77,11 +80,17 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 │   ├── Package@swift-5.10.swift  Same targets, for Swift 5.10 toolchains
 │   ├── Sources/
 │   │   ├── TradingCore/          Foundation only; builds on Linux
+│   │   │   ├── Account/          Demo account, ledger, orders with no answer, triggers, position rows
+│   │   │   ├── Home/             What Home shows, the splash's timeline
+│   │   │   ├── Trade/            Auto close, chart scale and touch, price history, the opening moment
+│   │   │   ├── Send/             Send flow and its checks
+│   │   │   ├── Interaction/      Press response, the end of a position
+│   │   │   ├── Resources/        The saved answer of the venue
 │   │   │   ├── Models/           Market, Position, Order, Account, Activity, Risk, TradingRules
 │   │   │   ├── Math/             TradingMath, exact Decimal helpers
 │   │   │   ├── Formatting/       NumberFormat
 │   │   │   ├── Input/            AmountInput (keypad state machine)
-│   │   │   ├── Ticket/           OrderTicket, TicketValidator, OrderFlow
+│   │   │   ├── Ticket/           OrderTicket, TicketValidator, OrderFlow, HoldToSend
 │   │   │   ├── Feed/             PriceFeed protocol, seeded DemoPriceFeed
 │   │   │   ├── Live/             Venue client, live and scripted sessions, the start of a visit, example positions, gap check
 │   │   │   └── DemoData/         Demo dataset
@@ -96,6 +105,9 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there), copied into the asset catalog; retired ones in archive/
 ├── Resources/UIIcons/            LICENSE and SOURCES.md of the interface icons (Tabler, MIT) in the asset catalog
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
+├── scripts/check-danger-colour.sh  Checks that Danger has one colour
+├── scripts/check-ui-tests-offline.sh  Checks that no UI test can use the network
+├── scripts/mac-delta-round.sh    The CI macOS job, on your own Mac
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
