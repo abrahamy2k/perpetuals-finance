@@ -2,12 +2,12 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P1 Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first,
+/// Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first,
 /// pending limit orders with Cancel, then history.
 struct PositionsView: View {
     let model: HomeModel
     let openPosition: (String) -> Void
-    /// Opens P2 Pending order for an order whose outcome is being checked.
+    /// Opens the pending order screen for an order whose outcome is being checked.
     var openPending: (String) -> Void = { _ in }
     /// No other screen lies over it.
     var isOnTop = true
@@ -64,7 +64,7 @@ struct PositionsView: View {
                 titleBlock(model.snapshots)
                 if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
 
-                // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
+                // Pending items first while any order is checked; a header only for two or more.
                 let orders = model.account.pending.filter(\.isOrder)
                 if !orders.isEmpty { pendingOrders(orders) }
 

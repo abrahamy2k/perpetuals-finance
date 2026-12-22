@@ -65,7 +65,7 @@ struct OrderTicketView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s8)
             ScrollView {
-                // Rhythm at 390 (v2.6): side 40, 16, "Margin" 16, 4, amount 62, 8, line 20, 16, card; 16 at the end.
+                // Rhythm at 390: side 40, 16, "Margin" 16, 4, amount 62, 8, line 20, 16, card; 16 at the end.
                 VStack(spacing: 0) {
                     if model.isLimit { LimitPriceField(model: model).padding(.bottom, Spacing.s24) }
                     Text("Margin")
@@ -247,8 +247,8 @@ struct OutcomeItem: Identifiable {
     let id = UUID()
 }
 
-/// Back, and the coin with its ticker and the mark under it, "SOL / $187.01", the same two line title as P2
-/// (flows.md §4 T1 layout, v2.6). Market or Limit lives in the rows card as Order type.
+/// Back, and the coin with its ticker and the mark under it, "SOL / $187.01", the same two line title as a
+/// position. Market or Limit lives in the rows card as Order type.
 private struct TicketToolbar: View {
     let model: TicketModel
     let back: () -> Void

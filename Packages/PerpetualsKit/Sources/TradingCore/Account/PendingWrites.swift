@@ -1,6 +1,6 @@
 import Foundation
 
-/// A write whose outcome is unknown (flows.md §6, v2.5). It lives in the account, never in the sheet that sent it:
+/// A write whose outcome is unknown. It lives in the account, never in the sheet that sent it:
 /// what its fill would take is held, the screen the copy names shows it, the same write is blocked, and it
 /// resolves by its client order ID to filled, rejected or not sent.
 public struct PendingWrite: Identifiable, Hashable, Sendable {
@@ -92,7 +92,7 @@ public struct PendingResolution: Hashable, Sendable {
     public var isConfirmation: Bool { outcome == .filled && !foundNothingLeft }
 }
 
-/// A new write against what is pending (flows.md §6 step 4).
+/// A new write against what is pending.
 public enum PendingDuplicate: Hashable, Sendable {
     /// Same market, side, order type, margin and leverage, or a write on a paused position: Review disabled.
     case blocked(String)

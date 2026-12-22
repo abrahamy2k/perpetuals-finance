@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TradingCore
 
-/// The Send USDC flow (flows.md §5 I): amount, address, review, then a result.
+/// The Send USDC flow: amount, address, review, then a result.
 @MainActor
 @Observable
 final class SendModel: Identifiable {
@@ -21,7 +21,7 @@ final class SendModel: Identifiable {
     /// The account's balance now: it keeps moving behind the sheet.
     var available: Decimal { balance() }
     @ObservationIgnored private let balance: () -> Decimal
-    /// The account's check for a send still being checked: same amount to the same address is blocked (flows.md §6).
+    /// The account's check for a send still being checked: same amount to the same address is blocked.
     @ObservationIgnored var pendingDuplicate: (Decimal, ArbitrumAddress) -> String? = { _, _ in nil }
 
     /// `A $250.00 send to 0x8f3C…A91e is still being checked. Wait until it clears.`

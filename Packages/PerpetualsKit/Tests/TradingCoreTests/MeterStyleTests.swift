@@ -2,7 +2,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// The figure's 240 ms step animates the Archivo axes themselves (design-system.md §18.1).
+/// The figure's 240 ms step animates the Archivo axes themselves.
 final class MeterStyleTests: XCTestCase {
     func testAxesInterpolateTogether() {
         let start = MeterStyle.interpolated(from: .safe, to: .danger, fraction: 0)

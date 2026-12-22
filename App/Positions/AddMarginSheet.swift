@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P4 Add margin (Figma 1508:3257): an amount, the reading after on an opaque card with the before and
+/// Add margin (Figma 1508:3257): an amount, the reading after on an opaque card with the before and
 /// after figures, then Add. The size is unchanged; the liquidation price moves away.
 struct AddMarginSheet: View {
     let position: Position
@@ -13,7 +13,7 @@ struct AddMarginSheet: View {
     let confirm: (Decimal) -> PositionSnapshot?
     let cancel: () -> Void
     var answer = OrderAnswer.filled
-    /// The account an unknown write is handed to (flows.md §6 v2.5).
+    /// The account an unknown write is handed to.
     var session: HomeModel?
 
     @State private var input = AmountInput()
@@ -106,8 +106,8 @@ struct AddMarginSheet: View {
                             )
                             .accessibilityIdentifier("addMargin.message")
                     } else {
-                        // Visible on open with the position now; a valid amount steps it to the after reading
-                        // (design-system.md §18.1). Clearing the amount returns to now.
+                        // Visible on open with the position now; a valid amount steps it to the after reading.
+                        // Clearing the amount returns to now.
                         AfterCard(
                             now: position.snapshot(markPrice: markPrice, rules: rules),
                             result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
@@ -152,11 +152,11 @@ struct AddMarginSheet: View {
     }
 
     /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,
-    /// none selected on open: order is the only emphasis (v2.4).
+    /// none selected on open: order is the only emphasis.
     @ViewBuilder private var chips: some View {
         let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: rules)
         if !chips.isEmpty {
-            // Left aligned with an 8 pt gap (design-system.md §17.3).
+            // Left aligned with an 8 pt gap.
             HStack(spacing: Spacing.s8) {
                 ForEach(chips, id: \.title) { chip in
                     let selected = chosenChip == chip.title
@@ -232,7 +232,7 @@ struct AddMarginSheet: View {
     }
 }
 
-/// The preview (flows.md §5 F v2.4, DistanceMeter Full): line 1 the after figure and "to liquidation", never
+/// The preview: line 1 the after figure and "to liquidation", never
 /// broken inside the phrase; line 2 the full after label on its own line; the track; the liquidation price.
 /// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
 /// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
@@ -309,7 +309,7 @@ private struct AfterCard: View {
     }
 }
 
-/// The State row (design-system.md §17.3): each side in its own style. Danger keeps its 12 pt triangle and
+/// The State row: each side in its own style. Danger keeps its 12 pt triangle and
 /// risk colour; Caution is grey with its threshold; Safe is the plain word.
 private struct StateChangeRow: View {
     @Environment(\.dangerColor) private var dangerColor

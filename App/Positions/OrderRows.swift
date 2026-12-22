@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Row / Pending (design-system.md §18.4): two text lines, no glyph, no meter, no colour.
+/// Row / Pending: two text lines, no glyph, no meter, no colour.
 struct PendingRowView: View {
     let write: PendingWrite
 

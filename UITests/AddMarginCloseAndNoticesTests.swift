@@ -200,7 +200,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         keepScreenshot(named: "wallet-addfunds-banner")
     }
 
-    /// On P2 the banner floats above the pinned Add margin and Close row, which stays put.
+    /// On a position the banner floats above the pinned Add margin and Close row, which stays put.
     @MainActor
     func testBannerOnPositionKeepsTheActionsStill() {
         let app = launch()

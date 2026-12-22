@@ -1,6 +1,6 @@
 import XCTest
 
-/// Everything on Home that names a market opens it, and Back returns to Home (flows.md §2 and §7).
+/// Everything on Home that names a market opens it, and Back returns to Home.
 final class HomeMarketLinksTests: XCTestCase {
     @MainActor
     func testRewardMoversBannerAndRowOpenTheirMarket() {

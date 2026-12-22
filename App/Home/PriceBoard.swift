@@ -70,7 +70,7 @@ final class PriceBoard {
             session = nil
         } else {
             // One walk step every 3 s, so a normal review does not open on a moved price. Seed 7, shared with the web
-            // demo (flows.md §7).
+            // demo.
             session = DemoMarketData(seed: DemoData.seed, markets: markets, stepSeconds: 3)
             for market in opening {
                 // The danger state's own mark comes after the day of the table, as a fixture's does.
@@ -175,7 +175,7 @@ final class PriceBoard {
         changed()
     }
 
-    /// One scripted mark, as the §7 fixtures do.
+    /// One scripted mark, for the fixtures that move a price.
     func move(_ ticker: String, to price: Decimal) {
         guard let market = markets.first(where: { $0.listing.baseAsset == ticker }) else { return }
         place(market.moved(to: price))

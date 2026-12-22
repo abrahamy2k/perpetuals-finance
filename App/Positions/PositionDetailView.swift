@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P2 Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
+/// Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
 /// display figure on its card, PnL before fees, the chart, the position's figures, Auto close, recent
 /// activity, then Add margin and Close.
 struct PositionDetailView: View {
@@ -68,7 +68,7 @@ struct PositionDetailView: View {
 
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
     private var actionBar: some View {
-        // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
+        // The action bar: while prices are delayed, an opaque band with the paused line
         // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
         VStack(spacing: 0) {
             if isDelayed {
@@ -106,7 +106,7 @@ struct PositionDetailView: View {
             .offset(y: -24)
             .allowsHitTesting(false)
         }
-        // A confirmation floats 8 pt above this pinned bar; the bar itself never moves (v2.4).
+        // A confirmation floats 8 pt above this pinned bar; the bar itself never moves.
         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
             model.bannerClearances["position.\(positionID)"] = $0
         }
@@ -129,7 +129,7 @@ struct PositionDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(snapshot)
                     if isDelayed { StaleNote(lastUpdate: lastUpdate) }
-                    // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
+                    // A pending close or margin pauses this position's writes.
                     if let pending = model.pendingWrite(onPosition: position.id),
                         let text = PendingCopy.positionBanner(pending)
                     {
@@ -308,7 +308,7 @@ struct PositionDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
+            // Only this position's events, by position id, newest first.
             ForEach(model.account.activity(positionID: position.id)) { HistoryRowView(entry: $0) }
         }
     }

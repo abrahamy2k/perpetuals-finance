@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Home's away event line (design-system.md §18.5): liquidated keeps the Danger triangle in risk colour; take
+/// Home's away event line: liquidated keeps the Danger triangle in risk colour; take
 /// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
 struct AwayLineView: View {
     @Environment(\.dangerColor) private var dangerColor
@@ -75,7 +75,7 @@ struct AwayLineView: View {
     }
 }
 
-/// A status banner in Home's layout (design-system.md §18.6): Prices delayed, or not updating with Try again.
+/// A status banner in Home's layout: Prices delayed, or not updating with Try again.
 struct HomeStatusBanner: View {
     let text: String
     var retry: (() -> Void)?
@@ -100,7 +100,7 @@ struct HomeStatusBanner: View {
     }
 }
 
-/// Card / WhileYouWereAway (design-system.md §18.5): what ended while the app was closed, in the event's sentence.
+/// Card / WhileYouWereAway: what ended while the app was closed, in the event's sentence.
 /// View opens it and takes the card away.
 struct WhileAwayCard: View {
     let events: [AwayEvent]

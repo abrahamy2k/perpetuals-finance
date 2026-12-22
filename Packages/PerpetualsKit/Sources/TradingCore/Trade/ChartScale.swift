@@ -1,6 +1,6 @@
 import Foundation
 
-/// The P2 chart's references (flows.md §5 N, v2.6): a domain widened to the entry and, when it is within 10% of
+/// The references of a position's chart: a domain widened to the entry and, when it is within 10% of
 /// the mark, the liquidation price, padded 8% of the span; "nice" gridlines; and an edge label when liquidation
 /// is too far to plot without crushing the scale.
 public struct ChartScale: Hashable, Sendable {
@@ -88,7 +88,7 @@ public struct ChartScale: Hashable, Sendable {
     }
 }
 
-/// The demo shell's context panel (flows.md §5 P): the riskiest open position, its figure at its state width and
+/// The demo shell's context panel: the riskiest open position, its figure at its state width and
 /// its full label. Web draws it at 1440; the core answers the same question on both builds.
 public struct ContextPanelReading: Hashable, Sendable {
     public let positionID: String

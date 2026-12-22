@@ -8,7 +8,7 @@ import Foundation
 public enum DemoData {
     public static let label = "Demo data"
 
-    /// The demo walk's seed, shared with the web demo (flows.md §7).
+    /// The demo walk's seed, shared with the web demo.
     public static let seed: UInt64 = 7
 
     public static let rules = TradingRules.demo

@@ -18,7 +18,7 @@ extension EnvironmentValues {
     /// word, line and track reads this; no view uses the colour directly (scripts/check-danger-colour.sh).
     @Entry var dangerColor = Color.riskDanger
     /// Scroll space under the content while a confirmation banner shows: banner height plus 8 pt, else 0.
-    /// Applied to scroll content only, so nothing on the screen moves when a banner comes or goes (v2.4).
+    /// Applied to scroll content only, so nothing on the screen moves when a banner comes or goes.
     @Entry var bannerSpace: CGFloat = 0
 }
 

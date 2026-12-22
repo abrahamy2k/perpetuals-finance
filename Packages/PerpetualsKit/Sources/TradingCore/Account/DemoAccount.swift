@@ -39,11 +39,11 @@ public struct DemoAccount: Hashable, Sendable {
     public internal(set) var available: Decimal
     public private(set) var positions: [Position]
     public private(set) var orders: [LimitOrder]
-    /// Writes whose outcome is unknown, held until they resolve (flows.md §6 v2.5).
+    /// Writes whose outcome is unknown, held until they resolve.
     public internal(set) var pending: [PendingWrite] = []
     /// Every event in recording order, oldest recorded first.
     private var log: [ActivityEntry]
-    /// Newest first by event time; equal times put the later recorded event first (flows.md §7 v2.4).
+    /// Newest first by event time; equal times put the later recorded event first.
     public var history: [ActivityEntry] { Self.newestFirst(log) }
     /// How each position that is gone ended, by its identifier.
     public internal(set) var closed: [String: ClosedSummary] = [:]
@@ -54,7 +54,7 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var paidRewards: Set<String>
     private var sequence = 0
 
-    /// Offsets of the seeded ledger from the visit (flows.md §7, v2.4): funding 1h, ETH open 26h, SOL open 48h,
+    /// Offsets of the seeded ledger from the visit: funding 1h, ETH open 26h, SOL open 48h,
     /// XRP close 54h, TRX stop loss 72h, Add funds 96h.
     static let seededAges: [String: TimeInterval] = [
         "demo-activity-5": 1 * 3_600, "demo-activity-2": 26 * 3_600, "demo-activity-1": 48 * 3_600,
@@ -88,7 +88,7 @@ public struct DemoAccount: Hashable, Sendable {
         positions.filter { $0.marketSymbol == symbol && $0.direction == direction }.count
     }
 
-    /// Margin of resting limit orders, moved out of available. Equity keeps it (flows.md §7).
+    /// Margin of resting limit orders, moved out of available. Equity keeps it.
     public var reserved: Decimal { orders.reduce(0) { $0 + $1.margin } }
 
     /// Equity = available + reserved for orders + held while checking + margin in positions + unrealised PnL.
@@ -227,7 +227,7 @@ public struct DemoAccount: Hashable, Sendable {
         let position = positions[index]
         let estimate = position.snapshot(markPrice: markPrice, rules: rules).closeEstimate(share: share, rules: rules)
         guard CloseEstimate.canClose(margin: position.margin, share: estimate.share, rules: rules) else { return nil }
-        // Each leg in cents (flows.md §7 v2.6): back = closed margin + gross − close fee; the result after fees also
+        // Each leg in cents: back = closed margin + gross − close fee; the result after fees also
         // takes the open fee of the closed share, so it is the sum of the position's cash rows.
         let returned = estimate.cashBack
         let result = estimate.resultAfterFees

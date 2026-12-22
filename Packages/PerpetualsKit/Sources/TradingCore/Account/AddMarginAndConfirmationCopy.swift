@@ -1,7 +1,7 @@
 import Foundation
 
 extension RiskAssessment {
-    /// The state label with its threshold (flows.md §3): `Caution · under 5% to liquidation`
+    /// The state label with its threshold: `Caution · under 5% to liquidation`
     /// or `Caution · lost over half of what it can lose`. Danger reads `Danger`; Safe has no label (`nil`).
     public var label: String? {
         switch state {
@@ -13,7 +13,7 @@ extension RiskAssessment {
         }
     }
 
-    /// The short label for position rows (flows.md v2.3), which already say "to liquidation" on the same line:
+    /// The short label for position rows, which already say "to liquidation" on the same line:
     /// `Caution · under 5%` or `Caution · over half lost`. VoiceOver keeps the full `label`.
     public var rowLabel: String? {
         switch state {
@@ -24,7 +24,7 @@ extension RiskAssessment {
     }
 }
 
-/// Add margin chips (flows.md §7): the smallest whole dollar amount whose fresh recompute clears the band of
+/// Add margin chips: the smallest whole dollar amount whose fresh recompute clears the band of
 /// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Reach Safe: buffer > 55% and distance ≥ 5.5%.
 public enum AddMarginChips {
     public struct Chip: Hashable, Sendable {
@@ -36,7 +36,7 @@ public enum AddMarginChips {
         _ position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard
     ) -> [Chip] {
         let state = position.snapshot(markPrice: markPrice, rules: rules, riskRule: riskRule).assessment.state
-        // Shown Reach Safe first, Leave Danger second (flows.md §7, v2.4); order is the only emphasis.
+        // Shown Reach Safe first, Leave Danger second; order is the only emphasis.
         var chips: [Chip] = []
         if state != .safe,
             let amount = smallest(
@@ -77,7 +77,7 @@ public enum AddMarginChips {
 }
 
 extension TicketCopy {
-    /// The second position notice (T1 and T4), count aware (v2.4): one open reads "You already have a SOL long.
+    /// The second position notice of the ticket and Review, count aware: one open reads "You already have a SOL long.
     /// This opens a second position."; two or more read "You already have 2 SOL longs. This opens another position."
     public static func secondPosition(base: String, direction: Direction, count: Int = 1) -> String {
         count >= 2
@@ -98,7 +98,7 @@ extension TicketCopy {
     }
 }
 
-/// Confirmation banners after a write that closes its sheet (flows.md §6 and §8).
+/// Confirmation banners after a write that closes its sheet.
 public enum ConfirmationBanner: Hashable, Sendable {
     case closedPart(share: Decimal, returned: Decimal)
     case fundsAdded(amount: Decimal)
@@ -106,7 +106,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
     case autoCloseSet
     case autoCloseRemoved
     case marginAdded(String)
-    /// A pending write resolved (flows.md §6 v2.5): filled confirms; rejected and not sent are outcomes.
+    /// A pending write resolved: filled confirms; rejected and not sent are outcomes.
     case pendingResolved(String, isConfirmation: Bool)
 
     /// Outcome banners (rejected, not sent) take the info glyph and hold 6 s; confirmations hold 4 s.
@@ -135,7 +135,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
     }
 }
 
-/// The Add margin preview text (flows.md §5 F and §7, v2.4): the card's two lines, then the Leverage and State
+/// The Add margin preview text: the card's two lines, then the Leverage and State
 /// rows, then Safe's rule under the card when Reach Safe is chosen.
 public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 1, `2.9% to liquidation`, never broken inside the phrase.
@@ -171,7 +171,7 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     }
 }
 
-/// The Add margin result (flows.md §5 F): the room coming back on one line,
+/// The Add margin result: the room coming back on one line,
 /// "4.3% → 6.9% to liquidation", each figure in its state's style, then the headline, the rows and the note.
 public struct AddMarginResultCopy: Hashable, Sendable {
     public let beforeFigure: String

@@ -11,7 +11,8 @@ enum OrderAnswer: String, CaseIterable {
     case unknown
 }
 
-/// T4 Review (Figma 1495:2372 and the review states), on the order flow of flows.md §6.
+/// Review (Figma 1495:2372 and the review states), the step before every order: its figures, a price that moved,
+/// the send, and an answer that may never come.
 struct ReviewSheet: View {
     let market: Market
     let rules: TradingRules
@@ -21,7 +22,7 @@ struct ReviewSheet: View {
     let answer: OrderAnswer
     let completed: (OrderOutcome) -> Void
     let close: () -> Void
-    /// The account the unknown order is handed to, so it outlives this sheet (flows.md §6 v2.5).
+    /// The account the unknown order is handed to, so it outlives this sheet.
     var session: HomeModel?
 
     @State private var state: OrderFlowState

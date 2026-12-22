@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P2 Pending order (flows.md §6 v2.5): an order not confirmed yet. The banner says it may have opened and what is
+/// Pending order: an order not confirmed yet. The banner says it may have opened and what is
 /// held; the rows say what it would be. No meter, because no position is confirmed, and no actions.
 struct PendingOrderView: View {
     let model: HomeModel

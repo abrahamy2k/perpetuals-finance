@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// An open position on its market's detail (flows.md §4): a calm text card with the result, then the distance and the
+/// An open position on its market's detail: a calm text card with the result, then the distance and the
 /// liquidation price on their own lines. The whole card opens the position.
 struct MarketPositionCard: View {
     let row: PositionRow

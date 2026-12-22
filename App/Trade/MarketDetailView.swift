@@ -175,7 +175,7 @@ struct MarketDetailView: View {
     }
 }
 
-/// History row titles, as flows.md §8 words them.
+/// History row titles: what happened, then the market.
 enum ActivityText {
     // One case per event kind: a flat switch reads better split than nested.
     // swiftlint:disable:next cyclomatic_complexity

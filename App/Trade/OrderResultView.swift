@@ -71,7 +71,7 @@ struct OrderResultView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.bottom, Spacing.s8)
         }
-        // On the grain field, as every full screen (design-system.md §18.7).
+        // On the grain field, as every full screen.
         .background { GrainField().ignoresSafeArea() }
     }
 }

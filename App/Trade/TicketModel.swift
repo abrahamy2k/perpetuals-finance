@@ -2,7 +2,7 @@ import Foundation
 import Observation
 import TradingCore
 
-/// The order ticket (T1): market or limit, the typed margin or size, the leverage, Auto close,
+/// The order ticket: market or limit, the typed margin or size, the leverage, Auto close,
 /// and what they mean.
 @MainActor
 @Observable
@@ -20,7 +20,7 @@ final class TicketModel {
     private(set) var direction: Direction
     /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
     private(set) var sideNotice: String?
-    /// The same order pending (blocked) or another in this market and side pending (warned), flows.md §6.
+    /// The same order pending (blocked) or another in this market and side pending (warned).
     var duplicate: PendingDuplicate?
     /// Follows the account, so funds added from the ticket clear its error (flow H).
     var available: Decimal
@@ -32,7 +32,7 @@ final class TicketModel {
     private(set) var mode = AmountMode.margin
     var leverage: Int
     var autoClose = AutoClose.none
-    /// Set while the limit price still holds the mark prefill: the first digit replaces it (flows.md §5 C).
+    /// Set while the limit price still holds the mark prefill: the first digit replaces it.
     private(set) var prefillSelected = false
     /// `You already have a SOL long. This opens a second position.`, when one is open.
     var secondPosition: String?
@@ -86,12 +86,12 @@ final class TicketModel {
 
     /// The line under the amount: the prompt until an amount exists, then the liquidation line.
     var line: String {
-        // Before an amount: what is available (web reference, flows.md §4 T1).
+        // Before an amount: what is available.
         if case .empty = state { return NumberFormat.dollars(available) + " available" }
         return reading.ticketLine
     }
 
-    /// One note at a time, the most pressing first (flows.md §8).
+    /// One note at a time, the most pressing first.
     var note: (text: String, isDanger: Bool)? {
         if let duplicate { return (duplicate.text, false) }
         let issues = state.issues
@@ -142,7 +142,7 @@ final class TicketModel {
     }
 
     /// Switching side keeps the amount, leverage and order type and recomputes; Auto close is cleared with a
-    /// notice, because its prices sit on the wrong side for the other direction (flows.md §5 B, v2.5).
+    /// notice, because its prices sit on the wrong side for the other direction.
     func switchSide(_ side: Direction) {
         guard side != direction else { return }
         let switched = TicketSide.switched(ticket, to: side)

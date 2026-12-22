@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// W1 Wallet (Figma 1513:3048): available, Add funds and Send (disabled at $0), the balance, and USDC activity.
+/// Wallet (Figma 1513:3048): available, Add funds and Send (disabled at $0), the balance, and USDC activity.
 struct WalletView: View {
     let model: HomeModel
     let addFunds: () -> Void
@@ -65,7 +65,7 @@ struct WalletView: View {
                     if model.account.reserved > 0 {
                         FigureRow(label: "Reserved for orders", value: NumberFormat.dollars(model.account.reserved))
                     }
-                    // Only while a pending write holds funds (flows.md §6 v2.5); equity keeps it.
+                    // Only while a pending write holds funds; equity keeps it.
                     if model.account.held > 0 {
                         FigureRow(label: PendingCopy.heldRow, value: NumberFormat.dollars(model.account.held))
                             .accessibilityIdentifier("wallet.held")
@@ -126,7 +126,7 @@ struct WalletView: View {
     }
 }
 
-/// Row / Activity, Pending (design-system.md §18.4): `Sending USDC`, `To 0x8f3C…A91e · Checking`, and the amount in
+/// Row / Activity, Pending: `Sending USDC`, `To 0x8f3C…A91e · Checking`, and the amount in
 /// text/secondary over Held or Pending.
 private struct PendingWalletRow: View {
     let item: PendingWalletItem

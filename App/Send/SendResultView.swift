@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Result / Send (Figma 1671:13349): Sent, Not sent, Rejected, Unknown, with the truth rules of
-/// flows.md §6. Only Sent shows the new available figure; only Not sent and Rejected offer Try again.
+/// Result / Send (Figma 1671:13349): Sent, Not sent, Rejected, Unknown, each saying only
+/// what is known. Only Sent shows the new available figure; only Not sent and Rejected offer Try again.
 struct SendResultView: View {
     let outcome: SendOutcome
     let quote: SendQuote
@@ -41,7 +41,7 @@ struct SendResultView: View {
                         .accessibilityHidden(true)
 
                     VStack(spacing: Spacing.s8) {
-                        // A sent amount is the display figure (flows.md §8).
+                        // A sent amount is the display figure.
                         Text(outcome.title(amount: quote.amount))
                             .textStyle(outcome == .sent ? .wideBalance : .wideCardTitle)
                             .lineLimit(2)

@@ -18,7 +18,7 @@ final class AutoCloseFormTests: XCTestCase {
         )
     }
 
-    /// DOGE after + $50 (M' $250.00, flows.md §7 v2.4): returns use the margin now, from the entry.
+    /// DOGE after + $50 (M' $250.00): returns use the margin now, from the entry.
     func testReturnUsesTheMarginNow() {
         let basis = AutoCloseBasis(
             direction: .long, referencePrice: .exact("0.2214"), leverage: 10, liquidationPrice: .exact("0.2060"),

@@ -22,7 +22,7 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
         case orderCancelled(direction: Direction, leverage: Int)
         /// USDC sent on Arbitrum to an address. The amount includes the network fee.
         case sent(to: String)
-        /// A pending write that resolved as rejected or not sent: nothing moved (flows.md §6 v2.5).
+        /// A pending write that resolved as rejected or not sent: nothing moved.
         case notCompleted(title: String)
     }
 
@@ -34,10 +34,10 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
     public let amount: Decimal
     /// When it happened. Shown as relative time ("2h ago", "1d ago"), never as a date.
     public var at: Date?
-    /// The position the event belongs to, so a position's Recent activity lists only its own events
-    /// (flows.md §5 J, v2.4). `nil` for cash and order events.
+    /// The position the event belongs to, so a position's Recent activity lists only its own events.
+    /// `nil` for cash and order events.
     public var positionID: String?
-    /// The change in available this event caused, as Wallet shows it (flows.md §8 v2.6); nil when none.
+    /// The change in available this event caused, as Wallet shows it; nil when none.
     public var cashMove: CashMove?
 
     public init(
@@ -59,7 +59,7 @@ public struct ActivityEntry: Identifiable, Hashable, Sendable {
     }
 }
 
-/// A Wallet ledger row (flows.md §8 v2.6): the amount is the change in available, the note names what is inside.
+/// A Wallet ledger row: the amount is the change in available, the note names what is inside.
 /// "Opened SOL long · −$70.18 · Incl. $0.18 fee".
 public struct CashMove: Hashable, Sendable {
     public let title: String

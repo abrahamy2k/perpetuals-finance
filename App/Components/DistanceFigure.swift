@@ -2,10 +2,10 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The DistanceMeter figure. It owns the signature rule (design-system.md §18.1): the figure takes its state's
+/// The DistanceMeter figure. It owns the signature rule: the figure takes its state's
 /// style and nothing else, Safe 125/400, Caution 106/520, Danger 88/680, stepping on `duration/step` (240 ms,
 /// ease out) once per state change; Reduce Motion snaps. Every meter surface uses this view, so a new surface
-/// inherits the rule with no screen code: the Leverage card (T2), Review (T4), Add margin (P4) and P2.
+/// inherits the rule with no screen code: the Leverage card, Review, Add margin and position detail.
 struct DistanceFigure: View {
     enum Size {
         case full
@@ -24,7 +24,7 @@ struct DistanceFigure: View {
         let axes = MeterStyle.axes(state)
         Text(text)
             // The wdth and wght axes themselves animate, as web's font-variation-settings transition does; whole
-            // font styles would only snap (design-system.md §18.1). Reduce Motion snaps.
+            // font styles would only snap. Reduce Motion snaps.
             .modifier(AxisFont(token: Self.style(.safe, size), width: Double(axes.width), weight: Double(axes.weight)))
             .foregroundStyle(color)
             .animation(reduceMotion ? nil : Self.step, value: state)

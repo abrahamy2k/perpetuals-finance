@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The Prices delayed banner (P1, P2, M1, M2): figures keep their last reading while the feed reconnects.
+/// The Prices delayed banner on positions and markets: figures keep their last reading while the feed reconnects.
 struct StaleNote: View {
     let lastUpdate: Date
 
@@ -62,7 +62,7 @@ struct ConfirmationBannerView: View {
     let text: String
     let dismiss: () -> Void
 
-    /// Rejected and not sent resolutions take the info glyph (Banner Kind=Outcome, flows.md §6 v2.5).
+    /// Rejected and not sent resolutions take the info glyph (Banner Kind=Outcome).
     var isOutcome = false
 
     var body: some View {
@@ -87,12 +87,12 @@ struct ConfirmationBannerView: View {
         .accessibilityLabel(text)
         .accessibilityHint("Dismisses")
         .accessibilityIdentifier("banner")
-        // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
+        // One announcement per confirmation: this post only; the banner is not a live region.
         .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 
-/// Notice / Inline, Neutral, no glyph (Figma 1737:11786): the second position notice on T1 and T4.
+/// Notice / Inline, Neutral, no glyph (Figma 1737:11786): the second position notice of the ticket and Review.
 struct InlineNotice: View {
     let text: String
     var identifier = "notice"
@@ -109,7 +109,7 @@ struct InlineNotice: View {
     }
 }
 
-/// Banner / Event (design-system.md §18.5): a position the system closed while the person was elsewhere. Held until
+/// Banner / Event: a position the system closed while the person was elsewhere. Held until
 /// tapped (opens the position's summary) or swiped away. Liquidated carries the Danger triangle, the only colour.
 struct EventBannerView: View {
     @Environment(\.dangerColor) private var dangerColor
@@ -161,7 +161,7 @@ struct TablerIcon: View {
     }
 }
 
-/// Banner Kind=Pending (design-system.md §18.4): the clock glyph, neutral, first in the layout.
+/// Banner Kind=Pending: the clock glyph, neutral, first in the layout.
 struct PendingBanner: View {
     let text: String
 

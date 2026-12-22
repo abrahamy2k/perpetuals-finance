@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// M1 Markets (Figma 1485:1775): search, the Gainers, Losers and highest leverage chips, and every market.
+/// Markets (Figma 1485:1775): search, the Gainers, Losers and highest leverage chips, and every market.
 struct MarketsView: View {
     let markets: [LiveMarket]
     /// What the order of Gainers and Losers goes by.

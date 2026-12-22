@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// W2 Add funds (Figma 1528:4454): presets or the keypad, simulated USDC credited instantly.
+/// Add funds (Figma 1528:4454): presets or the keypad, simulated USDC credited instantly.
 /// States: Default, Adding, Added, Limit reached, Failed.
 struct AddFundsSheet: View {
     let available: Decimal
@@ -38,7 +38,7 @@ struct AddFundsSheet: View {
         self.add = add
         self.close = close
         self.viewWallet = viewWallet
-        // No preset is selected: the primary waits for a chosen amount (flows.md §5 H).
+        // No preset is selected: the primary waits for a chosen amount.
         _input = State(initialValue: AmountInput())
     }
 

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The words of the pending lifecycle (flows.md §8, v2.5).
+/// The words of the pending lifecycle.
 public enum PendingCopy {
     public static let stillChecking = "Still checking. Do not place it again until this clears."
     public static let heldRow = "Held while checking"
@@ -39,7 +39,7 @@ public enum PendingCopy {
         }
     }
 
-    /// The status banner on P2 while a close or margin write is checked.
+    /// The status banner on a position while a close or margin write is checked.
     public static func positionBanner(_ write: PendingWrite) -> String? {
         switch write.kind {
         case .close: "Checking your close. Changes to this position are paused until it clears."
@@ -48,7 +48,8 @@ public enum PendingCopy {
         }
     }
 
-    /// P2 for an order not confirmed yet: `Checking this order. It may have opened. $70.18 is held until it clears.`
+    /// The banner of an order not confirmed yet:
+    /// `Checking this order. It may have opened. $70.18 is held until it clears.`
     public static func orderBanner(_ write: PendingWrite) -> String {
         "Checking this order. It may have opened. \(NumberFormat.dollars(write.held)) is held until it clears."
     }

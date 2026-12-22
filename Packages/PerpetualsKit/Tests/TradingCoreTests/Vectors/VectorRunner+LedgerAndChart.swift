@@ -2,7 +2,7 @@ import Foundation
 
 @testable import TradingCore
 
-/// The cash ledger, history results, the P2 chart scale and the context panel.
+/// The cash ledger, history results, the position chart's scale and the context panel.
 /// One cash ledger case: the Wallet row and available around it.
 struct CashCase {
     let move: CashMove?

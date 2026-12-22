@@ -110,7 +110,7 @@ struct RootView: View {
     private func withBanners(_ content: some View) -> some View {
         content
             // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
-            // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
+            // no heading and moves nothing. Status banners stay at the top of their screens.
             .overlay(alignment: .bottom) { banners }
             // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
             .environment(\.dangerColor, overlayDanger)

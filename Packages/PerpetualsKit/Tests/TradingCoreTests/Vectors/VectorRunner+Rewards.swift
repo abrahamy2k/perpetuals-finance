@@ -3,7 +3,7 @@ import Foundation
 @testable import TradingCore
 
 extension VectorRunner {
-    /// Rewards (flows.md §7): the four cards, then every scripted visit step by step. A step checks the balance, what
+    /// Rewards: the four cards, then every scripted visit step by step. A step checks the balance, what
     /// is reserved and held, the reward it paid, the cards paid so far and its cash rows, newest first.
     func runRewards() {
         runRewardCards(vectors["rewards"]["cards"])

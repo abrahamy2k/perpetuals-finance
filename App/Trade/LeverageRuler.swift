@@ -147,7 +147,7 @@ private struct RulerBar: View {
         let neighbour = rulerNeighbour(dx)
         let grow = lens ? rulerFalloff(dx) : 0
         // Numbers sit 4 pt under the value above; bars hang from a common top line and grow downward
-        // near the needle, so no number is ever covered (design-system.md §14.6, value to ruler 4 pt).
+        // near the needle, so no number is ever covered.
         VStack(spacing: Spacing.s8) {
             Text("\(value)")
                 .textStyle(.numericSmall)

@@ -1,6 +1,6 @@
 import XCTest
 
-/// Walks the Send USDC flow (flows.md §5 I) on the demo account and keeps a screenshot of each step.
+/// Walks the Send USDC flow on the demo account and keeps a screenshot of each step.
 final class SendFlowTests: XCTestCase {
     private let address = "0x8f3C2b7E41d09A6c5B1e2F7D3a4C9e0B5d6aA91e"
 

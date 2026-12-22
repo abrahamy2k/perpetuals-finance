@@ -9,10 +9,10 @@ struct HomeView: View {
     let perform: (HomeOverview.ActionKind) -> Void
     /// Opens a position's detail, where Add margin lives.
     let openPosition: (String) -> Void
-    /// The one risk slot: Danger, then an unseen away event, then Caution (flows.md §5 L).
+    /// The one risk slot: Danger, then an unseen away event, then Caution.
     var slot: HomeSlot?
     var feed = FeedMode.live
-    /// Prices are delayed for a market the account uses: the line says so and opens P2 (flows.md §5 M).
+    /// Prices are delayed for a market the account uses: the line says so and opens the position.
     var isDelayed = false
     var lastUpdate = Date()
     var retry: () -> Void = {}
@@ -153,7 +153,7 @@ private struct BalanceHeader: View {
                 .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
             }
             if let availableText, !isHidden {
-                // Wide/Label in text/secondary (design-system.md §17).
+                // Wide/Label in text/secondary.
                 Text(availableText)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
@@ -248,9 +248,9 @@ private struct ActionButton: View {
 
 // MARK: - Risk slot
 
-/// Home's risk line (design-system.md §17 and §18.2): Danger and Caution share one geometry, 44 pt, text in
+/// Home's risk line: Danger and Caution share one geometry, 44 pt, text in
 /// Wide/Label; Danger adds the 16 pt triangle in risk colour and the ticker in Wide/Card Title. The label names
-/// the state; the line is not a live region. While prices are delayed it says so and the whole line opens P2.
+/// the state; the line is not a live region. While prices are delayed it says so and the whole line opens the position.
 private struct SafetyLineView: View {
     @Environment(\.dangerColor) private var dangerColor
     let line: HomeOverview.SafetyLine

@@ -1,6 +1,6 @@
 import Foundation
 
-/// What a new mark does to an open position (flows.md §3 and §6): liquidation first, then the stop loss
+/// What a new mark does to an open position: liquidation first, then the stop loss
 /// and the take profit, which trigger on the mark. A triggered auto close fills at its own price.
 public enum Trigger: Hashable, Sendable {
     case liquidated(price: Decimal)
@@ -24,7 +24,7 @@ public enum Trigger: Hashable, Sendable {
     }
 }
 
-/// How a position ended, for P2's summary after it is gone.
+/// How a position ended, for the summary on its screen after it is gone.
 public struct ClosedSummary: Hashable, Sendable {
     public enum Kind: Hashable, Sendable {
         case closed
@@ -54,7 +54,7 @@ public struct ClosedSummary: Hashable, Sendable {
         }
     }
 
-    /// The summary line under the title (flows.md §8).
+    /// The summary line under the title.
     public var body: String {
         let side = direction == .long ? "long" : "short"
         let base = marketSymbol.replacingOccurrences(of: "-USD", with: "")
@@ -71,7 +71,7 @@ public struct ClosedSummary: Hashable, Sendable {
     }
 }
 
-/// Relative times for history rows, compact (flows.md v2.3): `Just now`, `12 min ago`, `2h ago`, `1d ago`, `3d ago`.
+/// Relative times for history rows, compact: `Just now`, `12 min ago`, `2h ago`, `1d ago`, `3d ago`.
 public enum RelativeTime {
     public static func text(_ at: Date, now: Date) -> String {
         let elapsed = max(0, now.timeIntervalSince(at))

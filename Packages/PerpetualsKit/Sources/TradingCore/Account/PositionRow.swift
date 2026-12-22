@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Positions list (P1): open positions riskiest first, as calm text rows.
+/// The Positions list: open positions riskiest first, as calm text rows.
 public struct PositionRow: Identifiable, Hashable, Sendable {
     public let id: String
     public let ticker: String
@@ -12,7 +12,7 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
     public let isGain: Bool?
     public let distanceText: String
     public let liquidationText: String
-    /// `at $0.2118`, the price half of line two (flows.md v2.3).
+    /// `at $0.2118`, the price half of line two.
     public let priceText: String
     public let state: RiskState
 

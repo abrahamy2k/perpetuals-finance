@@ -25,7 +25,7 @@ extension HomeModel {
     var lastUpdate: Date { prices.oldestUpdate(among: used) }
 
     /// Whether a market and side already has an open position (the second position notice).
-    /// The count aware notice for a ticket (v2.4): one open reads "a second position", two or more
+    /// The count aware notice for a ticket: one open reads "a second position", two or more
     /// "You already have 2 SOL longs. This opens another position."; nothing when none is open.
     func secondPositionNotice(_ market: Market, _ direction: Direction) -> String? {
         let open = account.openCount(symbol: market.symbol, direction: direction)

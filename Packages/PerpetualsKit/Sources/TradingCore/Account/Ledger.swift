@@ -1,6 +1,6 @@
 import Foundation
 
-/// How history rows read (flows.md §7 and §8). Positions history lists every row with its secondary
+/// How history rows read. Positions history lists every row with its secondary
 /// line; Wallet's USDC activity lists only the rows that moved available, as cash.
 public struct LedgerRow: Hashable, Sendable {
     public let title: String
@@ -45,7 +45,7 @@ extension ActivityEntry {
     }
 
     /// The row as Wallet's USDC activity shows it, or `nil` when it did not move available. The amount is the
-    /// change in available (flows.md §8 v2.6), so the rows add up to available.
+    /// change in available, so the rows add up to available.
     public var cash: LedgerRow? {
         let detail: String =
             if case .sent(let address) = kind {

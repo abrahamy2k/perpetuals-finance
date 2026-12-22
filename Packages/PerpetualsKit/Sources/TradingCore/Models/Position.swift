@@ -147,13 +147,13 @@ public struct CloseEstimate: Hashable, Sendable {
     }
 
     public let share: Decimal
-    /// What a close puts back in available, each leg in cents (flows.md §7 v2.6 cash ledger): the closed margin,
+    /// What a close puts back in available, each leg in cents: the closed margin,
     /// plus the gross result, minus the close fee. `+$134.77` for XRP ($100.00 + $35.29 − $0.52).
     public var cashBack: Decimal {
         (returnedToAvailable - netPnL).cents + grossPnL.cents - fee.cents
     }
 
-    /// The one result after fees of a close (flows.md §7 v2.6): gross − close fee − the open fee of the closed
+    /// The one result after fees of a close: gross − close fee − the open fee of the closed
     /// share, each in cents, so it is the sum of the position's cash rows. SOL 50% at $187.01: +$4.24; in full +$8.49.
     /// The Close sheet row and button, the history row and the closed summary all read this.
     public var resultAfterFees: Decimal {

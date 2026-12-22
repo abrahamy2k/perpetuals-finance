@@ -67,10 +67,10 @@ struct LedgerRowView: View {
         HStack(alignment: .top, spacing: Spacing.s8) {
             mark
             VStack(alignment: .leading, spacing: Spacing.s2) {
-                // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
+                // The event word comes first and is never truncated; it wraps if needed.
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
+                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut.
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     HStack(spacing: 0) {
                         // The market name truncates first; the leverage and the time always stay whole.

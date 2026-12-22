@@ -47,7 +47,7 @@ public struct LeverageReading: Hashable, Sendable {
         "Liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
     }
 
-    /// The ticket's line, one phrase so it stays one line at every demo price (flows.md v2.3):
+    /// The ticket's line, one phrase so it stays one line at every demo price:
     /// `19.5% to liquidation at $150.55`.
     public var ticketLine: String {
         "\(distanceText) to liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
@@ -105,7 +105,7 @@ public struct LeverageChip: Hashable, Sendable, Identifiable {
 public enum TicketCopy {
     public static let enterAmount = "Enter an amount to see the liquidation price."
 
-    /// The error line for the first issue, as flows.md §8 words it.
+    /// The error line for the first issue: what is wrong and the figure that fixes it.
     public static func message(for issue: TicketIssue) -> String {
         switch issue {
         case .aboveAvailable(let available):
@@ -141,7 +141,7 @@ public enum TradeDemo {
     /// How many markets the picker's Top movers list shows.
     public static let moversCount = 4
 
-    /// The picker's Top movers (flows.md §2): the markets that moved most in 24 hours either way, largest absolute
+    /// The picker's Top movers: the markets that moved most in 24 hours either way, largest absolute
     /// change first, ties in listing order, leaving out the recent ones and markets with no change. Web shares it.
     public static func topMovers(
         _ markets: [(ticker: String, change: Decimal?)], excluding recent: [String], count: Int = moversCount

@@ -110,7 +110,7 @@ public struct SendQuote: Hashable, Sendable {
     }
 }
 
-/// How a send ended, with the truth rules of flows.md §6: "Nothing was charged" only when that is known.
+/// How a send ended, saying only what is known: "Nothing was charged" only when that is known.
 public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
     case sent
     case notSent

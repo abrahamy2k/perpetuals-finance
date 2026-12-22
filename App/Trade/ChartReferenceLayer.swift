@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// What the P2 chart reads against: the core's scale, the entry and the liquidation price.
+/// What a position's chart reads against: the core's scale, the entry and the liquidation price.
 struct ChartReferences: Equatable {
     let scale: ChartScale
     let entry: Decimal
@@ -28,7 +28,7 @@ struct ChartReferences: Equatable {
     }
 }
 
-/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label (design-system.md §19.3).
+/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label.
 /// No new colour: only the liquidation in Danger takes risk/danger.
 struct ChartReferenceLayer: View {
     @Environment(\.dangerColor) private var dangerColor
