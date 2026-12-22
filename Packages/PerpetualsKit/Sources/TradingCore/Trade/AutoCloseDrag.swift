@@ -26,6 +26,12 @@ public enum AutoCloseDrag {
         case current
     }
 
+    /// What was asked of a line last, as a return. Where it stops, and why, is worked out at the price of now.
+    public struct Ask: Hashable, Sendable {
+        public let side: AutoCloseSide
+        let target: Double
+    }
+
     public struct Stop: Hashable, Sendable {
         public let step: Int
         /// Set when the finger asks for more than the rules allow, with what they say.
@@ -71,16 +77,16 @@ public enum AutoCloseDrag {
         Int((target / returnStep.asDouble + 0.5).rounded(.down))
     }
 
-    /// The step for a return under the finger, held inside the range, and why it was held.
-    public static func stop(
-        _ side: AutoCloseSide, at target: Double, _ basis: AutoCloseBasis, in range: ClosedRange<Int>
-    ) -> Stop {
-        held(side, wanted: step(nearest: target), basis, in: range)
+    /// Where a line stops, held inside its range, and why it was held. Nothing when no step fits.
+    public static func stop(_ ask: Ask, _ basis: AutoCloseBasis) -> Stop? {
+        range(ask.side, basis).map { stop(ask.side, at: ask.target, basis, in: $0) }
     }
 
-    static func held(
-        _ side: AutoCloseSide, wanted: Int, _ basis: AutoCloseBasis, in range: ClosedRange<Int>
+    /// The step for a return under the finger, held inside the range, and why it was held.
+    static func stop(
+        _ side: AutoCloseSide, at target: Double, _ basis: AutoCloseBasis, in range: ClosedRange<Int>
     ) -> Stop {
+        let wanted = step(nearest: target)
         let step = min(range.upperBound, max(range.lowerBound, wanted))
         // Inside the range, or a take profit at the top of the scale: a higher one is typed.
         if wanted == step || (side == .takeProfit && wanted > step) {
@@ -100,24 +106,29 @@ public enum AutoCloseDrag {
             ? min(range.upperBound, max(2, range.lowerBound + 2)) : max(range.lowerBound, min(-2, range.upperBound - 2))
     }
 
+    /// Said when a stop has no step to rest on, as close to liquidation.
+    public static let noStep = "No 5% step fits a stop loss here. Type its price."
+
     /// One adjustment, as VoiceOver asks for it: up is a higher return. It goes to the next step whose price is another
     /// price, since at high leverage several steps can round to the same one. A line that is not set takes the step it
     /// waits on.
     public static func adjusted(
         _ side: AutoCloseSide, from value: Decimal?, up: Bool, _ basis: AutoCloseBasis, in range: ClosedRange<Int>
-    ) -> Stop {
-        guard let value else { return held(side, wanted: restStep(side, in: range), basis, in: range) }
+    ) -> Ask {
+        guard let value else { return ask(side, step: restStep(side, in: range)) }
         let from = steps(at: value, basis)
+        func isPast(_ step: Int) -> Bool {
+            let at = steps(at: price(atStep: step, basis), basis)
+            return up ? at > from : at < from
+        }
         let move = up ? 1 : -1
         var step = Int(from.rounded(up ? .down : .up)) + move
-        while range.contains(step + move),
-            !(up
-                ? steps(at: price(atStep: step, basis), basis) > from
-                : steps(at: price(atStep: step, basis), basis) < from)
-        {
-            step += move
-        }
-        return held(side, wanted: step, basis, in: range)
+        while up ? step < range.upperBound : step > range.lowerBound, !isPast(step) { step += move }
+        return ask(side, step: step)
+    }
+
+    private static func ask(_ side: AutoCloseSide, step: Int) -> Ask {
+        Ask(side: side, target: Double(step) * returnStep.asDouble)
     }
 }
 
@@ -135,26 +146,31 @@ public struct AutoCloseGrip: Hashable, Sendable {
     }
 
     /// The finger has moved by this much return since it landed. Nothing while the line has not left where it was.
-    public mutating func move(by change: Double, _ basis: AutoCloseBasis) -> AutoCloseDrag.Stop? {
+    public mutating func move(by change: Double) -> AutoCloseDrag.Ask? {
         let target = start + change
         if !hasMoved, AutoCloseDrag.step(nearest: target) == AutoCloseDrag.step(nearest: start) { return nil }
         hasMoved = true
-        guard let range = AutoCloseDrag.range(side, basis) else { return nil }
-        return AutoCloseDrag.stop(side, at: target, basis, in: range)
+        return AutoCloseDrag.Ask(side: side, target: target)
     }
 }
 
 /// The still scale the lines move on: from liquidation, with room for its label, to the top step. Heights are shares of
 /// the plot, 0 at its top. On a short the winning side is down, as the price is.
 public struct AutoCloseScale: Hashable, Sendable {
+    /// A typed take profit past this return waits at the top edge, so it does not flatten the rest.
+    private static let typedTop = 3.0
+
     private let best: Double
     private let worst: Double
     private let isLong: Bool
     private let base: Double
     private let leverage: Double
 
-    public init(_ basis: AutoCloseBasis) {
-        best = AutoCloseDrag.returnStep.asDouble * Double(AutoCloseDrag.topStep(basis)) + 0.1
+    public init(_ basis: AutoCloseBasis, takeProfit: Decimal? = nil) {
+        let top = AutoCloseDrag.returnStep.asDouble * Double(AutoCloseDrag.topStep(basis))
+        let typed = takeProfit.map { AutoCloseForm.returnOnMargin(atPrice: $0, basis).asDouble } ?? 0
+        // Room past the highest return for the whole grip, and past liquidation for its label.
+        best = max(top, min(Self.typedTop, typed)) + 0.15
         worst = AutoCloseForm.returnOnMargin(atPrice: basis.liquidationPrice, basis).asDouble - 0.22
         isLong = basis.direction == .long
         base = basis.returnBase.asDouble

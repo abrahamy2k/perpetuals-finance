@@ -93,7 +93,8 @@ final class AutoCloseDragTests: XCTestCase {
         XCTAssertNil(AutoCloseDrag.range(.stopLoss, last))
         XCTAssertNotNil(AutoCloseDrag.range(.takeProfit, last))
         var grip = AutoCloseGrip(side: .stopLoss, start: -0.9)
-        XCTAssertNil(grip.move(by: 0.3, last))
+        let ask = try XCTUnwrap(grip.move(by: 0.3))
+        XCTAssertNil(AutoCloseDrag.stop(ask, last))
     }
 
     /// Past +100% there is still a take profit to set, on a scale that moves in jumps.
@@ -165,11 +166,23 @@ final class AutoCloseDragTests: XCTestCase {
         let sol = try basis(0)
         // A typed stop at -27% stays there while the finger stays near it.
         var grip = AutoCloseGrip(side: .stopLoss, start: -0.27)
-        XCTAssertNil(grip.move(by: 0, sol))
-        XCTAssertNil(grip.move(by: 0.02, sol))
-        XCTAssertEqual(grip.move(by: 0.05, sol)?.step, -4)
+        XCTAssertNil(grip.move(by: 0))
+        XCTAssertNil(grip.move(by: 0.02))
+        XCTAssertEqual(grip.move(by: 0.05).flatMap { AutoCloseDrag.stop($0, sol) }?.step, -4)
         // Once it has moved, the step it came from is a step like the others.
-        XCTAssertEqual(grip.move(by: 0, sol)?.step, -5)
+        XCTAssertEqual(grip.move(by: 0).flatMap { AutoCloseDrag.stop($0, sol) }?.step, -5)
+    }
+
+    /// What was asked last is answered again at the price of now, so the reason never names an old price.
+    func testTheReasonFollowsThePrice() throws {
+        var grip = AutoCloseGrip(side: .stopLoss, start: -0.25)
+        let ask = try XCTUnwrap(grip.move(by: 1))
+        let first = AutoCloseDrag.stop(ask, try basis(0))
+        XCTAssertEqual(first?.against, .current)
+        XCTAssertEqual(first?.reason?.contains("$187.01"), true)
+        let later = AutoCloseDrag.stop(ask, try basis(0, mark: .exact("190.40")))
+        XCTAssertEqual(later?.reason?.contains("$190.40"), true)
+        XCTAssertEqual(later?.step, 4)
     }
 
     func testTheScaleStaysStillAndHoldsWhatIsOffIt() throws {
@@ -179,6 +192,13 @@ final class AutoCloseDragTests: XCTestCase {
         for value in stride(from: -0.8, through: 1, by: 0.2) {
             XCTAssertEqual(scale.returnValue(atShare: scale.share(ofReturn: value)), value, accuracy: 1e-9)
         }
+        // A typed take profit past the top makes room for itself, up to +300%.
+        let typed = AutoCloseDrag.price(atStep: 30, sol)
+        XCTAssertGreaterThan(AutoCloseScale(sol, takeProfit: typed).share(ofPrice: typed), 0)
+        XCTAssertEqual(scale, AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 10, sol)))
+        XCTAssertEqual(
+            AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 80, sol)),
+            AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 90, sol)))
         XCTAssertEqual(scale.share(ofReturn: 9), 0)
         XCTAssertEqual(scale.share(ofReturn: -9), 1)
         XCTAssertEqual(scale.share(ofPrice: Decimal.exact("200.64")), scale.share(ofReturn: 0.5), accuracy: 1e-9)
@@ -188,7 +208,8 @@ final class AutoCloseDragTests: XCTestCase {
         let sol = try basis(0)
         let stop = try XCTUnwrap(AutoCloseDrag.range(.stopLoss, sol))
         func next(_ value: Decimal?, up: Bool) -> AutoCloseDrag.Stop {
-            AutoCloseDrag.adjusted(.stopLoss, from: value, up: up, sol, in: stop)
+            let ask = AutoCloseDrag.adjusted(.stopLoss, from: value, up: up, sol, in: stop)
+            return AutoCloseDrag.stop(.stopLoss, at: ask.target, sol, in: stop)
         }
         XCTAssertEqual(next(nil, up: true).step, -2)
         // $172.55 is -27% on the margin.
@@ -212,8 +233,8 @@ final class AutoCloseDragTests: XCTestCase {
         var price = AutoCloseDrag.price(atStep: take.lowerBound, xrp)
         var seen = [price]
         while seen.count < 40 {
-            let stop = AutoCloseDrag.adjusted(.takeProfit, from: price, up: true, xrp, in: take)
-            let next = AutoCloseDrag.price(atStep: stop.step, xrp)
+            let ask = AutoCloseDrag.adjusted(.takeProfit, from: price, up: true, xrp, in: take)
+            let next = AutoCloseDrag.price(atStep: try XCTUnwrap(AutoCloseDrag.stop(ask, xrp)).step, xrp)
             if next == price { break }
             price = next
             seen.append(price)

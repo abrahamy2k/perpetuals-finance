@@ -89,6 +89,9 @@ struct AutoCloseBackdrop: View {
 struct AutoCloseLine: View {
     let side: AutoCloseSide
     let isSet: Bool
+    /// The price has gone past it: it is quieter and says no figure, since its field says why.
+    let isRefused: Bool
+    let hasGrip: Bool
     /// `+$52.51`, an estimate before fees.
     let result: String?
     let isHeld: Bool
@@ -100,9 +103,9 @@ struct AutoCloseLine: View {
 
     var body: some View {
         ZStack(alignment: .trailing) {
-            if isSet { Rectangle().fill(Color.textPrimary).frame(width: width, height: 1) }
+            if isSet { Rectangle().fill(Color.textPrimary).opacity(isRefused ? 0.6 : 1).frame(width: width, height: 1) }
             label.offset(x: -AutoCloseChart.grips, y: labelAbove ? -11 : 11)
-            grip.padding(.trailing, Spacing.s12)
+            if hasGrip { grip.padding(.trailing, Spacing.s12) }
         }
         .frame(width: width, height: 44, alignment: .trailing)
         .offset(y: y - 22)
@@ -116,7 +119,7 @@ struct AutoCloseLine: View {
             if isSet, let result { Text(result) }
         }
         .textStyle(.wideCaption)
-        .foregroundStyle(isSet ? Color.textPrimary : Color.textSecondaryStrong)
+        .foregroundStyle(isSet && !isRefused ? Color.textPrimary : Color.textSecondaryStrong)
         .amountLine()
         .padding(.leading, 6)
         .background(Color.bgRaised.opacity(0.9))

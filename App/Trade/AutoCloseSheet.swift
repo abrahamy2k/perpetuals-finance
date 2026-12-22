@@ -27,8 +27,8 @@ struct AutoCloseSheet: View {
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
     @State private var active = Field(side: .takeProfit, source: .price)
     @State private var typing: Bool
-    /// Why a dragged line does not go further.
-    @State private var stop: AutoCloseDrag.Stop?
+    /// What a finger asked of a line last.
+    @State private var asked: AutoCloseDrag.Ask?
     @Environment(\.pricesStale) private var stale
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -122,7 +122,7 @@ struct AutoCloseSheet: View {
         if chart != nil {
             TextLink(title: typing ? "Chart" : "Type", identifier: "autoClose.mode") {
                 typing.toggle()
-                stop = nil
+                asked = nil
             }
             .dynamicTypeSize(...DynamicTypeSize.xxLarge)
         }
@@ -130,7 +130,10 @@ struct AutoCloseSheet: View {
 
     @ViewBuilder private var entry: some View {
         if let chart, !typing {
-            AutoCloseChart(basis: basis, values: shownPrices, source: chart, stop: $stop) { side, step in
+            AutoCloseChart(
+                basis: basis, values: shownPrices, source: chart, refused: refused, asked: $asked,
+                reason: asked.flatMap { dragReason($0.side) } ?? dragReason(.stopLoss)
+            ) { side, step in
                 inputs[side] = Self.typed(AutoCloseDrag.price(atStep: step, basis))
                 active = Field(side: side, source: .price)
             }
@@ -138,6 +141,17 @@ struct AutoCloseSheet: View {
         } else {
             Keypad(identifier: "autoClose.key", press: press)
         }
+    }
+
+    private var refused: Set<Side> { Set(Side.allCases.filter { error($0) != nil }) }
+
+    /// Why a dragged line went no further, at the price of now, or that a stop has no step to rest on.
+    private func dragReason(_ side: Side) -> String? {
+        guard chart != nil, !typing else { return nil }
+        if let asked, asked.side == side, error(side) == nil, let reason = AutoCloseDrag.stop(asked, basis)?.reason {
+            return reason
+        }
+        return side == .stopLoss && AutoCloseDrag.range(side, basis) == nil ? AutoCloseDrag.noStep : nil
     }
 
     private var shownPrices: [Side: Decimal] {
@@ -163,14 +177,14 @@ struct AutoCloseSheet: View {
         input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
         inputs[side] = (.returnOnMargin, input)
         active = Field(side: side, source: .returnOnMargin)
-        stop = nil
+        asked = nil
     }
 
     private func section(_ side: Side, title: String, chips: [Decimal]) -> some View {
         let values = read(side)
         // At the largest text sizes the reason a line stopped is read here, where it fits.
         let error = error(side)
-        let note = error ?? (typeSize.isAccessibilitySize && active.side == side ? stop?.reason : nil)
+        let note = error ?? (typeSize.isAccessibilitySize ? dragReason(side) : nil)
         let result = values.price.flatMap { note == nil ? AutoCloseForm.result(at: $0, basis) : nil }
         return VStack(alignment: .leading, spacing: Spacing.s8) {
             HStack(alignment: .firstTextBaseline) {
@@ -245,7 +259,7 @@ struct AutoCloseSheet: View {
             Button {
                 active = field
                 typing = true
-                stop = nil
+                asked = nil
             } label: {
                 Text(text.isEmpty ? (field.source == .price ? "$0.00" : "0%") : text)
                     .textStyle(.wideLabel)
