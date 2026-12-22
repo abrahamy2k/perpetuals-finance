@@ -26,7 +26,7 @@ struct PendingRowView: View {
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .quietGroup()
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)

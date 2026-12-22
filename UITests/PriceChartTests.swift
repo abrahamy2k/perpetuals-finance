@@ -78,7 +78,8 @@ final class PriceChartTests: XCTestCase {
         keepScreenshot(named: "chart-ax5")
     }
 
-    /// A tap on the chart shows the price at that point, with its change and its time, then the price of now comes back.
+    /// A tap on the chart shows the price at that point, with its change and its time, then the
+    /// price of now comes back.
     @MainActor
     func testReadingTheMarketChart() {
         let app = launch()

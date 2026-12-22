@@ -140,6 +140,11 @@ extension TextStyleToken {
         size: 44, lineHeight: 52, width: 125, weight: 480,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
+    /// The distance at the head of a position's card: Wide/Balance's axes at the size of a level one title.
+    public static let wideFigure = TextStyleToken(
+        size: 28, lineHeight: 32, width: 125, weight: 480, trackingPercent: -1,
+        usesTabularFigures: true, relativeTo: .title, maximumSize: 64
+    )
     public static let wideLabel = TextStyleToken(
         size: 14, lineHeight: 18, width: 125, weight: 450, trackingPercent: 0.15 / 14 * 100,
         relativeTo: .subheadline, maximumSize: 34

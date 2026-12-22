@@ -9,6 +9,13 @@ final class PositionsFlowTests: XCTestCase {
         let sol = app.buttons["positions.row.SOL"]
         XCTAssertTrue(sol.waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["positions.row.DOGE"].exists)
+        // The riskiest leads as a card with its liquidation price; Safe rows leave the price to the detail.
+        let doge = app.buttons["positions.row.DOGE"]
+        XCTAssertLessThan(doge.frame.maxY, sol.frame.minY)
+        XCTAssertGreaterThan(doge.frame.height, sol.frame.height)
+        XCTAssertTrue(sol.label.contains("21.4%"), sol.label)
+        XCTAssertFalse(sol.label.contains("$146.84"), sol.label)
+        XCTAssertTrue(doge.label.contains("$0.2118"), doge.label)
         keepScreenshot(named: "positions-1-list")
         sol.tap()
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
@@ -20,6 +27,17 @@ final class PositionsFlowTests: XCTestCase {
         keepScreenshot(named: "positions-3-close-50")
         confirm.tap()
         XCTAssertTrue(element(containing: "$35.00", in: app).waitForExistence(timeout: 5))
+    }
+
+    /// Danger leads with its triangle and colour, on the same card.
+    @MainActor
+    func testDangerCardLeadsTheList() {
+        let app = launch(state: "danger")
+        app.buttons["Positions"].tap()
+        let doge = app.buttons["positions.row.DOGE"]
+        XCTAssertTrue(doge.waitForExistence(timeout: 5))
+        XCTAssertTrue(doge.label.contains("Danger"), doge.label)
+        keepScreenshot(named: "positions-danger-card")
     }
 
     @MainActor
@@ -83,10 +101,10 @@ final class PositionsFlowTests: XCTestCase {
     }
 
     @MainActor
-    private func launch() -> XCUIApplication {
+    private func launch(state: String = "standard") -> XCUIApplication {
         continueAfterFailure = false
         let app = XCUIApplication()
-        app.launchArguments = ["-home-state", "standard"]
+        app.launchArguments = ["-home-state", state]
         app.launch()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
         return app
