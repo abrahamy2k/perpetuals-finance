@@ -1,5 +1,5 @@
 #!/bin/sh
-# The iOS delta round on a Mac, the same steps as the CI macOS job, for when GitHub Actions cannot run.
+# Everything on a Mac, the same steps as the CI macOS job, for when GitHub Actions cannot run.
 # Needs Xcode 26.6 (iOS 26 SDK) and XcodeGen 2.49.1 on the PATH. Writes everything to ./delta-round/.
 #
 #   scripts/mac-delta-round.sh            build, every test, the accessibility audit, the captures
