@@ -44,6 +44,7 @@ struct MarketDetailView: View {
                 .padding(.bottom, Spacing.s24)
             }
             .scrollIndicators(.hidden)
+            .topScrollEdge()
             .bannerScrollSpace()
 
             if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }

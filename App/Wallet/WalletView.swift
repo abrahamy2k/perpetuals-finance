@@ -108,6 +108,7 @@ struct WalletView: View {
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
+        .topScrollEdge()
         .bannerScrollSpace()
     }
 

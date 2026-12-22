@@ -70,6 +70,7 @@ struct HomeView: View {
             .background(alignment: .top) { HomeBackground() }
         }
         .scrollIndicators(.hidden)
+        .topScrollEdge()
         .bannerScrollSpace()
     }
 }
@@ -279,6 +280,8 @@ private struct SafetyLineView: View {
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)
         .padding(.vertical, Spacing.s4)
+        // Stacked at accessibility sizes, the card would hug its text: it fills the column, as the delayed card does.
+        .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.safetyLine")

@@ -120,6 +120,7 @@ struct PositionsView: View {
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
+        .topScrollEdge()
         .bannerScrollSpace()
     }
 
@@ -324,11 +325,11 @@ struct LedgerRowView: View {
     var usesRowDetail = false
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.s12) {
+        HStack(alignment: .top, spacing: Spacing.s8) {
             if let symbol {
                 CoinMark(ticker: base(symbol))
             } else {
-                // Cash rows lead with the USDC mark, the only collateral (brief 17 item 19).
+                // Cash rows lead with the USDC mark, the only collateral.
                 CoinMark(ticker: "USDC")
             }
             VStack(alignment: .leading, spacing: Spacing.s2) {
@@ -351,8 +352,10 @@ struct LedgerRowView: View {
                     .foregroundStyle(Color.textSecondary)
                 }
             }
+            // The text takes all the room up to 8 pt from the value, so "ETH-USD 10X · 1d ago" stays whole at 402 pt.
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.leading, Spacing.s4)
             .layoutPriority(1)
-            Spacer(minLength: Spacing.s8)
             VStack(alignment: .trailing, spacing: Spacing.s2) {
                 Text(row.value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
                 if let note = row.note {

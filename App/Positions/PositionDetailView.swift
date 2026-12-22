@@ -135,6 +135,7 @@ struct PositionDetailView: View {
                 .padding(.bottom, Spacing.s24)
             }
             .scrollIndicators(.hidden)
+            .topScrollEdge()
             .bannerScrollSpace()
             actionBar
         }
