@@ -94,8 +94,8 @@ public struct VenueMarginRule: Hashable, Codable, Sendable {
             let cushion = (margin + deduction) / size
             let price: Decimal
             switch direction {
-            case .long: price = max(entryPrice * (1 - cushion) / (1 - rate), 0)
-            case .short: price = entryPrice * (1 + cushion) / (1 + rate)
+            case .long: price = max(Decimal.settled(entryPrice * (1 - cushion) / (1 - rate)), 0)
+            case .short: price = Decimal.settled(entryPrice * (1 + cushion) / (1 + rate))
             }
             let candidate = VenueLiquidation(
                 price: price, tierIndex: index, maintenanceRate: rate, deduction: deduction

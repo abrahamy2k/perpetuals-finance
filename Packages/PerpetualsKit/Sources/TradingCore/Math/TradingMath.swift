@@ -37,8 +37,8 @@ public enum TradingMath {
         guard size > 0 else { return 0 }
         let move = margin / size - maintenanceMarginRate
         switch direction {
-        case .long: return entryPrice * (1 - move)
-        case .short: return entryPrice * (1 + move)
+        case .long: return Decimal.settled(entryPrice * (1 - move))
+        case .short: return Decimal.settled(entryPrice * (1 + move))
         }
     }
 
@@ -149,7 +149,7 @@ public enum TradingMath {
         guard markPrice > 0,
             !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
         else { return 0 }
-        return abs(markPrice - liquidationPrice) / markPrice
+        return Decimal.settled(abs(markPrice - liquidationPrice) / markPrice)
     }
 
     /// Share of the loss allowance not yet used: `|K − Liq| ÷ |P − Liq|`.
@@ -165,7 +165,7 @@ public enum TradingMath {
         guard allowance > 0,
             !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
         else { return 0 }
-        return min(1, abs(markPrice - liquidationPrice) / allowance)
+        return min(1, Decimal.settled(abs(markPrice - liquidationPrice) / allowance))
     }
 
     /// Fee on a fill: `f × notional`. The notional is the size on open, quantity times exit price on close.

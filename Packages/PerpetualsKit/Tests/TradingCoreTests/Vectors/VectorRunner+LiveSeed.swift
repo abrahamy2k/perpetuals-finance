@@ -183,22 +183,11 @@ extension VectorRunner {
         }
         let expected = item["expected"]
         expect(readings.map { name($0.state) }, expected["states"].array.map(\.text), "\(id) states")
-        let distances = expected["distances"].array.map(\.text)
-        expect(distances.count, maximum, "\(id) count")
-        for (reading, want) in zip(readings, distances) {
-            expect(shown(reading, as: want), want, "\(id) distance at \(reading.leverage)X")
-        }
-        expect(readings.last.map { shown($0, as: distances.last) }, expected["atMaximum"].string, "\(id) maximum")
+        expect(readings.map(\.distanceText), expected["distances"].array.map(\.text), "\(id) distances")
+        expect(readings.last?.distanceText, expected["atMaximum"].string, "\(id) at the maximum")
         if let atFive = expected["at5X"].string { expect(readings[4].distanceText, atFive, "\(id) at 5X") }
         expect(readings.first { $0.state != .safe }?.leverage, expected["cautionFrom"].int, "\(id) Caution from")
         expect(readings.first { $0.state == .danger }?.leverage, expected["dangerFrom"].int, "\(id) Danger from")
-    }
-
-    /// The distance as shown. 3X under a maximum of 3X is exactly 20% from liquidation; in 38 digits of a rate that
-    /// never ends it lands on either side of the step, so a value within 1e-30 of a step may read as either.
-    private func shown(_ reading: LeverageReading, as wanted: String?) -> String {
-        let below = NumberFormat.riskPercent(reading.distance - .exact("0.000000000000000000000000000001"))
-        return below == wanted ? below : reading.distanceText
     }
 
     private func runVenueAddMargin(_ item: JSON) {

@@ -94,7 +94,7 @@ public struct TradingRules: Hashable, Codable, Sendable {
             return TradingMath.moveToLiquidation(leverage: leverage, maintenanceMarginRate: rate)
         case .venueIsolated(let rule):
             let rate = rule.baseMaintenanceRate
-            return max((1 / Decimal(leverage) - rate) / (1 + rate), 0)
+            return max(Decimal.settled((1 / Decimal(leverage) - rate) / (1 + rate)), 0)
         }
     }
 }
