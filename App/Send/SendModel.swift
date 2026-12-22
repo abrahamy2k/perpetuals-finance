@@ -16,8 +16,11 @@ final class SendModel: Identifiable {
     private(set) var input = AmountInput()
     var addressText = ""
     private(set) var isSending = false
+    private var hasEnded = false
 
-    let available: Decimal
+    /// The account's balance now: it keeps moving behind the sheet.
+    var available: Decimal { balance() }
+    @ObservationIgnored private let balance: () -> Decimal
     /// The account's check for a send still being checked: same amount to the same address is blocked (flows.md §6).
     @ObservationIgnored var pendingDuplicate: (Decimal, ArbitrumAddress) -> String? = { _, _ in nil }
 
@@ -30,8 +33,9 @@ final class SendModel: Identifiable {
     private let outcome: SendOutcome
     private let sendingDelay: Duration
 
-    init(available: Decimal, outcome: SendOutcome = .sent, sendingDelay: Duration = .milliseconds(900)) {
-        self.available = available
+    init(available: @escaping () -> Decimal, outcome: SendOutcome = .sent, sendingDelay: Duration = .milliseconds(900))
+    {
+        balance = available
         self.outcome = outcome
         self.sendingDelay = sendingDelay
     }
@@ -52,10 +56,15 @@ final class SendModel: Identifiable {
         .evaluate(addressText)
     }
 
+    /// The figures on Review. They stay when the balance falls below them; `canSend` then turns Send off.
     var quote: SendQuote? {
-        guard amountState.canContinue, let amount = input.value, let address = addressState.address else { return nil }
+        guard let amount = input.value, amount > 0, let address = addressState.address else { return nil }
         return SendQuote(amount: amount, available: available, address: address)
     }
+
+    /// False when the balance no longer covers the send. Once it has ended the balance includes it, so the closing
+    /// sheet does not read as short.
+    var canSend: Bool { hasEnded || amountState.canContinue }
 
     func press(_ key: AmountInput.Key) {
         input.press(key)
@@ -83,10 +92,11 @@ final class SendModel: Identifiable {
     }
 
     func send() async -> SendOutcome? {
-        guard quote != nil, !isSending else { return nil }
+        guard quote != nil, canSend, !isSending else { return nil }
         isSending = true
         try? await Task.sleep(for: sendingDelay)
         isSending = false
+        hasEnded = true
         return outcome
     }
 }

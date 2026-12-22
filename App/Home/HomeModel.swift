@@ -274,15 +274,20 @@ final class HomeModel {
         banner = nil
     }
 
-    func addFunds(_ amount: Decimal) {
-        account.addFunds(amount)
+    /// False when the balance rose meanwhile and the amount would pass the cap: nothing is added.
+    func addFunds(_ amount: Decimal) -> Bool {
+        guard account.addFunds(amount) else { return false }
         refresh()
         show(.fundsAdded(amount: amount))
+        return true
     }
 
-    func apply(_ quote: SendQuote) {
-        account.apply(quote)
+    /// Ends a send against the balance now. An unknown one is held in the account and shows in Wallet as Pending.
+    func settle(_ outcome: SendOutcome, _ quote: SendQuote) -> SendOutcome {
+        let settled = account.settle(outcome, quote)
         refresh()
+        if settled == .unknown { beginPending(.send(quote)) }
+        return settled
     }
 
     /// How the simulated venue answers writes that close their sheet or dialog (`-order-answer`).
@@ -315,10 +320,10 @@ final class HomeModel {
         return estimate
     }
 
-    /// Adds margin. The Add margin sheet shows its own result, so it asks for no banner.
+    /// Adds margin; nil when the account could not. The sheet shows its own result, so it asks for no banner.
     @discardableResult
     func addMargin(positionID: String, amount: Decimal, announce: Bool = true) -> PositionSnapshot? {
-        account.addMargin(positionID: positionID, amount: amount)
+        guard account.addMargin(positionID: positionID, amount: amount) else { return nil }
         refresh()
         guard announce else { return snapshot(positionID) }
         if let snapshot = snapshot(positionID) {

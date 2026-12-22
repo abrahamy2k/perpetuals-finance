@@ -67,7 +67,11 @@ struct AddMarginSheet: View {
 
     private func apply(_ amount: Decimal) {
         let before = position.snapshot(markPrice: markPrice, rules: DemoData.rules)
-        guard let after = confirm(amount) else { return }
+        guard let after = confirm(amount) else {
+            // The balance moved while it was sent: back to the form, which says what is available now.
+            write = nil
+            return
+        }
         withAnimation(.easeOut(duration: 0.36)) {
             added = AddedMargin(amount: amount, before: before, after: after)
         }

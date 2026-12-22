@@ -100,6 +100,26 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "home-zero-balance")
     }
 
+    /// SOL's take profit fills while Send is open ($104.81 back). The sheet follows the balance, and the send takes
+    /// $251.00 from it as it is, so the money that arrived stays.
+    @MainActor
+    func testMoneyThatArrivesWhileSendIsOpenStays() {
+        let app = launch(extra: ["-fixture-move", "SOL=201"])
+        openSend(in: app)
+        let available = app.staticTexts["send.available"]
+        let end = Date().addingTimeInterval(20)
+        while available.label != "$2,054.95 available", Date() < end { usleep(200_000) }
+        XCTAssertEqual(available.label, "$2,054.95 available")
+        fillToReview(in: app)
+        app.buttons["send.submit"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["$1,803.95"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "send-sent-after-fill")
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.staticTexts["home.available"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["home.available"].label, "$1,803.95 available")
+    }
+
     // MARK: Helpers
 
     @MainActor
@@ -126,6 +146,11 @@ final class SendFlowTests: XCTestCase {
     @MainActor
     private func walkToReview(in app: XCUIApplication) {
         openSend(in: app)
+        fillToReview(in: app)
+    }
+
+    @MainActor
+    private func fillToReview(in app: XCUIApplication) {
         type("250", in: app)
         app.buttons["Continue"].tap()
         let field =

@@ -151,7 +151,7 @@ extension DemoAccount {
             case .cancel(let orderID, _):
                 cancel(orderID: orderID)
             case .send(let quote):
-                sendConfirmed(quote)
+                apply(quote)
             case .addFunds(let amount):
                 credit(amount)
             }
@@ -358,12 +358,6 @@ public struct PendingWalletItem: Hashable, Sendable {
 }
 
 extension DemoAccount {
-    /// A send confirmed after a delay: amount and fee leave available now, whatever moved meanwhile.
-    mutating func sendConfirmed(_ quote: SendQuote) {
-        available -= quote.total.cents
-        record(.sent(to: quote.address.text), symbol: nil, amount: -quote.total)
-    }
-
     /// The history row of a write that did not go through: nothing moved.
     mutating func recordNotCompleted(_ write: PendingWrite, outcome: PendingOutcome) {
         let symbol: String? =

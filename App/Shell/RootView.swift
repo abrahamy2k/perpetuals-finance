@@ -104,6 +104,7 @@ struct RootView: View {
                 SendResultView(
                     outcome: result.outcome,
                     quote: result.quote,
+                    available: model.account.available,
                     done: { self.result = nil },
                     primary: { primary(for: result) }
                 )
@@ -113,8 +114,7 @@ struct RootView: View {
                     available: model.account.available,
                     fails: configuration.addFundsFails,
                     add: { amount in
-                        model.addFunds(amount)
-                        addingFunds = false
+                        if model.addFunds(amount) { addingFunds = false }
                     },
                     close: { addingFunds = false },
                     viewWallet: showWallet,
@@ -288,7 +288,7 @@ struct RootView: View {
 
     /// A Send flow that knows the account's pending sends, so the same send is blocked while one is checked.
     private func makeSend() -> SendModel {
-        let send = SendModel(available: model.overview.available, outcome: configuration.sendOutcome)
+        let send = SendModel(available: { [model] in model.account.available }, outcome: configuration.sendOutcome)
         send.pendingDuplicate = { [model] amount, address in
             model.account.pendingSendDuplicate(amount: amount, address: address)
         }
@@ -296,10 +296,7 @@ struct RootView: View {
     }
 
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
-        if outcome.movesFunds { model.apply(quote) }
-        // An unknown send is held in the account and shows in Wallet as Pending (flows.md §6 v2.5).
-        if outcome == .unknown { model.beginPending(.send(quote)) }
-        resultAfterSheet = SendResult(outcome: outcome, quote: quote)
+        resultAfterSheet = SendResult(outcome: model.settle(outcome, quote), quote: quote)
         send = nil
     }
 

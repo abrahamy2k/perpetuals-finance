@@ -7,6 +7,8 @@ import TradingCore
 struct SendResultView: View {
     let outcome: SendOutcome
     let quote: SendQuote
+    /// The account's balance now, after the send.
+    let available: Decimal
     let done: () -> Void
     let primary: () -> Void
 
@@ -59,7 +61,7 @@ struct SendResultView: View {
                             Text("Available")
                                 .textStyle(.wideCaption)
                                 .foregroundStyle(Color.textSecondary)
-                            Text(NumberFormat.dollars(quote.availableAfter))
+                            Text(NumberFormat.dollars(available))
                                 .textStyle(.wideBalance)
                                 .foregroundStyle(Color.textPrimary)
                                 .minimumScaleFactor(0.5)

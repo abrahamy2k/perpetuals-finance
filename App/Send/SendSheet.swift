@@ -15,7 +15,8 @@ struct SendSheet: View {
         switch model.step {
         case .amount: return .height(590)
         case .address: return .height(model.addressState == .empty ? 470 : 500)
-        case .review: return .height(520)
+        // Taller by the notice when the balance falls below the send.
+        case .review: return .height(model.canSend ? 520 : 584)
         }
     }
 
@@ -59,6 +60,7 @@ private struct SendAmountStep: View {
                 Text("\(NumberFormat.dollars(model.available)) available")
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
+                    .accessibilityIdentifier("send.available")
             }
 
             Button(action: model.selectMax) {
@@ -184,6 +186,11 @@ private struct SendReviewStep: View {
                 }
 
                 Spacer(minLength: 0)
+                // The balance fell below this send while it was open: the same line as on the amount.
+                if !model.canSend, !model.isSending, let message = model.amountState.message(available: model.available)
+                {
+                    InlineNotice(text: message, identifier: "send.review.message")
+                }
                 Button {
                     Task {
                         if let outcome = await model.send() { finished(outcome, quote) }
@@ -199,7 +206,7 @@ private struct SendReviewStep: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled(stale && !model.isSending)
+                .disabled((stale || !model.canSend) && !model.isSending)
                 .allowsHitTesting(!model.isSending)
                 .accessibilityIdentifier("send.submit")
                 if stale && !model.isSending { WritesPausedLine() }
