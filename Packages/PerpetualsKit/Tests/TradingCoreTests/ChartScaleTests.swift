@@ -48,4 +48,23 @@ final class ChartScaleTests: XCTestCase {
         XCTAssertEqual(scale.edgeLabel, "Liquidation $95.00 \u{00B7} 5.0% below")
         XCTAssertEqual(NumberFormat.price(scale.domainLow), "$93.47")
     }
+
+    /// The edge label and the card over the chart say one distance, also when it is exactly on a step.
+    func testTheEdgeLabelReadsTheDistanceOfThePosition() {
+        for market in DemoData.markets {
+            for leverage in 2...5 {
+                let position = Position(
+                    id: "p", marketSymbol: market.symbol, direction: .long, leverage: leverage, margin: 70,
+                    size: 70 * Decimal(leverage), entryPrice: market.price)
+                let snapshot = position.snapshot(markPrice: market.price, rules: DemoData.rules)
+                let scale = ChartScale(
+                    low: market.price, high: market.price * .exact("1.01"), entry: position.entryPrice,
+                    liquidation: snapshot.liquidationPrice, mark: market.price, direction: .long)
+                XCTAssertEqual(
+                    scale.edgeLabel?.hasSuffix(
+                        "\u{00B7} \(NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)) below"), true,
+                    "\(market.symbol) \(leverage)X")
+            }
+        }
+    }
 }

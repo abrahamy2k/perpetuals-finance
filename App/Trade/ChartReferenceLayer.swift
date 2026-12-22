@@ -21,7 +21,7 @@ struct ChartReferences: Equatable {
 
     /// Added to the chart's summary: `Entry $0.2340. Liquidation $0.2118, 4.3% below the mark.`
     func accessibilitySummary(mark: Decimal) -> String {
-        let distance = mark > 0 ? abs(mark - liquidation) / mark : 0
+        let distance = mark > 0 ? Decimal.settled(abs(mark - liquidation) / mark) : 0
         return "Entry \(NumberFormat.price(entry)). Liquidation "
             + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)), "
             + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above") the mark."

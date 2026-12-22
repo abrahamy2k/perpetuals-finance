@@ -19,7 +19,7 @@ public struct ChartScale: Hashable, Sendable {
     public init(
         low: Decimal, high: Decimal, entry: Decimal, liquidation: Decimal, mark: Decimal, direction: Direction
     ) {
-        let distance = mark > 0 ? abs(mark - liquidation) / mark : 1
+        let distance = mark > 0 ? Decimal.settled(abs(mark - liquidation) / mark) : 1
         var inside = distance <= Self.plotLiquidationWithin
         var (bottom, top) = Self.domain(low: low, high: high, entry: entry, liquidation: inside ? liquidation : nil)
         // Entry and a plotted liquidation closer than a label and its gap: liquidation goes to the edge label.
