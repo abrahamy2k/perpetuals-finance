@@ -80,8 +80,8 @@ public final class LiveFeed {
     /// and the connection is closed.
     public func start() async -> Bool {
         stop()
-        let seconds = { @Sendable(count: Int) in
-            try await Task.sleep(nanoseconds: UInt64(count) * 1_000_000_000)
+        let seconds: @Sendable (Int) async throws -> Void = {
+            try await Task.sleep(nanoseconds: UInt64($0) * 1_000_000_000)
         }
         let session = LiveMarketData(
             client: client, now: { [now] in Int64(now().timeIntervalSince1970 * 1_000) }, sleep: seconds,
