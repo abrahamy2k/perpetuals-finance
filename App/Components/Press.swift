@@ -32,9 +32,12 @@ private struct GivesWay: ViewModifier {
     func body(content: Content) -> some View {
         content
             .visualEffect { [scales = isIn && !reduceMotion] effect, proxy in
-                effect.scaleEffect(scales ? CGFloat(PressResponse.scale(width: Double(proxy.size.width))) : 1)
+                let side = Double(max(proxy.size.width, proxy.size.height))
+                return effect.scaleEffect(scales ? CGFloat(PressResponse.scale(longestSide: side)) : 1)
             }
             .opacity(isIn && reduceMotion ? PressResponse.dimmed : 1)
+            // The target keeps its size while what is drawn gives way: a finger on the edge stays on the button.
+            .contentShape(Rectangle())
             .onChange(of: isPressed) { _, pressed in
                 if pressed { press() } else { letGo() }
             }

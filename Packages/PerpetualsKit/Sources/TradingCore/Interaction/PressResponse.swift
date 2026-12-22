@@ -11,10 +11,10 @@ public enum PressResponse {
     /// With Reduce Motion it dims instead of moving.
     public static let dimmed = 0.7
 
-    /// The scale of something this wide.
-    public static func scale(width: Double) -> Double {
-        guard width > 0 else { return 1 }
-        return max(least, 1 - 2 * perSide / width)
+    /// The scale of something whose longest side is this many points.
+    public static func scale(longestSide: Double) -> Double {
+        guard longestSide > 0 else { return 1 }
+        return max(least, 1 - 2 * perSide / longestSide)
     }
 
     /// How long to wait before letting go, after a press that lasted this long.
