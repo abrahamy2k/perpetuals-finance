@@ -20,6 +20,8 @@ struct HoldButton: View {
     /// The finger is on it.
     @State private var isDown = false
     @State private var clock: Task<Void, Never>?
+    /// Raised when a phase has had its time.
+    @State private var due = 0
     /// Back to false by itself however the touch ends, also when the system takes it.
     @GestureState private var isTouched = false
     @Environment(\.reducesMotion) private var reduceMotion
@@ -66,6 +68,8 @@ struct HoldButton: View {
                 if phase != .active { handle(isHolding ? .lost : .dismissed) }
             }
             .onChange(of: order) { _, _ in handle(.changed) }
+            // After the order: a change in the same turn is heard first, and the order here is the one of now.
+            .onChange(of: due) { _, _ in handle(.tick) }
             .onChange(of: dismissals) { _, _ in handle(.dismissed) }
             .onChange(of: button.phase) { _, phase in show(phase) }
             .onDisappear { clock?.cancel() }
@@ -151,7 +155,9 @@ struct HoldButton: View {
         clock = Task {
             // A little late, so the pause has passed on the core's clock too.
             try? await Task.sleep(for: .milliseconds(milliseconds + 5))
-            if !Task.isCancelled { handle(.tick) }
+            // If the app was busy until now, the finger may have lifted in time: that is heard before this counts.
+            try? await Task.sleep(for: .milliseconds(20))
+            if !Task.isCancelled { due += 1 }
         }
     }
 }
