@@ -180,7 +180,12 @@ public struct OrderFlow: Hashable, Sendable {
 
     private func isDanger(_ preview: OrderPreview) -> Bool { preview.assessment.state == .danger }
 
-    private func submit(_ preview: OrderPreview) -> OrderFlowState {
+    /// Nothing is sent whose take profit or stop loss the reviewed price has passed: it would close at once.
+    private func submit(_ preview: OrderPreview) -> OrderFlowState? {
+        let check = AutoCloseCheck(
+            direction: preview.direction, referencePrice: preview.entryPrice,
+            liquidationPrice: preview.liquidationPrice, autoClose: preview.autoClose)
+        guard TicketValidator.autoCloseIssues(check).isEmpty else { return nil }
         let limit = TradingMath.slippageLimit(
             direction: preview.direction, acceptedPrice: preview.entryPrice, tolerance: slippageTolerance
         )

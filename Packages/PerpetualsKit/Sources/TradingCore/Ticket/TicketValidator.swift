@@ -136,6 +136,28 @@ public enum TicketValidator {
         return waits ? nil : .limitWrongSide(limitPrice: price, direction: preview.direction, ticker: ticker)
     }
 
+    /// Why a reviewed order may not be sent now, or nothing. Review asks it with every price and again when the answer
+    /// comes: the price can pass the limit or an auto close price meanwhile, and the balance can fall.
+    public static func reviewIssue(
+        _ preview: OrderPreview, marketPrice: Decimal, available: Decimal, ticker: String
+    ) -> TicketIssue? {
+        if let issue = limitIssue(preview, marketPrice: marketPrice, ticker: ticker) { return issue }
+        if preview.margin > available { return .aboveAvailable(available: available) }
+        if !covers(preview, available: available) {
+            return .aboveAvailableWithFee(available: available, needed: preview.margin + preview.fee.cents)
+        }
+        // A market order opens at the price that was read, and is closed by the price of now.
+        if case .market = preview.kind, let issue = autoCloseIssue(preview, reference: marketPrice) { return issue }
+        return autoCloseIssue(preview, reference: preview.entryPrice)
+    }
+
+    private static func autoCloseIssue(_ preview: OrderPreview, reference: Decimal) -> TicketIssue? {
+        let check = AutoCloseCheck(
+            direction: preview.direction, referencePrice: reference, liquidationPrice: preview.liquidationPrice,
+            autoClose: preview.autoClose)
+        return autoCloseIssues(check).first
+    }
+
     /// Whether available covers the margin and its open fee. The ticket asks it, and Review asks it again when the
     /// answer comes, because a resting limit can fill meanwhile and take its fee.
     public static func covers(_ preview: OrderPreview, available: Decimal) -> Bool {

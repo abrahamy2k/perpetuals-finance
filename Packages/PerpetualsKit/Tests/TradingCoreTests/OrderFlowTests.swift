@@ -29,6 +29,63 @@ final class OrderFlowTests: XCTestCase {
         XCTAssertEqual(run([.filled], from: submitting), .completed(.positionOpened(order)))
     }
 
+    /// SOL long from $200.00 with a take profit at $202.00. The price goes to $204.00: neither a new price accepted nor
+    /// a second try may send it, because it would open at $204.00 and close at once at $202.00, at a loss.
+    func testAnAutoClosePriceTheMarketPassedStopsTheOrder() throws {
+        func order(_ price: String, stopLoss: Decimal? = nil) throws -> OrderPreview {
+            var sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+            sol.price = .exact(price)
+            let ticket = OrderTicket(
+                market: sol, direction: .long, amount: 70, leverage: 5,
+                autoClose: stopLoss.map { AutoClose(stopLoss: $0) } ?? AutoClose(takeProfit: 202))
+            return OrderPreview(ticket: ticket, amount: 70, rules: rules)
+        }
+        func issue(_ preview: OrderPreview, at price: Decimal) -> TicketIssue? {
+            TicketValidator.reviewIssue(preview, marketPrice: price, available: 1_000, ticker: "SOL")
+        }
+        let first = try order("200.00")
+        let later = try order("204.00")
+        XCTAssertNil(issue(first, at: 200))
+        XCTAssertEqual(issue(later, at: 204), .takeProfitWrongSide(referencePrice: 204))
+
+        let accepted = run([.review(first), .priceUpdated(later), .acceptNewPrice])
+        XCTAssertEqual(accepted, .reviewing(later))
+        XCTAssertEqual(run([.confirm], from: accepted), accepted)
+        for failure in [OrderFlowEvent.rejected, .notSent] {
+            let failed = run([.review(first), .confirm, failure, .priceUpdated(later)])
+            XCTAssertEqual(run([.retry], from: failed), failed)
+        }
+        // Back under the take profit it can be sent.
+        guard case .submitting = run([.priceUpdated(first), .acceptNewPrice, .confirm], from: accepted) else {
+            return XCTFail("It should be sent again")
+        }
+
+        // Under 0.50% no new figures are asked for, and the price of now still counts.
+        let near = try order("201.50")
+        XCTAssertEqual(issue(near, at: .exact("202.40")), .takeProfitWrongSide(referencePrice: .exact("202.40")))
+        let stop = try order("200.00", stopLoss: .exact("199.50"))
+        XCTAssertEqual(issue(stop, at: .exact("199.20")), .stopLossWrongSide(referencePrice: .exact("199.20")))
+        let text = try TicketCopy.reviewMessage(XCTUnwrap(issue(later, at: 204)), later)
+        XCTAssertTrue(text.contains("$204.00"), text)
+        XCTAssertTrue(text.hasSuffix("Edit Auto close."), text)
+    }
+
+    /// The balance and the limit are asked in the same place.
+    func testReviewAsksTheBalanceAndTheLimit() throws {
+        let order = try preview()
+        XCTAssertEqual(
+            TicketValidator.reviewIssue(order, marketPrice: .exact("187.01"), available: 70, ticker: "SOL"),
+            .aboveAvailableWithFee(available: 70, needed: .exact("70.18")))
+        XCTAssertEqual(
+            TicketValidator.reviewIssue(order, marketPrice: .exact("187.01"), available: 20, ticker: "SOL"),
+            .aboveAvailable(available: 20))
+        let limit = try preview(kind: .limit(price: 180))
+        XCTAssertNil(TicketValidator.reviewIssue(limit, marketPrice: 185, available: 1_000, ticker: "SOL"))
+        XCTAssertEqual(
+            TicketValidator.reviewIssue(limit, marketPrice: 179, available: 1_000, ticker: "SOL"),
+            .limitWrongSide(limitPrice: 180, direction: .long, ticker: "SOL"))
+    }
+
     func testLimitOrderIsPlacedNotOpened() throws {
         let order = try preview(kind: .limit(price: 180))
         XCTAssertEqual(run([.review(order), .confirm, .filled]), .completed(.limitOrderPlaced(order)))

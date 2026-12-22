@@ -26,10 +26,8 @@ struct ReviewSheet: View {
 
     @State private var state: OrderFlowState
     @State private var answered = false
-    /// Refused because the balance no longer covers the order.
-    @State private var refused = false
-    /// Refused because the market had gone past the limit price when it was sent.
-    @State private var pastLimit: TicketIssue?
+    /// Why it was refused here when the answer came: the balance, the limit or an auto close price.
+    @State private var refused: TicketIssue?
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
@@ -160,16 +158,15 @@ struct ReviewSheet: View {
     }
 
     @ViewBuilder private func sendButton(_ preview: OrderPreview) -> some View {
+        let blocked = blocked(preview)
+        // A limit that was refused for its price says so above, in the note.
+        if let blocked, !(refusedForLimit && wasNotPlaced) {
+            InlineNotice(text: TicketCopy.reviewMessage(blocked, preview), identifier: "review.blocked")
+        }
         if isHeld(preview) {
-            // The balance can move while this is open: a limit order fills, a write is resolved.
-            let fits = session.map { TicketValidator.covers(preview, available: $0.account.available) } ?? true
-            if !fits, let session {
-                InlineNotice(
-                    text: TicketCopy.message(for: .aboveAvailable(available: session.account.available)),
-                    identifier: "review.aboveAvailable")
-            }
             HoldButton(
-                order: stale || !fits ? nil : preview, label: TicketCopy.holdButton(preview, again: wasNotPlaced),
+                order: stale || blocked != nil ? nil : preview,
+                label: TicketCopy.holdButton(preview, again: wasNotPlaced),
                 confirmLabel: TicketCopy.confirmButton(preview), dismissals: pressesElsewhere,
                 send: { state = flow.reduce(state, .held($0)) })
         } else {
@@ -180,7 +177,7 @@ struct ReviewSheet: View {
                 }
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(stale && !isBusy)
+            .disabled((stale && !isBusy) || blocked != nil)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
         }
@@ -230,9 +227,9 @@ struct ReviewSheet: View {
             "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice)) while you were reviewing. "
                 + "Your liquidation price is now "
                 + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
-        case .rejected where pastLimit != nil:
-            pastLimit.flatMap(TicketCopy.limitNotPlaced)
-        case .rejected where refused || pendingID != nil:
+        case .rejected where refusedForLimit:
+            refused.flatMap(TicketCopy.limitNotPlaced)
+        case .rejected where refused != nil || pendingID != nil:
             "Not placed. Nothing was charged."
         case .rejected:
             "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5% before it filled."
@@ -282,10 +279,12 @@ struct ReviewSheet: View {
         case .submitting(let preview, _):
             try? await Task.sleep(for: Self.answerDelay)
             guard !Task.isCancelled else { return }
-            // The balance as it is now: a limit order may have filled and taken its fee meanwhile.
-            if let session { refused = !TicketValidator.covers(preview, available: session.account.available) }
-            pastLimit = limitIssue(preview)
-            let next: OrderAnswer = refused || pastLimit != nil ? .rejected : answered ? .filled : answer
+            // The price and the balance as they are now.
+            let venue: OrderAnswer = answered ? .filled : answer
+            refused = issue(preview)
+            // A limit that was right when it was sent and gets no answer is on its way as it was sent.
+            if refusedForLimit, venue == .unknown { refused = nil }
+            let next: OrderAnswer = refused == nil ? venue : .rejected
             answered = true
             state = flow.reduce(state, Self.event(for: next))
         case .unknown, .stillChecking:
@@ -302,11 +301,21 @@ struct ReviewSheet: View {
         if case .completed(let outcome) = state { completed(outcome) }
     }
 
-    /// The limit against the price of now. This view's own market is the one of when the order was sent.
-    private func limitIssue(_ preview: OrderPreview) -> TicketIssue? {
-        let price = session?.market(symbol: preview.marketSymbol)?.markPrice ?? market.price
-        return TicketValidator.limitIssue(preview, marketPrice: price, ticker: market.baseAsset)
+    /// Why the order may not be sent now, by the price and the balance of now. This view's own market is the one of
+    /// when the order was sent.
+    private func issue(_ preview: OrderPreview) -> TicketIssue? {
+        TicketValidator.reviewIssue(
+            preview, marketPrice: session?.market(symbol: preview.marketSymbol)?.markPrice ?? market.price,
+            available: session?.account.available ?? preview.margin + preview.fee.cents, ticker: market.baseAsset)
     }
+
+    private var refusedForLimit: Bool {
+        if case .limitWrongSide? = refused { return true }
+        return false
+    }
+
+    /// Nothing is sent while there is one. Once it is sent its own margin leaves available, so it says nothing then.
+    private func blocked(_ preview: OrderPreview) -> TicketIssue? { isBusy ? nil : issue(preview) }
 
     private static func event(for answer: OrderAnswer) -> OrderFlowEvent {
         switch answer {

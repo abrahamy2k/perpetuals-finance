@@ -85,6 +85,25 @@ final class StaleSheetsTests: XCTestCase {
         keepScreenshot(named: "trade-review-price-moved")
     }
 
+    /// The price passes the take profit while Review is open: nothing can be sent until it is edited.
+    @MainActor
+    func testATakeProfitThePricePassedStopsReview() {
+        let app = launch(["-fixture-move", "SOL=191.00", "-fixture-after", "25"])
+        openSOLTicket(app)
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.switches["ticket.autoClose"].tap()
+        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
+        app.buttons["autoClose.set"].tap()
+        app.buttons["ticket.review"].tap()
+        let confirm = app.buttons["review.confirm"]
+        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.isEnabled)
+        XCTAssertTrue(app.descendants(matching: .any)["review.blocked"].waitForExistence(timeout: 40))
+        XCTAssertFalse(confirm.isEnabled)
+        keepScreenshot(named: "trade-review-take-profit-passed")
+    }
+
     // MARK: Helpers
 
     @MainActor
