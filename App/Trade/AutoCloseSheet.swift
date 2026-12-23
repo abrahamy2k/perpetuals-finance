@@ -281,7 +281,8 @@ struct AutoCloseSheet: View {
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel(
-            (["\(side.title) price", text.isEmpty ? "empty" : text] + figures(side)).joined(separator: ", ")
+            (["\(side.title) price", text.isEmpty ? "empty" : text] + (error(side).map { [$0] } ?? figures(side)))
+                .joined(separator: ", ")
         )
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .accessibilityIdentifier("autoClose.\(side == .takeProfit ? "tp" : "sl").price")

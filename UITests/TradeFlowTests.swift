@@ -217,6 +217,8 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["autoClose.sl.price"].tap()
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
+        let wrong = app.buttons["autoClose.sl.price"]
+        XCTAssertTrue(wrong.waitForLabel(containing: "Set it below the current price", timeout: 5), wrong.label)
         // What is wrong takes the place of the figures: nothing moves and the keypad stays whole on screen.
         XCTAssertLessThan(app.buttons["autoClose.key.0"].frame.maxY, app.windows.firstMatch.frame.maxY)
         keepScreenshot(named: "trade-autoclose-error")
