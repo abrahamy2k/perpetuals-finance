@@ -339,15 +339,17 @@ private struct SafetyLineView: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 if danger { triangle }
-                // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: Wide/Label.
-                Text(line.ticker)
-                    .textStyle(danger ? .wideCardTitle : .wideLabel)
-                    .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
-                Text(distance)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.9)
+                // One space between the two, as in a sentence.
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
+                    // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: Wide/Label.
+                    Text(line.ticker)
+                        .textStyle(danger ? .wideCardTitle : .wideLabel)
+                    Text(distance)
+                        .textStyle(.wideLabel)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.9)
+                }
+                .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
             }
         }
     }
