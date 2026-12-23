@@ -31,6 +31,7 @@ struct Keypad: View {
             }
             .buttonStyle(KeyStyle(filled: false))
             .accessibilityLabel("Delete")
+            .accessibilityIdentifier("\(identifier).delete")
             .accessibilityShowsLargeContentViewer()
         }
     }
@@ -63,8 +64,9 @@ private struct KeyStyle: ButtonStyle {
         configuration.label
             .background {
                 if filled || configuration.isPressed {
-                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
+                    RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                         .fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceGlass)
+                        .strokeBorder(filled ? Color.glassRim : .clear, lineWidth: 0.5)
                 }
             }
     }

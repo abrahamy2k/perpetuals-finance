@@ -139,7 +139,7 @@ struct OrderTicketView: View {
                 .allowsHitTesting(false)
             }
         }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .glowBackground()
         // Behind Leverage the ticket takes the dialog scrim, 64% black, so the glass barely carries Review.
         .overlay {
             Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)
@@ -241,16 +241,16 @@ private struct TicketToolbar: View {
     var body: some View {
         HStack(spacing: Spacing.s8) {
             BackButton(action: back)
-            VStack(spacing: 0) {
-                HStack(spacing: Spacing.s8) {
-                    CoinMark(ticker: model.market.baseAsset, size: 24)
+            HStack(spacing: Spacing.s8) {
+                CoinMark(ticker: model.market.baseAsset, size: 24)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(model.market.baseAsset).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                    Text(NumberFormat.price(model.market.price))
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondaryStrong)
+                        .lineLimit(1)
+                        .contentTransition(.numericText())
                 }
-                Text(NumberFormat.price(model.market.price))
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)

@@ -28,7 +28,8 @@ struct LeverageSheet: View {
         let warning = reading.state != .safe
         VStack(spacing: 0) {
             SheetHeader(title: "Leverage", close: done)
-                .frame(height: 64)
+                .padding(.top, Spacing.s16)
+                .padding(.bottom, Spacing.s4)
             VStack(spacing: 0) {
                 ReadingCard(reading: reading)
                     .padding(.top, Spacing.s8)

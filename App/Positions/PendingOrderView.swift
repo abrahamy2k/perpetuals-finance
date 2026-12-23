@@ -44,7 +44,7 @@ struct PendingOrderView: View {
             Spacer()
         }
         .padding(.horizontal, Spacing.s16)
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .glowBackground()
         .toolbar(.hidden, for: .navigationBar)
     }
 }

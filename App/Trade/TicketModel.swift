@@ -115,15 +115,8 @@ final class TicketModel {
     }
 
     private var autoCloseMessage: String? {
-        for issue in AutoCloseForm.issues(autoClose, basis) {
-            let at: Decimal? =
-                switch issue {
-                case .takeProfitWrongSide: autoClose.takeProfit
-                default: autoClose.stopLoss
-                }
-            if let at, let message = AutoCloseForm.message(for: issue, basis, at: at) { return message }
-        }
-        return nil
+        let basis = basis
+        return AutoCloseForm.issues(autoClose, basis).lazy.compactMap { AutoCloseForm.notice(for: $0, basis) }.first
     }
 
     /// The margin, or the margin with its fee, is above available: Review becomes Add funds.

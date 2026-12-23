@@ -1,7 +1,8 @@
 import DesignSystem
 import SwiftUI
 
-/// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label.
+/// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label;
+/// the grey is opaque, so a teal button behind a glass sheet never shows through it.
 struct PrimaryButtonStyle: ButtonStyle {
     /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
     var hollowWhenDisabled = false
@@ -19,13 +20,13 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(
                     isEnabled
                         ? (configuration.isPressed ? Color.fillPrimaryPressed : Color.fillPrimary)
-                        : Color.surfaceGlass
+                        : Color.surfaceTintStrongOpaque
                 )
             )
             .contentShape(Capsule())
@@ -48,7 +49,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
@@ -67,32 +68,35 @@ private struct HollowDisabledLabel<Label: View>: View {
         label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .overlay(Capsule().stroke(Color.borderSubtle, lineWidth: 1))
             .contentShape(Capsule())
     }
 }
 
-/// The round close button at the leading edge of a sheet header.
-struct SheetCloseButton: View {
-    let close: () -> Void
+/// A round glass button with one of the app's own icons: close on a sheet, back on a pushed screen.
+struct RoundGlassButton: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
 
     var body: some View {
-        Button(action: close) {
-            Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .semibold))
+        Button(action: action) {
+            Image("UI/\(icon)")
+                .resizable()
+                .frame(width: 20, height: 20)
                 .foregroundStyle(Color.iconPrimary)
                 .frame(width: 44, height: 44)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .contentShape(Circle())
+                .roundGlass(in: Circle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        .accessibilityLabel(label)
     }
 }
 
-/// A sheet header: close at the leading edge, the title centred.
+/// A sheet header, 44 pt high: close at the leading edge, the title centred.
 struct SheetHeader: View {
     let title: String
     let close: () -> Void
@@ -105,10 +109,11 @@ struct SheetHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 56)
             HStack {
-                SheetCloseButton(close: close)
+                RoundGlassButton(icon: "x", label: "Close", action: close)
                 Spacer()
             }
         }
+        .frame(minHeight: 44)
     }
 }
 

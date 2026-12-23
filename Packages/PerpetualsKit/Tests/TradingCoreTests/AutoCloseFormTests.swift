@@ -28,13 +28,18 @@ final class AutoCloseFormTests: XCTestCase {
         XCTAssertEqual(AutoCloseForm.price(forReturn: .exact("-0.5"), basis), .exact("0.2194"))
         XCTAssertEqual(
             NumberFormat.signedPercent(AutoCloseForm.returnOnMargin(atPrice: .exact("0.25"), basis)), "+54.70%")
-        XCTAssertEqual(AutoCloseForm.result(at: .exact("0.25"), basis), "Gain $136.75 before fees")
+        XCTAssertEqual(AutoCloseForm.result(at: .exact("0.25"), basis), "+$136.75 before fees")
     }
 
     func testResultWaitsForTheSize() {
-        XCTAssertEqual(AutoCloseForm.result(at: .exact("205.71"), solBasis()), "Gain $35.00 before fees")
-        XCTAssertEqual(AutoCloseForm.result(at: .exact("177.66"), solBasis()), "Lose $17.50 before fees")
+        XCTAssertEqual(AutoCloseForm.result(at: .exact("205.71"), solBasis()), "+$35.00 before fees")
+        XCTAssertEqual(AutoCloseForm.result(at: .exact("177.66"), solBasis()), "\u{2212}$17.50 before fees")
         XCTAssertNil(AutoCloseForm.result(at: .exact("205.71"), solBasis(size: nil)))
+    }
+
+    func testReturnTextDropsEmptyDecimals() {
+        XCTAssertEqual(AutoCloseForm.returnText(.exact("0.5")), "+50%")
+        XCTAssertEqual(AutoCloseForm.returnText(.exact("-0.0934")), "\u{2212}9.34%")
     }
 
     func testMessages() {
@@ -42,18 +47,21 @@ final class AutoCloseFormTests: XCTestCase {
         let below = AutoClose(stopLoss: .exact("140"))
         let issue = AutoCloseForm.issues(below, basis).first
         XCTAssertEqual(
-            issue.flatMap { AutoCloseForm.message(for: $0, basis, at: .exact("140")) },
-            "This position is liquidated at $150.55, before this stop loss. Set it above $150.55.")
+            issue.flatMap { AutoCloseForm.message(for: $0, basis) },
+            "Set it above $150.55, where it is liquidated.")
+        XCTAssertEqual(
+            issue.flatMap { AutoCloseForm.notice(for: $0, basis) },
+            "Set the stop loss above $150.55, where the position is liquidated.")
         let wrong = AutoClose(stopLoss: .exact("190"))
         let wrongIssue = AutoCloseForm.issues(wrong, basis).first
         XCTAssertEqual(
-            wrongIssue.flatMap { AutoCloseForm.message(for: $0, basis, at: .exact("190")) },
-            "A stop loss on a long must be below the current price, $187.01. At $190.00 it would close at once.")
+            wrongIssue.flatMap { AutoCloseForm.message(for: $0, basis) },
+            "Set it below the current price, $187.01.")
         let tp = AutoClose(takeProfit: .exact("180"))
         let tpIssue = AutoCloseForm.issues(tp, solBasis(isLimit: true)).first
         XCTAssertEqual(
-            tpIssue.flatMap { AutoCloseForm.message(for: $0, solBasis(isLimit: true), at: .exact("180")) },
-            "A take profit on a long must be above the limit price, $187.01.")
+            tpIssue.flatMap { AutoCloseForm.message(for: $0, solBasis(isLimit: true)) },
+            "Set it above the limit price, $187.01.")
         XCTAssertTrue(
             AutoCloseForm.issues(AutoClose(takeProfit: .exact("205.71"), stopLoss: .exact("177.66")), basis).isEmpty)
     }

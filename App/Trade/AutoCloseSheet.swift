@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// T3 Auto close (flows.md §6 and §8): each side takes a price or a return on margin, linked.
-/// Chips set the return. The dollar result shows "before fees" once the size is known.
+/// Auto close: one price for each side in a grouped card. The chips under it set the active side by its return on
+/// margin. A side with a price says its return and result; a price on the wrong side says where it has to be.
 struct AutoCloseSheet: View {
     enum Side: Hashable {
         case takeProfit
@@ -15,17 +15,15 @@ struct AutoCloseSheet: View {
         case returnOnMargin
     }
 
-    struct Field: Hashable {
-        let side: Side
-        let source: Source
-    }
-
     let basis: AutoCloseBasis
     let finish: (AutoClose?) -> Void
 
     private let editing: Bool
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
-    @State private var active = Field(side: .takeProfit, source: .price)
+    @State private var active = Side.takeProfit
+    /// The sheet stands on its content, so it grows by a line when a side gets its note.
+    @State private var contentHeight: CGFloat = 560
+    @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
     init(basis: AutoCloseBasis, current: AutoClose, finish: @escaping (AutoClose?) -> Void) {
@@ -65,144 +63,185 @@ struct AutoCloseSheet: View {
             default: false
             }
         }
-        guard let issue, let price = read(side).price else { return nil }
-        return AutoCloseForm.message(for: issue, basis, at: price)
+        return issue.flatMap { AutoCloseForm.message(for: $0, basis) }
+    }
+
+    /// What stands under a side: the error, or `+50% · +$35.03 before fees`. Nothing for an empty side.
+    private func note(_ side: Side) -> String? {
+        if let error = error(side) { return error }
+        let values = read(side)
+        guard let price = values.price, let ret = values.ret else { return nil }
+        return [AutoCloseForm.returnText(ret), AutoCloseForm.result(at: price, basis)]
+            .compactMap(\.self).joined(separator: " \u{00B7} ")
     }
 
     var body: some View {
-        VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Auto close") { finish(nil) }
-            ScrollView {
-                VStack(spacing: Spacing.s24) {
-                    section(.takeProfit, title: "Take profit", chips: AutoCloseForm.takeProfitChips)
-                    section(.stopLoss, title: "Stop loss", chips: AutoCloseForm.stopLossChips)
+        Group {
+            if typeSize.isAccessibilitySize {
+                VStack(spacing: Spacing.s16) {
+                    header
+                    ScrollView { fields }.scrollBounceBehavior(.basedOnSize)
+                    controls
                 }
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            if stale { WritesPausedLine() }
-            HStack(spacing: Spacing.s12) {
-                if editing {
-                    Button("Remove") { finish(AutoClose.none) }
-                        .buttonStyle(SecondaryButtonStyle())
-                        .accessibilityIdentifier("autoClose.remove")
+                .padding(.bottom, Spacing.s8)
+            } else {
+                VStack(spacing: Spacing.s16) {
+                    header
+                    fields
+                    controls
                 }
-                Button("Set") { finish(autoClose) }
-                    .buttonStyle(PrimaryButtonStyle())
-                    .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
-                    .accessibilityIdentifier("autoClose.set")
-            }
-            Keypad(identifier: "autoClose.key") { key in
-                var entry = inputs[active.side] ?? (.price, AmountInput())
-                if entry.source != active.source {
-                    entry = (
-                        active.source,
-                        AmountInput(maxIntegerDigits: 7, maxFractionDigits: active.source == .price ? 6 : 2)
-                    )
+                .padding(.bottom, Spacing.s8)
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    contentHeight = ceil($0)
                 }
-                entry.input.press(key)
-                inputs[active.side] = entry
+                .frame(maxHeight: .infinity, alignment: .bottom)
             }
         }
         .padding(.horizontal, Spacing.s16)
-        .padding(.top, Spacing.s16)
-        .padding(.bottom, Spacing.s8)
-        .presentationDetents([.large])
+        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
 
-    private func section(_ side: Side, title: String, chips: [Decimal]) -> some View {
-        let values = read(side)
-        let error = error(side)
-        let result = values.price.flatMap { error == nil ? AutoCloseForm.result(at: $0, basis) : nil }
-        return VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                Text(title).textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
-                Spacer()
-                Text("Chips set the return on margin").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+    private var header: some View {
+        SheetHeader(title: "Auto close") { finish(nil) }.padding(.top, Spacing.s16)
+    }
+
+    private var fields: some View {
+        VStack(spacing: Spacing.s8) {
+            VStack(spacing: 0) {
+                row(.takeProfit)
+                Rectangle().fill(Color.borderSubtle).frame(height: 1)
+                row(.stopLoss)
             }
-            HStack(spacing: Spacing.s12) {
-                field(Field(side: side, source: .price), label: "\(title) price", isError: error != nil)
-                field(Field(side: side, source: .returnOnMargin), label: "Return", isError: false)
-            }
-            Group {
-                if let error {
-                    Label(error, systemImage: "exclamationmark.circle").foregroundStyle(Color.textPrimary)
-                } else if let result, let price = values.price {
-                    HStack {
-                        Text(result)
-                        Spacer()
-                        Text("At \(NumberFormat.price(price))")
-                    }
-                    .foregroundStyle(Color.textSecondary)
-                } else {
-                    Text(" ")
-                }
-            }
-            .textStyle(.wideCaption)
-            .accessibilityIdentifier("autoClose.\(side == .takeProfit ? "tp" : "sl").note")
-            HStack(spacing: Spacing.s8) {
-                ForEach(chips, id: \.self) { target in
-                    let selected = inputs[side]?.source == .returnOnMargin && values.ret == target
-                    Button {
-                        var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
-                        input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
-                        inputs[side] = (.returnOnMargin, input)
-                        active = Field(side: side, source: .returnOnMargin)
-                    } label: {
-                        Text(NumberFormat.signedPercent(target).replacingOccurrences(of: ".00", with: ""))
-                            .textStyle(.labelChip)
-                            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                            .padding(.horizontal, Spacing.s12)
-                            .frame(minWidth: 52, minHeight: 36)
-                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
-                }
-            }
+            .padding(.horizontal, Spacing.s16)
+            .background(Color.surfaceQuiet, in: card)
+            .overlay(card.strokeBorder(Color.glassRim, lineWidth: 0.5))
+            chips
         }
     }
 
-    private func field(_ field: Field, label: String, isError: Bool) -> some View {
-        let values = read(field.side)
-        let entry = inputs[field.side]
-        let text: String = {
-            if let entry, entry.source == field.source {
-                if entry.input.isEmpty { return "" }
-                if field.source == .price { return entry.input.display }
-                return (field.side == .stopLoss ? NumberFormat.minusSign : "+") + entry.input.text + "%"
+    private var card: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card, style: .continuous) }
+
+    @ViewBuilder private var controls: some View {
+        if stale { WritesPausedLine() }
+        HStack(spacing: Spacing.s12) {
+            if editing {
+                Button("Remove") { finish(AutoClose.none) }
+                    .buttonStyle(SecondaryButtonStyle())
+                    .accessibilityIdentifier("autoClose.remove")
             }
-            if field.source == .price { return values.price.map { NumberFormat.price($0) } ?? "" }
-            return values.ret.map { NumberFormat.signedPercent($0) } ?? ""
-        }()
-        let isActive = active == field
-        return VStack(alignment: .leading, spacing: Spacing.s4) {
-            Text(label).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-            Button {
-                active = field
-            } label: {
-                Text(text.isEmpty ? (field.source == .price ? "$0.00" : "0%") : text)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(text.isEmpty ? Color.textMuted : Color.textPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .padding(.horizontal, Spacing.s12)
-                    .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .stroke(
-                                isError ? Color.textPrimary : (isActive ? Color.brandAccent : Color.borderGlass),
-                                lineWidth: isError || isActive ? 2 : 0.5
-                            )
-                    }
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("\(label), \(text.isEmpty ? "empty" : text)")
-            .accessibilityAddTraits(isActive ? .isSelected : [])
-            .accessibilityIdentifier(
-                "autoClose.\(field.side == .takeProfit ? "tp" : "sl").\(field.source == .price ? "price" : "return")")
+            Button("Set") { finish(autoClose) }
+                .buttonStyle(PrimaryButtonStyle())
+                .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
+                .accessibilityIdentifier("autoClose.set")
+        }
+        Keypad(identifier: "autoClose.key") { key in
+            // Typing after a chip starts the price afresh.
+            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+            if let entry = inputs[active], entry.source == .price { input = entry.input }
+            input.press(key)
+            inputs[active] = (.price, input)
         }
     }
+
+    private func row(_ side: Side) -> some View {
+        let note = note(side)
+        return VStack(alignment: .trailing, spacing: Spacing.s4) {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s12) {
+                    title(side).fixedSize()
+                    Spacer(minLength: 0)
+                    field(side).frame(width: 148)
+                }
+                VStack(alignment: .leading, spacing: Spacing.s4) {
+                    title(side)
+                    field(side)
+                }
+            }
+            if let note {
+                Text(note)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(error(side) == nil ? Color.textMuted : Color.textSecondary)
+                    .multilineTextAlignment(.trailing)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("autoClose.\(side.key).note")
+            }
+        }
+        .padding(.vertical, Spacing.s8)
+    }
+
+    private func title(_ side: Side) -> some View {
+        Text(side.title).textStyle(.wideLabel).foregroundStyle(Color.textPrimary).accessibilityHidden(true)
+    }
+
+    private func field(_ side: Side) -> some View {
+        let text: String = {
+            guard let entry = inputs[side], !entry.input.isEmpty else { return "" }
+            if entry.source == .price { return entry.input.display }
+            return read(side).price.map { NumberFormat.price($0) } ?? ""
+        }()
+        let isActive = active == side
+        let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
+        return Button {
+            active = side
+        } label: {
+            Text(text.isEmpty ? "$0.00" : text)
+                .textStyle(.wideLabel)
+                .monospacedDigit()
+                .foregroundStyle(text.isEmpty ? Color.textMuted : Color.textPrimary)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .padding(.horizontal, Spacing.s12)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .trailing)
+                .background(Color.glassWash, in: shape)
+                .overlay(shape.strokeBorder(isActive ? Color.brandAccent : .clear, lineWidth: 2))
+                // 44 pt to the finger, 40 to the eye.
+                .contentShape(Rectangle().inset(by: -2))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("\(side.title) price, \(text.isEmpty ? "empty" : text)")
+        .accessibilityAddTraits(isActive ? .isSelected : [])
+        .accessibilityIdentifier("autoClose.\(side.key).price")
+    }
+
+    /// The returns of the active side.
+    private var chips: some View {
+        let ret = inputs[active]?.source == .returnOnMargin ? read(active).ret : nil
+        let targets = active == .takeProfit ? AutoCloseForm.takeProfitChips : AutoCloseForm.stopLossChips
+        return HStack(spacing: Spacing.s8) {
+            ForEach(targets, id: \.self) { target in
+                let selected = ret == target
+                Button {
+                    var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
+                    input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
+                    inputs[active] = (.returnOnMargin, input)
+                } label: {
+                    Text(AutoCloseForm.returnText(target))
+                        .textStyle(.labelChip)
+                        .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                        .padding(.horizontal, Spacing.s8)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceGlass))
+                        .overlay(Capsule().strokeBorder(selected ? .clear : Color.borderGlass, lineWidth: 1))
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .accessibilityAddTraits(selected ? .isSelected : [])
+            }
+        }
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel("\(active.title) return")
+    }
+}
+
+extension AutoCloseSheet.Side {
+    fileprivate var title: String { self == .takeProfit ? "Take profit" : "Stop loss" }
+    fileprivate var key: String { self == .takeProfit ? "tp" : "sl" }
 }

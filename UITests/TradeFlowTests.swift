@@ -158,16 +158,23 @@ final class TradeFlowTests: XCTestCase {
         type("70", in: app)
         app.switches["ticket.autoClose"].tap()
         XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
+        keepScreenshot(named: "trade-autoclose-empty")
         app.buttons["+50%"].tap()
-        XCTAssertTrue(app.staticTexts["Gain $35.00 before fees"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["+50% \u{00B7} +$35.00 before fees"].waitForExistence(timeout: 5))
         app.buttons["autoClose.sl.price"].tap()
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
-        // The error takes three lines: the fields scroll and the keypad's last row stays whole on screen.
+        XCTAssertTrue(app.staticTexts["Set it below the current price, $187.01."].exists)
+        // The sheet grows by the error line and the keypad's last row stays whole on screen.
         XCTAssertLessThan(app.buttons["autoClose.key.0"].frame.maxY, app.windows.firstMatch.frame.maxY)
         keepScreenshot(named: "trade-autoclose-error")
+        for _ in 0..<3 { app.buttons["autoClose.key.delete"].tap() }
+        for digit in "146" { app.buttons["autoClose.key.\(digit)"].tap() }
+        XCTAssertTrue(app.staticTexts["Set it above $150.55, where it is liquidated."].waitForExistence(timeout: 5))
+        keepScreenshot(named: "trade-autoclose-liquidated")
         app.buttons["\u{2212}25%"].tap()
-        XCTAssertTrue(app.staticTexts["Lose $17.50 before fees"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["\u{2212}25% \u{00B7} \u{2212}$17.50 before fees"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-autoclose-filled")
         app.buttons["autoClose.set"].tap()
         XCTAssertTrue(app.buttons["TP $205.71 \u{00B7} SL $177.66"].waitForExistence(timeout: 5))
