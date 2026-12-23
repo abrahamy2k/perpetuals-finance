@@ -62,7 +62,9 @@ final class ChosenChipTests: XCTestCase {
         }
         XCTAssertTrue(needsFunds(50, available: 20))
         XCTAssertFalse(needsFunds(50, available: 50))
-        XCTAssertFalse(needsFunds(1_900, available: 20))
+        // Above both limits, the smaller one is what the sheet names and what its button solves.
+        XCTAssertTrue(needsFunds(1_900, available: 20))
+        XCTAssertFalse(needsFunds(1_900, available: 1_850))
         XCTAssertFalse(needsFunds(0, available: 0))
     }
 }

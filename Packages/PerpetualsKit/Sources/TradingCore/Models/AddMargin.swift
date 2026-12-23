@@ -31,20 +31,32 @@ public enum AddMarginState: Hashable, Sendable {
         "You can add up to \(NumberFormat.dollars(maximum))."
     }
 
-    /// What to say of an amount that cannot be added. The most the position takes comes first: adding funds would not
-    /// solve that one.
+    /// What to say of an amount that cannot be added: the smaller of its two limits, so it never offers what the person
+    /// does not have.
     public var message: String? {
-        for case .aboveSize(let maximum) in issues { return Self.aboveSizeText(maximum: maximum) }
+        if let most = sizeLimit { return Self.aboveSizeText(maximum: most) }
         return issues.isEmpty ? nil : Self.aboveAvailableText
+    }
+
+    /// The most the position takes, when the amount is above it and available is not the smaller limit.
+    private var sizeLimit: Decimal? {
+        var most: Decimal?
+        var available: Decimal?
+        for issue in issues {
+            switch issue {
+            case .aboveSize(let maximum): most = maximum
+            case .aboveAvailable(let amount): available = amount
+            }
+        }
+        guard let most else { return nil }
+        if let available, available < most { return nil }
+        return most
     }
 
     public static let aboveAvailableText = "More than you have available."
 
-    /// Solved by adding funds: the amount fits the position and is above available.
-    public var needsFunds: Bool {
-        let above = issues.map { if case .aboveAvailable = $0 { true } else { false } }
-        return !above.isEmpty && !above.contains(false)
-    }
+    /// Available is what stops it, so the button is Add funds.
+    public var needsFunds: Bool { !issues.isEmpty && sizeLimit == nil }
 
     /// Evaluates adding `amount` to a position at the current mark price.
     public static func evaluate(
