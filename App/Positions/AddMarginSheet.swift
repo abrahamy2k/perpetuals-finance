@@ -138,9 +138,7 @@ struct AddMarginSheet: View {
             }
             if stale { WritesPausedLine() }
             if let line = writeLine {
-                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("addMargin.writeLine")
+                TicketNote(text: line, identifier: "addMargin.writeLine")
             }
             Button(writeTitle ?? (state.needsFunds ? "Add funds" : addTitle)) {
                 // Money can come in under the finger: the button it landed on is the only one that acts.

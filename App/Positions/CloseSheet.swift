@@ -119,9 +119,7 @@ struct CloseSheet: View {
             }
             if stale { WritesPausedLine() }
             if let line = writeLine {
-                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("close.writeLine")
+                TicketNote(text: line, identifier: "close.writeLine")
             }
             Button(writeTitle ?? closeTitle) {
                 Haptics.light()

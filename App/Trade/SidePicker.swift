@@ -53,17 +53,17 @@ enum SegmentPaint {
     }
 }
 
-/// The note under the figures: an error, an Auto close problem or the Caution and Danger notice.
+/// What a sheet or the ticket has to say about what is on it, with its sign, on its own ground.
 struct TicketNote: View {
     @Environment(\.dangerColor) private var dangerColor
     let text: String
-    let isDanger: Bool
+    var isDanger = false
+    var identifier = "ticket.note"
 
     var body: some View {
         Label {
             // No word is left alone on the last line, at any width.
             Text(text.keepingLastWordsTogether).fixedSize(horizontal: false, vertical: true)
-                .accessibilityLabel(text)
         } icon: {
             Image(systemName: isDanger ? "exclamationmark.triangle.fill" : "info.circle")
                 .foregroundStyle(isDanger ? dangerColor : Color.textPrimary)
@@ -73,7 +73,10 @@ struct TicketNote: View {
         .padding(Spacing.s12)
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-        .accessibilityIdentifier("ticket.note")
+        .accessibilityElement(children: .ignore)
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel(text)
+        .accessibilityIdentifier(identifier)
     }
 }
 

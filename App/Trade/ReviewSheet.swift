@@ -138,15 +138,7 @@ struct ReviewSheet: View {
                         .accessibilityIdentifier("review.card")
                     ReviewAutoCloseRows(autoClose: preview.autoClose)
                     if let note {
-                        Text(note)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textPrimary)
-                            .padding(Spacing.s12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            )
-                            .accessibilityIdentifier("review.note")
+                        TicketNote(text: note, identifier: "review.note")
                     }
                     // One thing to say at a time: what happened to the order comes before what it opens.
                     if note == nil, blocked(preview) == nil { secondPositionNotice }
