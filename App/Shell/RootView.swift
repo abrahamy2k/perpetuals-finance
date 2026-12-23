@@ -28,6 +28,7 @@ struct RootView: View {
             }
         }
         .animation(.smooth(duration: 0.3), value: path.isEmpty)
+        .onAppear(perform: openRequestedScreen)
         .onChange(of: tab) { path = NavigationPath() }
         .sheet(isPresented: $isPickingMarket) {
             MarketPickerView { market in
@@ -50,6 +51,25 @@ struct RootView: View {
             PositionsView()
         case .wallet:
             PlaceholderScreen(title: "Wallet")
+        }
+    }
+
+    /// Opens a screen named at launch, for screenshots and screen recordings: `-screen markets`,
+    /// `positions`, `market`, `position`, `picker` or `ticket`.
+    private func openRequestedScreen() {
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-screen"), index + 1 < arguments.count else { return }
+        let sol = DemoData.markets.first { $0.baseAsset == "SOL" }
+        switch arguments[index + 1] {
+        case "markets": tab = .markets
+        case "positions": tab = .positions
+        case "market": if let sol { path.append(sol) }
+        case "position":
+            tab = .positions
+            if let first = DemoData.positions.first { path.append(first) }
+        case "picker": isPickingMarket = true
+        case "ticket": trade = sol.map { TradeSelection(market: $0) }
+        default: break
         }
     }
 }
