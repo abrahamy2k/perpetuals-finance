@@ -75,6 +75,9 @@ final class AutoCloseFormTests: XCTestCase {
             ticket: OrderTicket(market: btc, direction: .long, leverage: 80), amount: 70, rules: DemoData.rules
         )
         XCTAssertEqual(TicketCopy.riskNotice(danger), "Opens in Danger. A 0.75% drop liquidates it.")
+        XCTAssertEqual(
+            TicketCopy.riskNotice(danger)?.keepingLastWordsTogether,
+            "Opens in Danger. A 0.75% drop liquidates\u{00A0}it.")
     }
 }
 

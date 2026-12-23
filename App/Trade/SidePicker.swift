@@ -61,7 +61,9 @@ struct TicketNote: View {
 
     var body: some View {
         Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
+            // No word is left alone on the last line, at any width.
+            Text(text.keepingLastWordsTogether).fixedSize(horizontal: false, vertical: true)
+                .accessibilityLabel(text)
         } icon: {
             Image(systemName: isDanger ? "exclamationmark.triangle.fill" : "info.circle")
                 .foregroundStyle(isDanger ? dangerColor : Color.textPrimary)

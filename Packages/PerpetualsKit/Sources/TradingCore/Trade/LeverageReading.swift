@@ -200,3 +200,11 @@ public enum TradeDemo {
         return sorted.prefix(count).map(\.market.ticker)
     }
 }
+
+extension String {
+    /// The last two words in one piece, so neither is left alone on a line of its own.
+    public var keepingLastWordsTogether: String {
+        guard let space = lastIndex(of: " ") else { return self }
+        return replacingCharacters(in: space...space, with: "\u{00A0}")
+    }
+}
