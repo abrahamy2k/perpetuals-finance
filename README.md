@@ -1,6 +1,6 @@
 # Perpetuals Finance for iOS
 
-A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. It runs on a demo account with simulated funds and a seeded price walk. The core also holds a read only client for a venue's public prices, tested on fixtures; no screen uses it.
+A native iOS app for trading perpetual futures: markets, long and short positions, leverage, take profit and stop loss, and a review step before every order, built in Swift and SwiftUI for iOS 26 and later. It opens on live prices from Hyperliquid's public API. Money, orders and positions are simulated: nothing is sent to a venue, and no account or key is needed.
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
@@ -12,12 +12,13 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 
 | Layer | State |
 |---|---|
-| Stack: Swift package, app target, tooling, CI | In place |
+| Stack: Swift package, app target, tooling | In place |
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
-| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, New trade, market detail, a price chart with five ranges, 1m to 1d, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator before a merge |
+| Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, New trade, Search with Recent and Top movers, market detail, a price chart with five ranges, 1m to 1d, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place, with a UI test for each flow |
 | Live prices from Hyperliquid's public API, with charts, delayed prices and the gap check | In place. Money, orders and positions are simulated |
-| Live Activity, risk alerts, Search screen | Not built yet |
+| Continuous integration | Set up in `.github/workflows/ci.yml`. GitHub Actions is paused on this account, so the builds and tests ran on a Mac (see What has been verified) |
+| Live Activity, risk alerts | Not built yet |
 
 The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
@@ -42,11 +43,12 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 286 tests. Every one of the 645 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
-* **On macOS, when a pull request opens or by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state.
+* **On a Mac, with Xcode 27.3 and the iPhone 17 Simulator (402 × 874 pt), on 23 December 2026:** the app build and the whole suite of 463 tests: 461 passed, 0 failed, 2 skipped. One of the two skipped opens the app on the venue itself and runs only when asked for; it passed when run by hand.
+* **The suite:** 355 package tests (348 of `TradingCore`, 7 of `DesignSystem`) and 108 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
+* **Set up in CI, paused for now:** the workflow runs the lint, format and hash checks and the `TradingCore` tests on Linux on every push, and the app build with every test on macOS when a pull request opens. GitHub Actions is paused on this account, so it has not run on the latest changes.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
-* The accessibility audit fails CI on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed.
+* The accessibility audit fails the suite on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed.
 
 ## Structure
 
@@ -55,14 +57,14 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 ├── project.yml                   App target, defined for XcodeGen
 ├── App/
 │   ├── PerpetualsApp.swift       Entry point
-│   ├── Shell/                    Root view, tabs, launch arguments, display preferences
-│   ├── Markets/                  Markets list with filters
+│   ├── Shell/                    Splash and live start, root view, tabs, launch arguments, display preferences
+│   ├── Markets/                  Markets list with filters and Search
 │   ├── Wallet/                   Wallet and Add funds
 │   ├── Positions/                Positions list, position detail, Close and Add margin sheets
-│   ├── Trade/                    Market picker, market detail, order ticket, Leverage sheet and ruler
+│   ├── Trade/                    Market picker, market detail, chart, order ticket, Leverage, Auto close, Review
 │   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
 │   ├── Home/                     Home screen, its sections, model, background and previews
-│   ├── Components/               Dock, Liquid Glass modifier, top scroll edge, coin mark
+│   ├── Components/               Dock, glass, buttons, keypad, notices, endings, coin mark
 │   └── Assets.xcassets           App icon (default, dark, tinted), coin marks (copies of Resources/CoinIcons), Home images
 ├── UITests/                      Every flow and state, with screenshots kept in the test results
 ├── Packages/PerpetualsKit/
@@ -74,10 +76,15 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 │   │   │   ├── Math/             TradingMath, exact Decimal helpers
 │   │   │   ├── Formatting/       NumberFormat
 │   │   │   ├── Input/            AmountInput (keypad state machine)
-│   │   │   ├── Ticket/           OrderTicket, TicketValidator, OrderFlow
+│   │   │   ├── Account/          The simulated account: triggers, ledger, pending writes, notices
+│   │   │   ├── Home/             HomeOverview
+│   │   │   ├── Send/             SendFlow
+│   │   │   ├── Ticket/           OrderTicket, TicketValidator, LimitPrice, OrderFlow
+│   │   │   ├── Trade/            Leverage ruler, auto close, chart scale, price history
 │   │   │   ├── Feed/             PriceFeed protocol, seeded DemoPriceFeed
-│   │   │   ├── Live/             Read only venue client, MarketData sessions (live and demo), feed states, gap check
-│   │   │   └── DemoData/         Demo dataset
+│   │   │   ├── Live/             Read only venue client, MarketData sessions, LiveFeed for the screens, gap check
+│   │   │   ├── DemoData/         Demo dataset
+│   │   │   └── Resources/        One saved answer of the venue, for the example prices
 │   │   └── DesignSystem/         Colour, spacing and radius tokens; Archivo typography
 │   └── Tests/
 │       ├── TradingCoreTests/
@@ -90,6 +97,9 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 ├── Resources/UIIcons/            LICENSE and SOURCES.md of the interface icons (Tabler, MIT) in the asset catalog
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
+├── scripts/check-danger-colour.sh  Checks that Danger has one colour
+├── scripts/mac-delta-round.sh    The steps of the CI macOS job, on a Mac
+├── docs/screenshots/             Captures of the main screens
 ├── .github/workflows/ci.yml
 ├── .swiftlint.yml
 ├── .swift-format
@@ -98,7 +108,7 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 ## Requirements
 
-* Xcode 26.6 or later with the iOS 26 SDK (the version CI builds with), on macOS Tahoe 26 or later
+* Xcode 26.6 or later, on macOS Tahoe 26 or later. CI is set to 26.6; the latest run on a Mac used 27.3
 * [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the Xcode project
 * The Metal Toolchain, for the glass of the rewards and the banner: `xcodebuild -downloadComponent MetalToolchain`
 * For the core on Linux: a Swift 6 toolchain
@@ -132,7 +142,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has three jobs. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a macOS runner costs about ten times a Linux one. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
+The CI workflow has three jobs. It is paused for now; this is what it runs when GitHub Actions is on. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a macOS runner costs about ten times a Linux one. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
@@ -144,7 +154,7 @@ The workflow has three jobs. The first two run on every push. The macOS job star
 
 ## Running everything on a Mac
 
-`scripts/mac-delta-round.sh` runs the same steps as the CI macOS job, on Xcode 26.6 with XcodeGen 2.49.1, and writes
+`scripts/mac-delta-round.sh` runs the same steps as the CI macOS job, with XcodeGen 2.49.1, and writes
 everything to `delta-round/`:
 
 ```sh
@@ -180,16 +190,16 @@ xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
 xcrun xcresulttool export attachments --path delta-round/Tests.xcresult --output-path delta-round/captures
 ```
 
-The captures the UI tests keep (121): `chart-ax5`, `chart-market-1d`, `chart-market-1h`, `chart-position-1h`, `chart-stale`, `home-away-ax5`, `home-away-liquidated`, `home-caution-ax5`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-delayed-ax5`, `home-movers-banner`, `home-nothing-available`, `home-reward-paid`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `market-detail-open-position`, `market-detail-pengu`, `market-detail-scrolled`, `markets-1-list`, `markets-detail-stale`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `markets-pengu`, `markets-scrolled`, `nav-home-to-position-back`, `position-add-margin-above-size`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-add-margin-safe-added`, `position-closed-part-banner`, `position-detail-scrolled`, `position-margin-ended-first`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-cancel-dialog`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-empty`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-pending-order`, `positions-reward-history`, `positions-row-short-label`, `positions-scrolled`, `positions-stale`, `positions-with-orders`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-amount-above-available`, `send-amount-max`, `send-result-rejected`, `send-result-unknown`, `send-sent-after-fill`, `stale-add-margin`, `stale-auto-close`, `stale-close`, `stale-review`, `stale-send`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-price-moved`, `trade-review-rejected`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-fee-above-available`, `trade-ticket-limit`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-pending-add-funds`, `wallet-reserved-for-orders`, `wallet-reward-paid`, `wallet-scrolled`.
+The UI tests keep about 150 captures, one for each state. Four before and after pairs and the main flows are in `docs/screenshots/`.
 
 ## Shared test vectors
 
-The Swift core here and the TypeScript core of the web demo carry the same file of expectations, `test-vectors.json` (version 2, 645 cases), so neither can drift from the other unnoticed. It is generated from the product specification, whose figures a script checks. The `source` block names the specification, that script and the generator with their SHA-256; they are not published. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
+The Swift core here and the TypeScript core of the web demo carry the same file of expectations, `test-vectors.json` (version 2, 708 cases), so neither can drift from the other unnoticed. It is generated from the product specification, whose figures a script checks. The `source` block names the specification, that script and the generator with their SHA-256; they are not published. `SharedVectorsTests` runs every case and fails if any case makes no comparison or if the count differs.
 
 This repository stands alone, so it carries a copy of the file and of the venue fixtures.
 * `scripts/sync-vectors.sh` copies both from `../shared` and records their SHA-256 in `Tests/TradingCoreTests/SHA256SUMS`.
 * `scripts/sync-vectors.sh --check` never skips. It verifies every copied file against the recorded hashes, and when `../shared` sits next to the repository it also checks that the copies match it.
-* CI runs the check without `../shared`, so the recorded hashes are what CI enforces.
+* Without `../shared`, as in CI, the recorded hashes are what the check enforces.
 * The recorded hash of the vectors changes only when the file is regenerated.
 
 ## Why XcodeGen
@@ -230,15 +240,19 @@ Comments cite sections of the product specification and the design system (`flow
   * Stopping closes the socket and cancels any request in flight.
   * Every venue number is read as an exact decimal from its string.
   * The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%.
-  * The demo walk is never mixed with live prices.
   * `LiveFeed` hands the screens one view at most twice a second. A visit starts when the snapshot and a price from the socket have both arrived, and a chart loads when its screen opens.
   * The parsing tests run on fixtures written from the venue's public docs. One UI test opens the app on the venue itself, only when asked for: `TEST_RUNNER_LIVE=1 xcodebuild test …`.
 
 ## Demo data
 
-Every price, balance, position and result in `DemoData` and `DemoPriceFeed` is **demo data**. None of it is a real price, a real account or a real result, and demo mode never touches the network. Demo mode runs on `DemoMarketData` and never mixes with live prices.
+The account is always **demo data**: the balance, the positions, the history and every result. None of it is a real account or a real result. On live prices, the opening positions are placed around the prices of that moment.
 
-The 22 markets are real tickers with demo prices. Each market's maximum leverage, the 0.05% fee and the 0.5% maintenance margin are demo figures chosen for this product, not a venue's limits or fees. BTC, ETH, XRP, SOL, LTC, UNI, ADA, TRX, DOGE, PENGU, JUP, DOT, BNB, LINK, ARB, SUSHI, SUI, AVAX, NEAR, RENDER, LDO and TIA.
+Prices come from one of three sources, one per visit, never mixed:
+* **Live:** Hyperliquid's public prices, with the venue's own maximum leverage and margin tiers. This is how the app opens.
+* **Example:** one real answer of the venue, saved on 22 December 2026 and then moved by a seeded walk. The app offers it when live prices do not answer, and it does not touch the network.
+* **Table:** the fixed demo prices in `DemoData`, for the scripted states and the tests. Their maximum leverage, the 0.05% fee and the 0.5% maintenance margin are demo figures chosen for this product, not a venue's limits or fees.
+
+The app covers 22 markets, all real tickers: BTC, ETH, XRP, SOL, LTC, UNI, ADA, TRX, DOGE, PENGU, JUP, DOT, BNB, LINK, ARB, SUSHI, SUI, AVAX, NEAR, RENDER, LDO and TIA.
 
 ## Licence
 
@@ -246,7 +260,7 @@ The 22 markets are real tickers with demo prices. Each market's maximum leverage
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
 * **The interface icons:** [Tabler Icons](https://tabler.io/icons), MIT, with their licence and sources in `Resources/UIIcons/`.
-* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, and the app icon:** not covered by the repository licence. They may not be reused.
+* **The images in the asset catalog's `Home` and `Splash` folders, and the app icon:** not covered by the repository licence. They may not be reused.
 
 ## Typography and third-party assets
 
