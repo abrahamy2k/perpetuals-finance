@@ -30,8 +30,9 @@ public struct EventPlaces: Hashable, Sendable {
     /// A sheet that is not full height may float this far from the bottom.
     static let float: Double = 8
 
-    /// The most a sheet gives, so its buttons stay on screen.
-    static let mostRoom: Double = 88
+    /// The most that what scrolls gives, as a share of the screen: at the largest text an event takes several lines,
+    /// and under it there is still something to read over the buttons.
+    static let mostRoom: Double = 0.3
 
     private var entries: [Entry] = []
 
@@ -69,7 +70,7 @@ public struct EventPlaces: Hashable, Sendable {
             return .waits
         }
         let missing = missing(for: front.cover, bottom, screenHeight)
-        if missing <= 0 || (front.cover.canMakeRoom && missing <= Self.mostRoom) { return .whole }
+        if missing <= 0 || (front.cover.canMakeRoom && missing <= Self.mostRoom * screenHeight) { return .whole }
         return cannotWait ? .tight : .waits
     }
 

@@ -71,10 +71,12 @@ final class EventPlacesTests: XCTestCase {
     func testASheetGivesNoMoreThanItCan() {
         var places = EventPlaces()
         places.set(.sheet(height: 804, makesRoom: true), isBusy: false, for: "a")
-        XCTAssertEqual(places.telling(endingAt: 142, screenHeight: screen, cannotWait: false), .whole)
-        XCTAssertEqual(places.telling(endingAt: 142.5, screenHeight: screen, cannotWait: false), .waits)
-        XCTAssertEqual(places.telling(endingAt: 142.5, screenHeight: screen, cannotWait: true), .tight)
-        XCTAssertEqual(places.room(for: "a", endingAt: 142.5, screenHeight: screen), 0)
+        // The largest text: four lines, and the title starts under them.
+        XCTAssertEqual(places.telling(endingAt: 255, screenHeight: screen, cannotWait: false), .whole)
+        XCTAssertEqual(places.room(for: "a", endingAt: 255, screenHeight: screen), 201)
+        XCTAssertEqual(places.telling(endingAt: 317, screenHeight: screen, cannotWait: false), .waits)
+        XCTAssertEqual(places.telling(endingAt: 317, screenHeight: screen, cannotWait: true), .tight)
+        XCTAssertEqual(places.room(for: "a", endingAt: 317, screenHeight: screen), 0)
     }
 
     /// A liquidation is told whole where there is room and small where there is none. It waits for an answer only.
@@ -89,7 +91,8 @@ final class EventPlacesTests: XCTestCase {
         places.set(.screen(titleTop: 28), isBusy: false, for: "b")
         XCTAssertEqual(telling(places), .waits)
         places.remove("a")
-        XCTAssertEqual(telling(places), .tight)
+        XCTAssertEqual(telling(places), .whole)
+        XCTAssertEqual(telling(places, on: 320), .tight)
         places.set(.screen(titleTop: 28), isBusy: true, for: "b")
         XCTAssertEqual(telling(places), .waits, "An opening being drawn")
     }
@@ -104,7 +107,8 @@ final class EventPlacesTests: XCTestCase {
         XCTAssertTrue(told(places))
         XCTAssertEqual(places.room(for: "a", endingAt: bottom, screenHeight: screen), 60)
         places.set(.screen(titleTop: 41), isBusy: false, for: "a")
-        XCTAssertFalse(told(places))
-        XCTAssertEqual(telling(places), .tight)
+        XCTAssertEqual(places.room(for: "a", endingAt: bottom, screenHeight: screen), 89)
+        XCTAssertFalse(told(places, on: 280))
+        XCTAssertEqual(telling(places, on: 280), .tight)
     }
 }

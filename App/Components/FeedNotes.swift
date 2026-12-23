@@ -145,8 +145,10 @@ struct EventBannerView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, isTight ? Spacing.s8 : Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgSheet, in: Capsule())
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            // Round at one line, as a capsule, and a card at more.
+            .background(Color.bgSheet, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+            .overlay(
+                RoundedRectangle(cornerRadius: 22, style: .continuous).stroke(Color.borderGlass, lineWidth: 0.5))
         }
         .buttonStyle(PressStyle())
         .padding(.horizontal, Spacing.s16)
