@@ -50,7 +50,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 408 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
+* **On every push, on Linux:** `TradingCore` and its 410 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
 * **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
   * **The UI tests of this version have not run yet.** There are 125 of them, and five more that only record films.
   * The last commit that compiled on macOS, app and tests, is `eaca3bf`. What came after it has only been checked on Linux, where the app itself does not compile.

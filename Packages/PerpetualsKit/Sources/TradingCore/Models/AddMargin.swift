@@ -31,6 +31,15 @@ public enum AddMarginState: Hashable, Sendable {
         "You can add up to \(NumberFormat.dollars(maximum))."
     }
 
+    /// What to say of an amount that cannot be added. The most the position takes comes first: adding funds would not
+    /// solve that one.
+    public var message: String? {
+        for case .aboveSize(let maximum) in issues { return Self.aboveSizeText(maximum: maximum) }
+        return issues.isEmpty ? nil : Self.aboveAvailableText
+    }
+
+    public static let aboveAvailableText = "More than you have available."
+
     /// Solved by adding funds: the amount fits the position and is above available.
     public var needsFunds: Bool {
         let above = issues.map { if case .aboveAvailable = $0 { true } else { false } }

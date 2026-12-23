@@ -118,6 +118,30 @@ final class AmountInputTests: XCTestCase {
         XCTAssertTrue(pasted.paste("$0.045358"))
     }
 
+    /// A chip, Max or the sheet itself put it there: the first digit starts again, Delete edits it.
+    func testAFilledAmountIsReplacedByTheFirstDigit() {
+        func after(_ keys: [AmountInput.Key]) -> String {
+            var input = AmountInput()
+            input.press(.digit(9))
+            input.fill("$1,949.14")
+            for key in keys { input.press(key) }
+            return input.text
+        }
+        XCTAssertEqual(after([]), "1949.14")
+        XCTAssertEqual(after([.digit(2)]), "2")
+        XCTAssertEqual(after([.digit(2), .digit(5)]), "25")
+        XCTAssertEqual(after([.decimalSeparator, .digit(5)]), "0.5")
+        XCTAssertEqual(after([.delete]), "1949.1")
+        XCTAssertEqual(after([.delete, .digit(2)]), "1949.12", "Once edited it is the person's")
+        var typed = AmountInput()
+        typed.fill("27")
+        typed.clear()
+        XCTAssertFalse(typed.isFilled)
+        typed.paste("30")
+        typed.press(.digit(1))
+        XCTAssertEqual(typed.text, "301", "What was pasted was put there by the person")
+    }
+
     func testPasteRefusesWhatItCannotRead() {
         var input = typed("70")
         let unreadable = [

@@ -66,6 +66,9 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Max"].tap()
         XCTAssertTrue(app.buttons["Continue"].isEnabled)
         keepScreenshot(named: "send-amount-max")
+        // The first digit replaces what Max put there.
+        type("25", in: app)
+        XCTAssertEqual(app.staticTexts["send.amount"].label, "Amount, $25")
     }
 
     @MainActor

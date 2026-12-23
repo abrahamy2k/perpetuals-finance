@@ -71,7 +71,7 @@ final class SendModel: Identifiable {
     }
 
     func selectMax() {
-        input.paste(NumberFormat.dollars(maximum))
+        input.fill(NumberFormat.dollars(maximum))
     }
 
     func continueFromAmount() {

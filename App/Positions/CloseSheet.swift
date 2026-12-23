@@ -149,10 +149,9 @@ struct CloseSheet: View {
                 .accessibilityIdentifier("close.minimum")
             }
             Keypad(identifier: "close.key") { key in
-                if chip != nil {
-                    chip = nil
-                    typed.clear()
-                }
+                // A share fills its amount: a digit starts again, Delete edits what is shown.
+                if chip != nil { typed.fill(NumberFormat.dollars(position.size - estimate.remaining.size)) }
+                chip = nil
                 typed.press(key)
             }
         }

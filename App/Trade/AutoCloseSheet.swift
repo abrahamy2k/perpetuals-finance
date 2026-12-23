@@ -48,10 +48,10 @@ struct AutoCloseSheet: View {
         ])
     }
 
-    /// A price as if it had been typed, so the figures are always those of the price that is shown.
+    /// A price that was set or dragged: the figures are always those of the price that is shown.
     private static func typed(_ price: Decimal?) -> (source: Source, input: AmountInput) {
         var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-        if let price { input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price))) }
+        if let price { input.fill(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price))) }
         return (.price, input)
     }
 
@@ -176,7 +176,7 @@ struct AutoCloseSheet: View {
     /// A chip sets the return.
     private func choose(_ target: Decimal, _ side: Side) {
         var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
-        input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
+        input.fill(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
         inputs[side] = (.returnOnMargin, input)
         active = Field(side: side, source: .returnOnMargin)
         asked = nil

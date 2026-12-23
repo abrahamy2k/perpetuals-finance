@@ -79,8 +79,7 @@ struct AddFundsSheet: View {
                 ForEach(AddFunds.presets, id: \.self) { preset in
                     let selected = input.value == preset
                     Button {
-                        input.clear()
-                        input.paste(NumberFormat.fixedPlain(preset, scale: 0))
+                        input.fill(NumberFormat.fixedPlain(preset, scale: 0))
                         failed = false
                     } label: {
                         Text(NumberFormat.wholeOrCents(preset))

@@ -18,4 +18,20 @@ final class AddMarginResultTests: XCTestCase {
         XCTAssertEqual(before.assessment.state, .caution)
         XCTAssertEqual(after.assessment.state, .safe)
     }
+
+    /// Above both limits it names the one that adding funds would not solve.
+    func testAboveBothLimitsSaysTheMostThePositionTakes() {
+        func message(_ amount: Decimal, available: Decimal) -> (String?, Bool) {
+            let state = AddMarginState.evaluate(
+                DemoData.positions[2], amount: amount, available: available, markPrice: .exact("0.2214"),
+                rules: DemoData.rules)
+            return (state.message, state.needsFunds)
+        }
+        XCTAssertEqual(message(2_500, available: .exact("1950.14")).0, "You can add up to $1,800.00.")
+        XCTAssertFalse(message(2_500, available: .exact("1950.14")).1)
+        XCTAssertEqual(message(1_900, available: 5_000).0, "You can add up to $1,800.00.")
+        XCTAssertEqual(message(60, available: 50).0, "More than you have available.")
+        XCTAssertTrue(message(60, available: 50).1)
+        XCTAssertNil(message(50, available: 50).0)
+    }
 }

@@ -203,7 +203,7 @@ final class TicketModel {
         input.clear()
         if carried > 0 {
             let text = NumberFormat.fixedPlain(carried.rounded(scale: 2), scale: 2)
-            input.paste(text.hasSuffix(".00") ? String(text.dropLast(3)) : text)
+            input.fill(text.hasSuffix(".00") ? String(text.dropLast(3)) : text)
         }
         target = .amount
     }

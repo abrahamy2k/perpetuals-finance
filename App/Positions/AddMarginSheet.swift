@@ -90,20 +90,19 @@ struct AddMarginSheet: View {
         guard next != chosen else { return }
         let hadEnough = !state.needsFunds
         choose(next)
-        if hadEnough, state.needsFunds { AccessibilityNotification.Announcement(Self.aboveAvailable).post() }
+        if hadEnough, state.needsFunds {
+            AccessibilityNotification.Announcement(AddMarginState.aboveAvailableText).post()
+        }
     }
 
     private func choose(_ chip: AddMarginChips.Chip) {
-        input.clear()
-        input.paste(NumberFormat.fixedPlain(chip.amount, scale: 0))
+        input.fill(NumberFormat.fixedPlain(chip.amount, scale: 0))
         chosenChip = chip
     }
 
     private var chipsNow: [AddMarginChips.Chip] {
         AddMarginChips.chips(position, markPrice: markPrice, rules: rules)
     }
-
-    private static let aboveAvailable = "More than you have available."
 
     private func apply(_ amount: Decimal) {
         let before = position.snapshot(markPrice: markPrice, rules: rules)
@@ -192,7 +191,8 @@ struct AddMarginSheet: View {
                 )
                 .hidden()
             }
-            if let message = message {
+            // No after figures for an amount that cannot be added.
+            if let message = state.message {
                 Text(message)
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textPrimary)
@@ -299,19 +299,6 @@ struct AddMarginSheet: View {
     private var addTitle: String {
         guard let amount = input.value, amount > 0 else { return "Add margin" }
         return "Add \(NumberFormat.wholeOrCents(amount))"
-    }
-
-    /// No after figures for an invalid amount.
-    private var message: String? {
-        for issue in state.issues {
-            switch issue {
-            case .aboveAvailable:
-                return Self.aboveAvailable
-            case .aboveSize(let maximum):
-                return AddMarginState.aboveSizeText(maximum: maximum)
-            }
-        }
-        return nil
     }
 }
 

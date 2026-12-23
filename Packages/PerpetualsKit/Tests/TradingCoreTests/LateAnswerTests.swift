@@ -89,6 +89,7 @@ final class LateAnswerTests: XCTestCase {
         let position = try XCTUnwrap(DemoAccount().positions.first { $0.id == "demo-sol-long" })
         let state = AddMarginState.evaluate(
             position, amount: 300, available: .exact("1950.14"), markPrice: .exact("187.01"), rules: DemoData.rules)
+        XCTAssertEqual(state.message, "You can add up to $280.00.")
         guard case .aboveSize(let maximum)? = state.issues.first else { return XCTFail("Expected above size") }
         XCTAssertEqual(
             AddMarginState.aboveSizeText(maximum: maximum),
