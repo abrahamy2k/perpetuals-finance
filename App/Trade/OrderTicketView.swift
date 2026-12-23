@@ -6,6 +6,7 @@ import TradingCore
 /// the liquidation line, available, Leverage, Size with its switch, Auto close, Review, and the
 /// keypad pinned at the bottom.
 struct OrderTicketView: View {
+    @State private var hasOutcome = false
     @State private var model: TicketModel
     /// The session: the ticket follows its market's latest mark and the account's available.
     let session: HomeModel
@@ -14,9 +15,11 @@ struct OrderTicketView: View {
     let addFunds: () -> Void
     let answer: OrderAnswer
     let back: () -> Void
-    /// The outcome, and whether to view the position or order rather than return Home.
-    let finished: (OrderOutcome, Bool) -> Void
+    /// The outcome, the position or order it made, and whether to view the position or order rather than return Home.
+    let finished: (OrderOutcome, String, Bool) -> Void
 
+    /// The leverage as the sheet found it: only Done keeps another.
+    @State private var leverageBefore: Int?
     @State private var showsLeverage = false
     @State private var showsAutoClose = false
     @State private var reviewing: ReviewItem?
@@ -32,7 +35,7 @@ struct OrderTicketView: View {
         session: HomeModel,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
-        finished: @escaping (OrderOutcome, Bool) -> Void
+        finished: @escaping (OrderOutcome, String, Bool) -> Void
     ) {
         _model = State(
             initialValue: TicketModel(
@@ -106,7 +109,7 @@ struct OrderTicketView: View {
             .scrollIndicators(.hidden)
 
             VStack(spacing: Spacing.s16) {
-                if stale { WritesPausedLine() }
+                if stale { WritesPausedLine(place: .screen) }
                 if model.needsFunds {
                     Button("Add funds", action: addFunds)
                         .buttonStyle(PrimaryButtonStyle())
@@ -145,9 +148,14 @@ struct OrderTicketView: View {
             Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)
                 .animation(.easeOut(duration: 0.2), value: showsLeverage)
         }
+        // From Review to its result, and from this to where it leads, the ticket it came from is not seen again.
+        .overlay {
+            if hasOutcome { Color.clear.glowBackground().ignoresSafeArea().transition(.opacity) }
+        }
+        .animation(.easeOut(duration: 0.2), value: hasOutcome)
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: session.market(model.market.baseAsset)?.market) { _, new in
-            if let new { model.market = new }
+            if let new { model.follow(new) }
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
@@ -155,8 +163,10 @@ struct OrderTicketView: View {
             model.duplicate = new.flatMap { session.account.pendingDuplicate(of: $0) }
         }
         .onDisappear { session.bannerClearances["ticket"] = nil }
-        .sheet(isPresented: $showsLeverage) {
-            LeverageSheet(model: model) { showsLeverage = false }
+        .onChange(of: reviewing == nil) { _, isClosed in model.isReviewing = !isClosed }
+        .sheet(isPresented: $showsLeverage, onDismiss: restoreLeverage) {
+            LeverageSheet(model: model, close: { showsLeverage = false }, done: keepLeverage)
+                .onAppear { leverageBefore = model.leverage }
         }
         .sheet(isPresented: $showsAutoClose) {
             AutoCloseSheet(basis: model.basis, current: model.autoClose) { set in
@@ -169,11 +179,14 @@ struct OrderTicketView: View {
                 market: model.market,
                 preview: item.preview,
                 current: model.state.preview,
+                problem: model.problem,
                 secondPosition: model.secondPosition,
                 answer: answer,
                 session: session,
                 completed: { result in
-                    outcomeAfterSheet = OutcomeItem(outcome: result)
+                    // It is in the account from this moment, whatever is done with its result.
+                    outcomeAfterSheet = OutcomeItem(outcome: result, id: session.apply(result))
+                    hasOutcome = true
                     reviewing = nil
                 },
                 close: { reviewing = nil }
@@ -182,15 +195,18 @@ struct OrderTicketView: View {
         .fullScreenCover(item: $outcome) { item in
             OrderResultView(
                 outcome: item.outcome,
+                ended: session.account.closed[item.id],
                 done: {
                     outcome = nil
-                    finished(item.outcome, false)
+                    finished(item.outcome, item.id, false)
                 },
                 view: {
                     outcome = nil
-                    finished(item.outcome, true)
+                    finished(item.outcome, item.id, true)
                 }
             )
+            // It tells how its own position ends, so nothing else does.
+            .onAppear { session.visiblePositionID = item.id }
         }
     }
 
@@ -216,43 +232,25 @@ struct OrderTicketView: View {
         .accessibilityIdentifier("ticket.amount")
     }
 
+    /// Done keeps the leverage, for this order and for the next one in this market.
+    private func keepLeverage() {
+        leverageBefore = nil
+        session.memory.leverage[model.market.symbol] = model.leverage
+        showsLeverage = false
+    }
+
+    /// The X or a swipe: the ticket has the leverage it had.
+    private func restoreLeverage() {
+        if let leverageBefore { model.leverage = leverageBefore }
+        leverageBefore = nil
+    }
+
     private func showOutcome() {
         // The result is there at once and its content fades in: a slide would hide the start of its drawing.
         var still = Transaction()
         still.disablesAnimations = true
         withTransaction(still) { outcome = outcomeAfterSheet }
         outcomeAfterSheet = nil
-    }
-}
-
-/// Back, and the coin with its ticker and the mark under it, "SOL / $187.01", the same two line title as P2
-/// (flows.md §4 T1 layout, v2.6). Market or Limit lives in the rows card as Order type.
-private struct TicketToolbar: View {
-    let model: TicketModel
-    let back: () -> Void
-
-    var body: some View {
-        HStack(spacing: Spacing.s8) {
-            BackButton(action: back)
-            HStack(spacing: Spacing.s8) {
-                CoinMark(ticker: model.market.baseAsset, size: 24)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(model.market.baseAsset).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                    Text(NumberFormat.price(model.market.price))
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondaryStrong)
-                        .lineLimit(1)
-                        .contentTransition(.numericText())
-                }
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
-            Color.clear.frame(width: 44, height: 44)
-        }
-        .frame(height: 44)
-        .padding(.horizontal, Spacing.s16)
-        .padding(.top, Spacing.s8)
     }
 }
 
@@ -295,6 +293,7 @@ private struct LimitPriceField: View {
 
 /// Leverage, Size (with the switch to type size) and Auto close.
 private struct TicketRows: View {
+    @Environment(\.dangerColor) private var dangerColor
     let model: TicketModel
     @Binding var showsLeverage: Bool
     @Binding var showsAutoClose: Bool
@@ -319,7 +318,9 @@ private struct TicketRows: View {
             Button {
                 showsLeverage = true
             } label: {
-                row("Leverage", NumberFormat.leverage(model.leverage), symbol: "chevron.down")
+                row(
+                    "Leverage", NumberFormat.leverage(model.leverage), icon: "chevron-down",
+                    isDanger: model.state.preview?.assessment.state == .danger)
             }
             .buttonStyle(.press)
             .accessibilityLabel("Leverage")
@@ -330,7 +331,7 @@ private struct TicketRows: View {
             Button(action: model.switchMode) {
                 row(
                     model.mode == .margin ? "Size" : "Margin", NumberFormat.dollars(other),
-                    symbol: "arrow.up.arrow.down")
+                    icon: "arrows-up-down")
             }
             .buttonStyle(.press)
             .accessibilityLabel(model.mode == .margin ? "Size" : "Margin")
@@ -377,14 +378,13 @@ private struct TicketRows: View {
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))
     }
 
-    private func row(_ label: String, _ value: String, symbol: String) -> some View {
+    private func row(_ label: String, _ value: String, icon: String, isDanger: Bool = false) -> some View {
         HStack(spacing: Spacing.s8) {
-            Text(label).foregroundStyle(Color.textSecondary)
+            Text(label).foregroundStyle(Color.textSecondaryStrong)
             Spacer()
             Text(value).foregroundStyle(Color.textPrimary)
-            Image(systemName: symbol)
-                .font(.system(size: 13, weight: .semibold))
-                .foregroundStyle(Color.textPrimary)
+            if isDanger { TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor) }
+            TablerIcon(name: icon, size: 18).foregroundStyle(Color.textPrimary)
         }
         .textStyle(.wideLabel)
         .frame(minHeight: 44)

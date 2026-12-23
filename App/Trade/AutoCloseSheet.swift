@@ -21,6 +21,8 @@ struct AutoCloseSheet: View {
     private let editing: Bool
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
     @State private var active = Side.takeProfit
+    /// What the keypad types: the side's price, or its return once a chip has set it.
+    @State private var kind = Source.price
     /// One place, two ways to say the same thing: the lines, or the keypad once a field is touched.
     @State private var isTyping: Bool
     /// The sheet stands on its content, so it grows by a line when a side gets its note.
@@ -41,13 +43,21 @@ struct AutoCloseSheet: View {
         _isTyping = State(initialValue: points.isEmpty)
         self.finish = finish
         editing = !current.isEmpty
-        func start(_ price: Decimal?) -> (source: Source, input: AmountInput) {
-            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-            if let price { input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price))) }
-            return (.price, input)
-        }
-        _inputs = State(initialValue: [.takeProfit: start(current.takeProfit), .stopLoss: start(current.stopLoss)])
+        _inputs = State(
+            initialValue: [
+                .takeProfit: (.price, Self.input(current.takeProfit)),
+                .stopLoss: (.price, Self.input(current.stopLoss)),
+            ])
     }
+
+    /// A price that is set or placed, with every decimal it is shown with and any more it was typed with.
+    private static func input(_ price: Decimal?) -> AmountInput {
+        var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+        if let price { input.fill(price, scale: min(6, max(NumberFormat.priceScale(for: price), -price.exponent))) }
+        return input
+    }
+
+    private static let returnInput = AmountInput(maxIntegerDigits: 5, maxFractionDigits: 2)
 
     /// The side's price and return, one typed and one derived.
     private func read(_ side: Side) -> (price: Decimal?, ret: Decimal?) {
@@ -130,7 +140,6 @@ struct AutoCloseSheet: View {
         VStack(spacing: Spacing.s8) {
             VStack(spacing: 0) {
                 row(.takeProfit)
-                Rectangle().fill(Color.borderSubtle).frame(height: 1)
                 row(.stopLoss)
             }
             .padding(.horizontal, Spacing.s16)
@@ -145,10 +154,9 @@ struct AutoCloseSheet: View {
             basis: basis, autoClose: autoClose, refused: Set(Side.allCases.filter { error($0) != nil }),
             points: points, isDanger: isDanger
         ) { side, price in
-            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-            input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price)))
-            inputs[side] = (.price, input)
+            inputs[side] = (.price, Self.input(price))
             active = side
+            kind = .price
         }
         .disabled(stale)
     }
@@ -156,11 +164,14 @@ struct AutoCloseSheet: View {
     private var card: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card, style: .continuous) }
 
     @ViewBuilder private var controls: some View {
+        // Where there is a chart the keypad takes its place, over the buttons, so these never move.
+        if isTyping, !points.isEmpty { keypad }
         if stale { WritesPausedLine() }
         HStack(spacing: Spacing.s12) {
             if editing {
                 Button("Remove") { finish(AutoClose.none) }
                     .buttonStyle(SecondaryButtonStyle())
+                    .disabled(stale)
                     .accessibilityIdentifier("autoClose.remove")
             }
             Button("Set") { finish(autoClose) }
@@ -168,14 +179,16 @@ struct AutoCloseSheet: View {
                 .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
                 .accessibilityIdentifier("autoClose.set")
         }
-        if isTyping {
-            Keypad(identifier: "autoClose.key") { key in
-                // Typing after a chip starts the price afresh.
-                var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-                if let entry = inputs[active], entry.source == .price { input = entry.input }
-                input.press(key)
-                inputs[active] = (.price, input)
-            }
+        if points.isEmpty { keypad }
+    }
+
+    private var keypad: some View {
+        Keypad(identifier: "autoClose.key") { key in
+            // Typing into the other figure of a side starts that figure afresh.
+            var input = kind == .price ? Self.input(nil) : Self.returnInput
+            if let entry = inputs[active], entry.source == kind { input = entry.input }
+            input.press(key)
+            inputs[active] = (kind, input)
         }
     }
 
@@ -219,6 +232,7 @@ struct AutoCloseSheet: View {
         let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
         return Button {
             active = side
+            kind = .price
             isTyping = true
         } label: {
             Text(text.isEmpty ? "$0.00" : text)
@@ -229,7 +243,7 @@ struct AutoCloseSheet: View {
                 .minimumScaleFactor(0.7)
                 .padding(.horizontal, Spacing.s12)
                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .trailing)
-                .background(Color.glassWash, in: shape)
+                .background(Color.surfaceNote, in: shape)
                 .overlay(shape.strokeBorder(isActive ? Color.brandAccent : .clear, lineWidth: 2))
                 // 44 pt to the finger, 40 to the eye.
                 .contentShape(Rectangle().inset(by: -2))
@@ -248,9 +262,10 @@ struct AutoCloseSheet: View {
             ForEach(targets, id: \.self) { target in
                 let selected = ret == target
                 Button {
-                    var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 2)
-                    input.paste(NumberFormat.fixedPlain(abs(target) * 100, scale: 0))
+                    var input = Self.returnInput
+                    input.fill(abs(target) * 100, scale: 0)
                     inputs[active] = (.returnOnMargin, input)
+                    kind = .returnOnMargin
                 } label: {
                     Text(AutoCloseForm.returnText(target))
                         .textStyle(.labelChip)

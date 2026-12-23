@@ -8,6 +8,8 @@ import TradingCore
 /// on the same 240 ms step, so the ruler, chips and Done never move.
 struct LeverageSheet: View {
     @Bindable var model: TicketModel
+    /// Leaves without the change.
+    let close: () -> Void
     let done: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -27,7 +29,7 @@ struct LeverageSheet: View {
         let reading = model.reading
         let warning = reading.state != .safe
         VStack(spacing: 0) {
-            SheetHeader(title: "Leverage", close: done)
+            SheetHeader(title: "Leverage", close: close)
                 .padding(.top, Spacing.s16)
                 .padding(.bottom, Spacing.s4)
             VStack(spacing: 0) {

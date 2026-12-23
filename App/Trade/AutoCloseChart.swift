@@ -13,6 +13,8 @@ struct AutoCloseChart: View {
     private static let reach: CGFloat = 28
     private static let halfGrip: CGFloat = 12
     private static let wordsHeight: CGFloat = 16
+    /// From the edge of the plot to the inner side of a grip.
+    private static let gripRoom: CGFloat = 52
 
     let basis: AutoCloseBasis
     let autoClose: AutoClose
@@ -25,6 +27,8 @@ struct AutoCloseChart: View {
     @State private var held: Held?
     /// What was asked of a line last: why it stopped is worked out at the price of now.
     @State private var asked: Asked?
+    /// How wide each words are, so those of a reference go only where they would run into others.
+    @State private var widths: [Words: CGFloat] = [:]
     @GestureState private var isTouching = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.dangerColor) private var dangerColor
@@ -38,6 +42,12 @@ struct AutoCloseChart: View {
         let from: Int
         let scale: Scale
         var isMoving = false
+    }
+
+    private enum Words: Hashable {
+        case line(AutoCloseSide)
+        case entry
+        case liquidation
     }
 
     private struct Asked: Equatable {
@@ -109,7 +119,7 @@ struct AutoCloseChart: View {
                 ForEach(AutoCloseSide.allCases, id: \.self) { side in
                     if let place = place(side, drag) {
                         ZStack(alignment: .topLeading) {
-                            line(side, at: place, y: scale.y(ret(place)), width: width)
+                            line(side, at: place, scale: scale, width: width)
                             if let y = grips[side] {
                                 grip(side, at: place, drag: drag).position(x: width - Spacing.s12 - 20, y: y)
                             }
@@ -148,12 +158,18 @@ struct AutoCloseChart: View {
                 guard let current = held, let side = current.side else { return }
                 let target = current.scale.ret(value.location.y + current.offset)
                 let step = Int((target * 20).rounded())
-                // A typed price stays as it was typed until the finger reaches another step.
-                if !current.isMoving, step == current.from { return }
+                // A typed price stays as it was typed until the finger reaches another step; one past the scale, until
+                // it is on it.
+                let waits = step == current.from || (step > drag.top && isPastTop(self.value(side), drag))
+                if !current.isMoving, waits { return }
                 held?.isMoving = true
                 ask(side, target, drag)
             }
             .onEnded { _ in held = nil }
+    }
+
+    private func isPastTop(_ price: Decimal?, _ drag: AutoCloseDrag) -> Bool {
+        price.map { ret($0) > Double(drag.top) * 0.05 } ?? false
     }
 
     /// The nearest grip, so two that are close never fight over the finger.
@@ -229,40 +245,76 @@ struct AutoCloseChart: View {
                 .stroke(Color.textPrimary.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [3, 3]))
             Rectangle().fill(liquidationInk.opacity(against == .liquidation ? 1 : 0.6))
                 .frame(width: width, height: 1).offset(y: liquidationY)
-            words("Entry \(NumberFormat.price(entry))", beside: entryY, isAbove: !isLong, lines: lines)
-                .foregroundStyle(Color.textSecondary)
-            words("Liquidation \(liquidation)", beside: liquidationY, isAbove: !isLong, lines: lines)
+            // On the side of its line the price is not.
+            words(
+                "Entry \(NumberFormat.price(entry))", .entry, beside: entryY,
+                isAbove: scale.y(ret(basis.referencePrice)) > entryY, in: Room(width: width, lines: lines, scale: scale)
+            )
+            .foregroundStyle(Color.textSecondary)
+            if NumberFormat.hasLiquidationPrice(basis.liquidationPrice) {
+                words(
+                    "Liquidation \(liquidation)", .liquidation, beside: liquidationY, isAbove: !isLong,
+                    in: Room(width: width, lines: lines, scale: scale)
+                )
                 .foregroundStyle(
                     isDanger ? dangerColor : against == .liquidation ? Color.textPrimary : Color.textSecondary)
+            }
         }
     }
 
-    private func words(_ text: String, beside y: CGFloat, isAbove: Bool, lines: [AutoCloseSide: CGFloat]) -> some View {
+    /// What stands around the words of a reference.
+    private struct Room {
+        let width: CGFloat
+        let lines: [AutoCloseSide: CGFloat]
+        let scale: Scale
+    }
+
+    private func words(_ text: String, _ name: Words, beside y: CGFloat, isAbove: Bool, in room: Room) -> some View {
         let height = Self.wordsHeight
         let above = y - 2 - height
         let below = y + 2
         let top = isAbove ? (above < 0 ? below : above) : (below + height > Self.plotHeight ? above : below)
-        let isCovered = lines.contains { side, line in
-            let lineTop = lineWordsTop(side, line)
-            return lineTop <= top + height && lineTop + height >= top
-        }
+        let isCovered = isCovered(top, right: Spacing.s12 + (widths[name] ?? 0), in: room)
         return Text(text).textStyle(.wideCaption).monospacedDigit().lineLimit(1)
             .frame(height: height)
             .padding(.trailing, Spacing.s4)
             .background(Color.bgRaised)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { widths[name] = $0 }
             .offset(x: Spacing.s12, y: top)
             .opacity(isCovered ? 0 : 1)
             .animation(.easeOut(duration: 0.12), value: isCovered)
     }
 
-    /// The words of a line stand away from the entry; at the edges of the plot, on the side with room.
-    private func lineWordsTop(_ side: AutoCloseSide, _ y: CGFloat) -> CGFloat {
-        let height = Self.wordsHeight
-        let isAbove = (side == .takeProfit) == isLong ? y > height + 6 : y + height + 6 > Self.plotHeight
-        return isAbove ? y - 3 - height : y + 3
+    /// The words would run into those of a line that is moved, or into a grip.
+    private func isCovered(_ top: CGFloat, right: CGFloat, in room: Room) -> Bool {
+        let bottom = top + Self.wordsHeight
+        let drag = AutoCloseDrag(basis: basis)
+        return AutoCloseSide.allCases.contains { side in
+            guard let place = place(side, drag) else { return false }
+            let line = lineWordsTop(side, room.scale.y(ret(place)), room.scale)
+            let left = room.width - Self.grips - (widths[.line(side)] ?? 0)
+            if line <= bottom, line + Self.wordsHeight >= top, right >= left { return true }
+            guard let grip = room.lines[side], right >= room.width - Self.gripRoom else { return false }
+            return grip - Self.halfGrip <= bottom && grip + Self.halfGrip >= top
+        }
     }
 
-    private func line(_ side: AutoCloseSide, at place: Decimal, y: CGFloat, width: CGFloat) -> some View {
+    /// The words of a line stand away from the entry; at the edges of the plot and at liquidation, on the side with
+    /// room.
+    private func lineWordsTop(_ side: AutoCloseSide, _ y: CGFloat, _ scale: Scale) -> CGFloat {
+        let room = Self.wordsHeight + 12
+        let liquidation = scale.y(ret(basis.liquidationPrice))
+        let isAbove =
+            if (side == .takeProfit) == isLong {
+                y > room && (isLong || y > liquidation + room - 4)
+            } else {
+                y > (isLong ? liquidation - room + 4 : Self.plotHeight - room)
+            }
+        return isAbove ? y - 3 - Self.wordsHeight : y + 3
+    }
+
+    private func line(_ side: AutoCloseSide, at place: Decimal, scale: Scale, width: CGFloat) -> some View {
+        let y = scale.y(ret(place))
         let isSet = value(side) != nil
         let isWrong = refused.contains(side)
         let ink = isSet && !isWrong ? Color.textPrimary : Color.textSecondary
@@ -283,8 +335,9 @@ struct AutoCloseChart: View {
             .frame(height: Self.wordsHeight)
             .padding(.leading, 6)
             .background(Color.bgRaised.opacity(0.9))
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { widths[.line(side)] = $0 }
             .frame(width: width - Self.grips, alignment: .trailing)
-            .offset(y: lineWordsTop(side, y))
+            .offset(y: lineWordsTop(side, y, scale))
             .accessibilityHidden(true)
         }
     }

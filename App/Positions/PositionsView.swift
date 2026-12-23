@@ -10,13 +10,15 @@ struct PositionsView: View {
     let openPosition: (String) -> Void
     /// Opens P2 Pending order for an order whose outcome is being checked.
     var openPending: (String) -> Void = { _ in }
+    /// Opens a resting order: what it would open, and where that would be liquidated.
+    var openOrder: (String) -> Void = { _ in }
     /// Opens the Markets tab, from the empty list.
     let browseMarkets: () -> Void
 
     var body: some View {
         let snapshots = model.snapshots
         ScrollView {
-            VStack(alignment: .leading, spacing: Spacing.s24) {
+            VStack(alignment: .leading, spacing: Spacing.s32) {
                 VStack(alignment: .leading, spacing: Spacing.s4) {
                     Text("Positions")
                         .textStyle(.wideTitle)
@@ -35,15 +37,23 @@ struct PositionsView: View {
                 if !orders.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
                         if orders.count >= 2 { sectionTitle("Pending") }
-                        ForEach(orders) { write in
-                            Button {
-                                openPending(write.id)
-                            } label: {
-                                PendingRowView(write: write)
+                        VStack(spacing: 0) {
+                            ForEach(orders) { write in
+                                Button {
+                                    openPending(write.id)
+                                } label: {
+                                    PendingRowView(write: write)
+                                }
+                                .buttonStyle(.press)
+                                .overlay(alignment: .top) {
+                                    if write.id != orders.first?.id {
+                                        Rectangle().fill(Color.borderSubtle).frame(height: 0.5)
+                                    }
+                                }
+                                .accessibilityIdentifier("positions.pending")
                             }
-                            .buttonStyle(.press)
-                            .accessibilityIdentifier("positions.pending")
                         }
+                        .quietCard()
                     }
                 }
 
@@ -81,43 +91,13 @@ struct PositionsView: View {
                     }
                 }
 
-                if !model.account.closed.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.s12) {
-                        sectionTitle("Closed this session")
-                        ForEach(model.account.closed.sorted { $0.key < $1.key }, id: \.key) { id, summary in
-                            Button {
-                                openPosition(id)
-                            } label: {
-                                HStack(spacing: Spacing.s12) {
-                                    CoinMark(ticker: base(summary.marketSymbol))
-                                    VStack(alignment: .leading, spacing: Spacing.s2) {
-                                        Text(summary.title).textStyle(.wideCardTitle)
-                                            .foregroundStyle(
-                                                summary.kind == .liquidated ? dangerColor : Color.textPrimary)
-                                        Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(
-                                            Color.textSecondary)
-                                    }
-                                    Spacer()
-                                    Text(NumberFormat.signedDollars(summary.result))
-                                        .textStyle(.widePrice)
-                                        .foregroundStyle(Color.textPrimary)
-                                }
-                                .contentShape(Rectangle())
-                            }
-                            .buttonStyle(.press)
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("positions.closed.\(base(summary.marketSymbol))")
-                        }
-                    }
-                }
-
                 if !model.account.orders.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
                         sectionTitle("Orders")
                         ForEach(model.account.orders) { order in
-                            OrderRowView(order: order, checkingCancel: model.isCancelPending(order.id)) {
-                                model.cancel(orderID: order.id)
-                            }
+                            OrderRowView(
+                                order: order, checkingCancel: model.isCancelPending(order.id),
+                                open: { openOrder(order.id) }, cancel: { model.cancel(orderID: order.id) })
                         }
                     }
                 }
@@ -125,12 +105,10 @@ struct PositionsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("History")
                     if model.history.isEmpty {
-                        Text("Nothing yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                        Text("No activity yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
                             .accessibilityIdentifier("positions.historyEmpty")
                     }
-                    ForEach(model.history) { entry in
-                        HistoryRowView(entry: entry)
-                    }
+                    VStack(spacing: Spacing.s16) { ForEach(model.history) { HistoryRowView(entry: $0) } }
                 }
             }
             .padding(.horizontal, Spacing.s16)
@@ -138,7 +116,7 @@ struct PositionsView: View {
             .padding(.bottom, Spacing.s32)
         }
         .scrollIndicators(.hidden)
-        .topScrollEdge()
+        .topScrollEdge(title: "Positions")
         .bannerScrollSpace()
         .glowBackground()
     }
@@ -215,9 +193,7 @@ struct PositionRowView: View {
             if let word = row.rowLabel {
                 HStack(spacing: Spacing.s4) {
                     if row.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .accessibilityHidden(true)
+                        TablerIcon(name: "alert-triangle", size: 12)
                     }
                     // The row shows the short label; VoiceOver keeps the full one.
                     Text(word).textStyle(.wideCaption).accessibilityLabel(row.stateWord ?? word)
@@ -302,19 +278,18 @@ struct PendingRowView: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 if case .open(let preview) = write.kind {
-                    Text(PendingCopy.itemTitle(preview)).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                    Text(PendingCopy.itemTitle(preview)).textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
                 }
                 Spacer(minLength: Spacing.s4)
-                Text("Pending").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                Text("Pending").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
             }
             Text(PendingCopy.itemDetail(write))
                 .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
+                .foregroundStyle(Color.textSecondaryStrong)
                 .fixedSize(horizontal: false, vertical: true)
         }
         .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .frame(maxWidth: .infinity, minHeight: 72, alignment: .leading)
         .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(accessibilityText)
@@ -334,26 +309,43 @@ struct OrderRowView: View {
     let order: LimitOrder
     /// Set while a cancel of this order is being checked: the order stays until it is confirmed.
     var checkingCancel = false
+    let open: () -> Void
     let cancel: () -> Void
 
     @State private var confirming = false
 
     var body: some View {
-        HStack(spacing: Spacing.s12) {
-            CoinMark(ticker: base(order.marketSymbol))
-            VStack(alignment: .leading, spacing: Spacing.s2) {
-                Text(order.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
+        HStack(spacing: Spacing.s8) {
+            Button(action: open) {
+                HStack(spacing: Spacing.s12) {
+                    CoinMark(ticker: base(order.marketSymbol))
+                    VStack(alignment: .leading, spacing: Spacing.s2) {
+                        Text(order.title).textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
+                        Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
+                            .textStyle(.wideCaption)
+                            .foregroundStyle(Color.textSecondaryStrong)
+                    }
+                    Spacer(minLength: 0)
+                }
+                .contentShape(Rectangle())
             }
+            .buttonStyle(.press)
             .accessibilityElement(children: .combine)
-            Spacer(minLength: Spacing.s8)
+            .accessibilityIdentifier("positions.order")
             TextLink(title: "Cancel", identifier: "positions.order.cancel") { confirming = true }
                 .disabled(checkingCancel)
                 .accessibilityLabel("Cancel \(order.title)")
         }
-        .alert("Cancel this order?", isPresented: $confirming) {
+        .cancelOrderQuestion(order, isPresented: $confirming, cancel: cancel)
+    }
+}
+
+extension View {
+    /// The question before a resting order is cancelled, from its row or from its own screen.
+    func cancelOrderQuestion(
+        _ order: LimitOrder, isPresented: Binding<Bool>, cancel: @escaping () -> Void
+    ) -> some View {
+        alert("Cancel this order?", isPresented: isPresented) {
             Button("Cancel order", role: .destructive, action: cancel)
             Button("Keep", role: .cancel) {}
         } message: {

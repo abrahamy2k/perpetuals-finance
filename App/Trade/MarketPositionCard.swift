@@ -71,9 +71,7 @@ struct MarketPositionCard: View {
     private func stateLine(_ label: String) -> some View {
         HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
             if row.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .accessibilityHidden(true)
+                TablerIcon(name: "alert-triangle", size: 12)
             }
             Text(label).textStyle(.wideCaption).accessibilityLabel(row.stateWord ?? label)
         }

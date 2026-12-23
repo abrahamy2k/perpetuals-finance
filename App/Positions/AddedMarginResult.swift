@@ -15,6 +15,8 @@ struct AddedMargin: Equatable {
 struct AddedMarginResult: View {
     let added: AddedMargin
     let done: () -> Void
+    let measured: (CGFloat) -> Void
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var arrived = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -27,21 +29,48 @@ struct AddedMarginResult: View {
 
     var body: some View {
         let copy = AddMarginResultCopy(amount: added.amount, before: added.before, after: added.after)
-        VStack(spacing: Spacing.s16) {
-            Image(systemName: "checkmark")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.brandAccentSoft)
-                .frame(width: 52, height: 52)
-                .background(Color.surfaceGlass, in: Circle())
-                .accessibilityHidden(true)
-            Text(copy.headline)
-                .textStyle(.brandButton)
-                .foregroundStyle(Color.textPrimary)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .accessibilityIdentifier("addMargin.result")
-            // The after figure at display size (40 pt, capped at 64) in its state width; the before figure smaller
-            // and grey, the past.
+        ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+            VStack(spacing: Spacing.s24) {
+                VStack(spacing: Spacing.s16) {
+                    Text("Margin added")
+                        .textStyle(.wideTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityHint(copy.headline + " " + copy.note)
+                        .accessibilityIdentifier("addMargin.result")
+                        .background(NoticeTitle(isQuiet: !arrived && !reduceMotion))
+                    change(copy)
+                }
+                VStack(spacing: Spacing.s12) {
+                    FigureRow(label: "Margin", value: copy.marginRow)
+                    FigureRow(label: "Leverage", value: copy.leverageRow)
+                    FigureRow(label: "Liquidation price", value: copy.liquidationRow)
+                }
+                Button("Done", action: done)
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("addMargin.done")
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.top, Spacing.s24)
+            .padding(.bottom, Spacing.s8)
+            .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+            .onGeometryChange(for: CGFloat.self) {
+                $0.size.height
+            } action: {
+                measured(ceil($0 / 4) * 4)
+            }
+        }
+        .frame(maxHeight: .infinity, alignment: .top)
+        // Cancelled when the sheet closes, so an early Done never steps.
+        .task {
+            try? await Task.sleep(for: .milliseconds(620))
+            guard !Task.isCancelled else { return }
+            arrived = true
+        }
+    }
+    /// The after figure at display size in its state's width; the before figure smaller and grey, the past.
+    private func change(_ copy: AddMarginResultCopy) -> some View {
+        VStack(spacing: Spacing.s2) {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 DistanceFigure(text: copy.beforeFigure, state: added.before.assessment.state, color: .textSecondary)
                 Text("\u{2192}").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
@@ -51,31 +80,15 @@ struct AddedMarginResult: View {
                     .overlay(alignment: .leading) {
                         DistanceFigure(text: copy.afterFigure, state: shownState, size: .display)
                     }
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
             .lineLimit(1)
             .minimumScaleFactor(0.8)
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
-            .accessibilityIdentifier("addMargin.change")
-            VStack(spacing: Spacing.s12) {
-                FigureRow(label: "Margin", value: copy.marginRow)
-                FigureRow(label: "Leverage", value: copy.leverageRow)
-                FigureRow(label: "State", value: copy.stateRow)
-            }
-            Text(copy.note)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondary)
-                .fixedSize(horizontal: false, vertical: true)
-            Button("Done", action: done)
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("addMargin.done")
+            Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            DistanceState(reading: PositionReading(snapshot: added.after)).padding(.top, Spacing.s8)
         }
-        // Cancelled when the sheet closes, so an early Done never steps.
-        .task {
-            try? await Task.sleep(for: .milliseconds(620))
-            guard !Task.isCancelled else { return }
-            arrived = true
-        }
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
+        .accessibilityValue(added.after.assessment.label ?? "Safe")
+        .accessibilityIdentifier("addMargin.change")
     }
 }

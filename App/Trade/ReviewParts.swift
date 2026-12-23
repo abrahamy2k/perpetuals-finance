@@ -75,5 +75,6 @@ struct ReviewItem: Identifiable {
 
 struct OutcomeItem: Identifiable {
     let outcome: OrderOutcome
-    let id = UUID()
+    /// The position or the order it made.
+    let id: String
 }

@@ -22,7 +22,7 @@ struct MarketDetailView: View {
     var reportClearance: (CGFloat) -> Void = { _ in }
 
     /// The point under a finger on the chart: the big price shows it.
-    @State private var reading: PricePoint?
+    @State private var reading: ChartReading?
 
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
@@ -34,7 +34,7 @@ struct MarketDetailView: View {
                     if stale { StaleNote(lastUpdate: lastUpdate) }
                     if let priceHistory {
                         PriceChartSection(
-                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale,
+                            symbol: market.listing.symbol, history: priceHistory, stale: stale,
                             read: { reading = $0 })
                     }
                     if !positions.isEmpty { openPositions }
@@ -42,7 +42,7 @@ struct MarketDetailView: View {
                         Text("Available to trade:").foregroundStyle(Color.textSecondary)
                         Text(NumberFormat.dollars(available)).foregroundStyle(Color.textPrimary)
                     }
-                    .textStyle(.wideLabel)
+                    .textStyle(.wideCaption)
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
                     Divider().overlay(Color.borderSubtle)
@@ -57,7 +57,7 @@ struct MarketDetailView: View {
             .topScrollEdge()
             .bannerScrollSpace()
 
-            if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
+            if stale { WritesPausedLine(place: .screen).padding(.horizontal, Spacing.s16) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s12) { tradeButtons }
                 VStack(spacing: Spacing.s12) { tradeButtons }
@@ -111,14 +111,24 @@ struct MarketDetailView: View {
                 }
             }
             HStack(alignment: .center, spacing: Spacing.s12) {
-                Text(reading?.priceText ?? row.priceText)
+                Text(reading?.point.priceText ?? row.priceText)
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                // The change is today's, so it leaves while an earlier price shows.
-                ChangeChip(text: row.changeText, isGain: row.isGain).opacity(reading == nil ? 1 : 0)
+                // Today's change, or the one up to the point from where its range starts.
+                if let reading {
+                    if let change = reading.change {
+                        ChangeChip(text: NumberFormat.signedPercent(change), isGain: change == 0 ? nil : change > 0)
+                    }
+                } else {
+                    ChangeChip(text: row.changeText, isGain: row.isGain)
+                }
             }
+            // The price fades back in when it returns to now.
+            .id(reading == nil)
+            .transition(.asymmetric(insertion: reading == nil ? .opacity : .identity, removal: .identity))
+            .animation(.easeOut(duration: 0.18), value: reading == nil)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
         }
@@ -128,7 +138,6 @@ struct MarketDetailView: View {
     @ViewBuilder private var info: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Info").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
-            FigureRow(label: "Max leverage", value: row.leverageText)
             if market.listing.baseAsset == "SOL" {
                 let stats = DemoData.solStats
                 FigureRow(label: "24h volume", value: NumberFormat.compactDollars(stats.volume24h))
@@ -139,6 +148,7 @@ struct MarketDetailView: View {
                     value: NumberFormat.fundingPercent(stats.fundingRatePerHour) + " per hour"
                 )
             }
+            FigureRow(label: "Max leverage", value: row.leverageText)
         }
     }
 
@@ -150,11 +160,11 @@ struct MarketDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             let entries = activity.filter { $0.marketSymbol == market.listing.symbol }
             if entries.isEmpty {
-                Text("No \(market.listing.symbol) activity yet.")
-                    .textStyle(.wideLabel)
+                Text("No activity yet.")
+                    .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
             } else {
-                ForEach(entries) { HistoryRowView(entry: $0) }
+                VStack(spacing: Spacing.s16) { ForEach(entries) { HistoryRowView(entry: $0) } }
             }
         }
     }

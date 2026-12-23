@@ -26,6 +26,11 @@ final class HomeModel {
     /// When the marks last arrived, for "Last updated 6 min ago."
     private(set) var lastUpdate: Date
 
+    /// The person has hidden their money: one choice for Home and Wallet, kept for the visit.
+    var isBalanceHidden = false
+    /// What the visit remembers of the person's trades.
+    var memory = TradeMemory()
+
     private let session: DemoMarketData
     private let holdsPrices: Bool
 
@@ -97,37 +102,6 @@ final class HomeModel {
         refresh()
     }
 
-    var allMarkets: [LiveMarket] { markets }
-
-    func market(_ ticker: String) -> LiveMarket? {
-        markets.first { $0.listing.baseAsset == ticker }
-    }
-
-    func market(symbol: String) -> LiveMarket? {
-        markets.first { $0.listing.symbol == symbol }
-    }
-
-    /// The leverage of the open position on a market, the ticket's remembered leverage.
-    func lastLeverage(on symbol: String) -> Int? {
-        account.positions.first { $0.marketSymbol == symbol }?.leverage
-    }
-
-    var history: [ActivityEntry] { account.history }
-
-    /// Open positions at the latest marks, riskiest first.
-    var snapshots: [PositionSnapshot] {
-        account.positions.compactMap { position in
-            market(symbol: position.marketSymbol).map {
-                position.snapshot(markPrice: $0.markPrice, rules: DemoData.rules)
-            }
-        }
-        .sortedByRisk()
-    }
-
-    func snapshot(_ positionID: String) -> PositionSnapshot? {
-        snapshots.first { $0.position.id == positionID }
-    }
-
     /// Applies an order outcome. Returns the new position's or order's identifier.
     @discardableResult
     func apply(_ outcome: OrderOutcome) -> String {
@@ -148,39 +122,24 @@ final class HomeModel {
         }
     }
 
-    /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
-    private(set) var banner: ConfirmationBanner?
+    /// What the account tells, on the screen a write returns to or over an open sheet (flows.md §6).
+    private(set) var notices = NoticeQueue()
     /// Heights of pinned bottom bars on screens without the dock (the ticket's Review bar, P2's Add margin and
     /// Close, Market detail's Long and Short), by screen, so a confirmation floats 8 pt above them (v2.4).
     var bannerClearances: [String: CGFloat] = [:]
-    @ObservationIgnored private var bannerTask: Task<Void, Never>?
-
-    /// Counts confirmations, so each one, even a repeat of the same text, gets its own banner identity.
-    private(set) var bannerSerial = 0
 
     func show(_ banner: ConfirmationBanner) {
-        // An event banner is held until seen; a confirmation waits, then shows (flows.md §5 L).
-        guard eventBanner == nil else {
-            queuedBanner = banner
-            return
-        }
-        bannerSerial += 1
-        self.banner = banner
-        bannerTask?.cancel()
-        bannerTask = Task { [weak self] in
-            try? await Task.sleep(for: .seconds(banner.holdSeconds))
-            guard !Task.isCancelled else { return }
-            self?.banner = nil
-        }
+        notices.add(banner.text, banner.isOutcome ? .outcome : .confirmation)
+    }
+
+    func dismissNotice(_ id: Int) {
+        notices.remove(id)
     }
 
     // MARK: Away events (flows.md §5 L, v2.5)
 
     /// Positions the system closed, for Home's slot until View or 24 h.
     private(set) var awayEvents: [AwayEvent] = []
-    /// The bottom event banner, held until tapped or dismissed.
-    private(set) var eventBanner: AwayEvent?
-    @ObservationIgnored private var queuedBanner: ConfirmationBanner?
     /// Set only while the first marks after a closed app are applied (`-while-away`): what ended meanwhile goes to
     /// the While you were away card instead of a banner (flows.md §5 L).
     @ObservationIgnored private var openingAfterAway = false
@@ -199,18 +158,10 @@ final class HomeModel {
         HomeSlot.choose(line: overview.safetyLine, unseen: awayEvents.filter { $0.isUnseen(now: Date()) })
     }
 
-    func dismissEvent() {
-        eventBanner = nil
-        if let queued = queuedBanner {
-            queuedBanner = nil
-            show(queued)
-        }
-    }
-
     /// View on Home's line, or the event banner tapped: the event is seen.
     func markSeen(_ id: String? = nil) {
         if let id { awayEvents.removeAll { $0.id == id } } else { awayEvents.removeAll() }
-        if eventBanner?.id == id || id == nil { dismissEvent() }
+        notices.removeAll(positionID: id)
     }
 
     private func announceAway(_ events: DemoAccount.Events) {
@@ -221,10 +172,11 @@ final class HomeModel {
                 whileAway.append(event)
                 continue
             }
+            // Its own screen, or the result that opened it, already tells how it ended.
+            if visiblePositionID == id { continue }
             awayEvents.append(event)
-            if !isOnHome && visiblePositionID != id {
-                banner = nil
-                eventBanner = event
+            if !isOnHome {
+                notices.add(event.bannerText, event.kind == .liquidated ? .liquidated : .event, positionID: id)
             }
         }
     }
@@ -273,11 +225,6 @@ final class HomeModel {
         show(.pendingResolved(text, isConfirmation: resolution.isConfirmation))
     }
 
-    func dismissBanner() {
-        bannerTask?.cancel()
-        banner = nil
-    }
-
     /// False when the balance rose meanwhile and the amount would pass the cap: nothing is added.
     func addFunds(_ amount: Decimal) -> Bool {
         guard account.addFunds(amount) else { return false }
@@ -296,6 +243,11 @@ final class HomeModel {
 
     /// How the simulated venue answers writes that close their sheet or dialog (`-order-answer`).
     var writeAnswer = OrderAnswer.filled
+    /// And Add funds (`-add-funds-fails`, `-add-funds-unknown`).
+    var addFundsAnswer = OrderAnswer.filled
+    /// Money that is still being checked is followed in Wallet: whatever is open closes.
+    private(set) var walletRequests = 0
+    func showWallet() { walletRequests += 1 }
 
     func cancel(orderID: String) {
         guard let order = account.orders.first(where: { $0.id == orderID }) else { return }
@@ -335,7 +287,7 @@ final class HomeModel {
                 .marginAdded(
                     TicketCopy.marginAdded(
                         amount: amount, liquidation: snapshot.liquidationPrice,
-                        direction: snapshot.position.direction, margin: snapshot.position.margin
+                        direction: snapshot.position.direction
                     )
                 )
             )
@@ -389,6 +341,9 @@ final class HomeModel {
         if !isStale {
             let events = account.process(
                 marks: Dictionary(markets.map { ($0.listing.symbol, $0.markPrice) }, uniquingKeysWith: { a, _ in a }))
+            for limit in events.limits {
+                notices.add(limit.text, limit.positionID == nil ? .cancelled : .event, positionID: limit.positionID)
+            }
             announceAway(events)
         }
         // Equity keeps what is reserved for orders and held while checking (flows.md §7).

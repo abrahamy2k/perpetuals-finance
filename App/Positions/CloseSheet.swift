@@ -31,7 +31,8 @@ struct CloseSheet: View {
         if let chip { return chip }
         let size = snapshot.position.size
         guard let amount = typed.value, size > 0 else { return 0 }
-        return amount / size
+        // A size is shown, and typed, in cents: all of them is all of it.
+        return amount == size.cents ? 1 : amount / size
     }
 
     /// A typed size above the position's size is not a close (as on web).
@@ -67,7 +68,7 @@ struct CloseSheet: View {
         // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
         let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Close", close: cancel)
+            SheetHeader(title: "Close", isSending: write?.phase == .submitting, close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
@@ -100,9 +101,11 @@ struct CloseSheet: View {
                                 label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
                             FigureRow(
                                 label: "Liquidation price",
-                                value: "Still "
-                                    + NumberFormat.liquidationPrice(
-                                        estimate.liquidationPrice, direction: position.direction)
+                                value: NumberFormat.hasLiquidationPrice(estimate.liquidationPrice)
+                                    ? "Still "
+                                        + NumberFormat.liquidationPrice(
+                                            estimate.liquidationPrice, direction: position.direction)
+                                    : "None"
                             )
                         }
                     }
@@ -110,14 +113,13 @@ struct CloseSheet: View {
                     .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
             }
-            if let limit, writeLine == nil { InlineNotice(text: limit, identifier: "close.minimum") }
-            if stale { WritesPausedLine() }
             if let line = writeLine {
-                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("close.writeLine")
+                InlineNote(text: line, identifier: "close.writeLine")
+            } else if let limit {
+                InlineNote(text: limit, identifier: "close.minimum")
             }
-            Button(writeTitle ?? (allowed ? estimate.closeTitle : "Close")) {
+            if stale && write?.isBusy != true { WritesPausedLine() }
+            Button {
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
@@ -126,11 +128,17 @@ struct CloseSheet: View {
                         positionID: snapshot.position.id, share: chosen, markPrice: latest.markPrice),
                     closeSheet: { cancel() },
                     { confirm(chosen) })
+            } label: {
+                BusyLabel(
+                    title: writeTitle ?? (allowed ? estimate.closeTitle : "Close"),
+                    isBusy: write?.phase == .submitting)
             }
             .buttonStyle(PrimaryButtonStyle { held = $0 ? latest : nil })
             .disabled(!allowed || stale || write?.isBusy == true)
             .accessibilityIdentifier("close.confirm")
             Keypad(identifier: "close.key") { key in
+                guard write?.isBusy != true else { return }
+                clearRejected()
                 if chip != nil {
                     chip = nil
                     typed.clear()
@@ -151,7 +159,12 @@ struct CloseSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+        .interactiveDismissDisabled(write?.phase == .submitting)
         .onDisappear { write?.detach() }
+    }
+
+    private func clearRejected() {
+        if write?.phase == .rejected { write = nil }
     }
 
     private var writeTitle: String? {
@@ -183,16 +196,18 @@ struct CloseSheet: View {
         return Button {
             chip = option
             typed.clear()
+            clearRejected()
         } label: {
             Text(title)
                 .textStyle(.labelChip)
                 .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                .frame(maxWidth: .infinity, minHeight: 44)
+                .frame(maxWidth: .infinity, minHeight: 36)
                 .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
         .buttonStyle(.press)
-        .disabled(!allowed)
+        .disabled(!allowed || write?.isBusy == true)
         .opacity(allowed ? 1 : 0.4)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityHint(allowed ? "" : "It would leave less than the minimum margin")

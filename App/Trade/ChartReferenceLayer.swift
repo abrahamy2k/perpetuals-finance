@@ -15,6 +15,9 @@ struct ChartReferences: Equatable {
 
     /// Added to the chart's summary: `Entry $0.2340. Liquidation $0.2118, 4.3% below the mark.`
     func accessibilitySummary(mark: Decimal) -> String {
+        guard NumberFormat.hasLiquidationPrice(liquidation) else {
+            return "Entry \(NumberFormat.price(entry)). No liquidation price."
+        }
         let distance = mark > 0 ? abs(mark - liquidation) / mark : 0
         return "Entry \(NumberFormat.price(entry)). Liquidation "
             + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)), "
@@ -32,6 +35,8 @@ struct ChartReferenceLayer: View {
     let y: (Double) -> CGFloat
 
     private static let labelHeight: CGFloat = 16
+    /// Above this share of the plot a label stands where the reading's own goes.
+    private static let topClear = 0.3
 
     var body: some View {
         GeometryReader { proxy in
@@ -42,16 +47,18 @@ struct ChartReferenceLayer: View {
             ZStack(alignment: .topLeading) {
                 label(
                     "Entry \(NumberFormat.price(references.entry))", color: .textSecondaryStrong,
-                    top: entryTop(entry, liquidation: liquidation, height: size.height))
+                    top: entry - Self.labelHeight, plot: size.height)
                 if let edge = references.scale.edgeLabel {
-                    label(
-                        edge, color: .textSecondaryStrong,
-                        top: references.direction == .long ? size.height - Self.labelHeight : 0)
-                } else {
+                    // Further than the plot reaches, so its words stand outside it, on their side.
+                    Text(edge)
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondaryStrong)
+                        .offset(y: references.direction == .long ? size.height + 2 : -Self.labelHeight - 2)
+                } else if references.scale.liquidationInside {
                     label(
                         "Liquidation "
                             + NumberFormat.liquidationPrice(references.liquidation, direction: references.direction),
-                        color: color, top: liquidation - Self.labelHeight)
+                        color: color, top: liquidation - Self.labelHeight, plot: size.height)
                     rule(at: liquidation, width: size.width).stroke(color, lineWidth: 1)
                 }
                 rule(at: entry, width: size.width)
@@ -65,26 +72,15 @@ struct ChartReferenceLayer: View {
         Path { $0.addLines([CGPoint(x: 0, y: y), CGPoint(x: width - PriceChart.endInset, y: y)]) }
     }
 
-    /// Over its line, or under it when liquidation's label is too close: that one keeps its place.
-    private func entryTop(_ entry: CGFloat, liquidation: CGFloat, height: CGFloat) -> CGFloat {
-        let above = entry - Self.labelHeight
-        let other: CGFloat =
-            if references.scale.edgeLabel == nil {
-                liquidation - Self.labelHeight
-            } else {
-                references.direction == .long ? height - Self.labelHeight : 0
-            }
-        return abs(above - other) < Self.labelHeight + 2 ? entry + 1 : above
-    }
-
     /// A reference label on a canvas plate, so no line runs through its words.
-    private func label(_ text: String, color: Color, top: CGFloat) -> some View {
+    private func label(_ text: String, color: Color, top: CGFloat, plot: CGFloat) -> some View {
         Text(text)
             .textStyle(.wideCaption)
             .foregroundStyle(color)
             .padding(.trailing, Spacing.s4)
             .background(Color.bgCanvas.opacity(0.9))
             .offset(y: top)
-            .opacity(reading && top < Self.labelHeight ? 0 : 1)
+            .opacity(reading && top + Self.labelHeight < plot * Self.topClear ? 0 : 1)
+            .animation(.easeOut(duration: 0.12), value: reading)
     }
 }

@@ -13,41 +13,23 @@ struct AddressField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            Text("To \u{00B7} \(SendRules.network) address")
+            Text("Arbitrum address")
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
 
             field
 
-            switch state {
-            case .empty:
-                pasteButton
-            case .valid:
-                Text("Valid Arbitrum address")
+            if state == .invalid {
+                Text("Not a valid Arbitrum address.")
                     .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                Button {
-                    text = ""
-                    isFocused = true
-                } label: {
-                    Text("Paste a different address")
-                        .textStyle(.brandLink)
-                        .foregroundStyle(Color.brandAccentSoft)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.press)
-            case .invalid:
-                Label {
-                    Text("This is not a valid Arbitrum address. Check it and paste it again.")
-                        .fixedSize(horizontal: false, vertical: true)
-                } icon: {
-                    Image(systemName: "exclamationmark.circle")
-                }
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityIdentifier("send.address.invalid")
+                    .foregroundStyle(Color.textLoss)
+                    .accessibilityIdentifier("send.address.invalid")
             }
+            pasteButton.padding(.top, Spacing.s8)
+        }
+        // A valid one says nothing to the eye; it is still said to VoiceOver.
+        .onChange(of: state) { _, new in
+            if new.address != nil { AccessibilityNotification.Announcement("Valid address").post() }
         }
     }
 
@@ -88,7 +70,7 @@ struct AddressField: View {
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                     .stroke(borderColor, lineWidth: state == .invalid ? 1 : 0.5)
             )
-            .accessibilityLabel("To, \(SendRules.network) address")
+            .accessibilityLabel("Arbitrum address")
             .accessibilityIdentifier("send.address")
     }
 

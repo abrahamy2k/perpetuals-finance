@@ -20,8 +20,10 @@ struct AddMarginSheet: View {
     /// Set once the margin is added: the sheet shows the Added result instead of the form.
     @State private var added: AddedMargin?
     /// The chip that filled the amount; typing clears it.
-    @State private var chosenChip: String?
+    @State private var chosenChip: AddMarginChips.Chip?
+    @State private var addingFunds = false
     @State private var contentHeight: CGFloat = 640
+    @State private var resultHeight: CGFloat = 400
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
@@ -35,11 +37,7 @@ struct AddMarginSheet: View {
     var body: some View {
         ZStack(alignment: .top) {
             if let added {
-                AddedMarginResult(added: added, done: cancel)
-                    .padding(.horizontal, Spacing.s16)
-                    .padding(.top, Spacing.s24)
-                    .padding(.bottom, Spacing.s8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity)
+                AddedMarginResult(added: added, done: cancel) { resultHeight = $0 }
                     .transition(crossFade)
             } else {
                 form.transition(crossFade)
@@ -54,8 +52,8 @@ struct AddMarginSheet: View {
     }
 
     private var detents: Set<PresentationDetent> {
-        if added != nil { return [.medium, .large] }
-        return [typeSize.isAccessibilitySize ? .large : .height(contentHeight)]
+        if typeSize.isAccessibilitySize { return [.large] }
+        return [.height(added == nil ? contentHeight : resultHeight)]
     }
 
     /// The form leaves in 160 ms, then the result arrives in 200 ms.
@@ -79,7 +77,7 @@ struct AddMarginSheet: View {
 
     private var form: some View {
         VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Add margin", close: cancel)
+            SheetHeader(title: "Add margin", isSending: write?.phase == .submitting, close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
@@ -92,44 +90,24 @@ struct AddMarginSheet: View {
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondary)
                     }
-                    chips
-                    if let message = message {
-                        Text(message)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textPrimary)
-                            .padding(Spacing.s12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            )
-                            .accessibilityIdentifier("addMargin.message")
-                    } else {
-                        // Visible on open with the position now; a valid amount steps it to the after reading
-                        // (design-system.md §18.1). Clearing the amount returns to now.
-                        AfterCard(
-                            now: position.snapshot(markPrice: markPrice, rules: DemoData.rules),
-                            result: validResult, reachSafeChosen: chosenChip == "Reach Safe")
-                    }
+                    chipRow
+                    // The position now; a valid amount steps it to where it would leave it (design-system.md §18.1).
+                    AfterCard(
+                        now: position.snapshot(markPrice: markPrice, rules: DemoData.rules),
+                        result: validResult, reachSafeChosen: chosenChip?.title == AddMarginChips.reachSafe)
                 }
             }
-            if stale { WritesPausedLine() }
-            if let line = writeLine {
-                Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    .accessibilityIdentifier("addMargin.writeLine")
+            if let note { InlineNote(text: note, identifier: "addMargin.message") }
+            if stale && write?.isBusy != true { WritesPausedLine() }
+            if needsFunds {
+                Button("Add funds") { addingFunds = true }
+                    .buttonStyle(PrimaryButtonStyle())
+                    .accessibilityIdentifier("addMargin.addFunds")
+            } else {
+                addButton
             }
-            Button(writeTitle ?? addTitle) {
-                guard case .valid = state, let amount = input.value else { return }
-                let flow = write ?? WriteFlow(answer: answer, session: session)
-                write = flow
-                flow.submit(
-                    pending: .addMargin(positionID: position.id, amount: amount), closeSheet: { cancel() },
-                    { apply(amount) })
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .disabled(!isValid || stale || write?.isBusy == true)
-            .accessibilityIdentifier("addMargin.confirm")
             Keypad(identifier: "addMargin.key") { key in
+                guard write?.isBusy != true else { return }
                 input.press(key)
                 chosenChip = nil
                 if write?.phase == .rejected { write = nil }
@@ -145,59 +123,99 @@ struct AddMarginSheet: View {
             contentHeight = ceil($0 / 4) * 4
         }
         .frame(maxHeight: .infinity, alignment: .top)
+        .interactiveDismissDisabled(write?.phase == .submitting)
         .onDisappear { write?.detach() }
+        // A chosen chip takes the amount up with the price until it is sent.
+        .onChange(of: chips) { _, chips in
+            guard write?.isBusy != true, let chosen = chosenChip,
+                let now = chips.first(where: { $0.title == chosen.title }), now.amount > chosen.amount
+            else { return }
+            choose(now)
+        }
+        .modifier(NestedAddFunds(isPresented: $addingFunds, session: session))
+    }
+
+    private var addButton: some View {
+        Button {
+            guard case .valid = state, let amount = input.value else { return }
+            let flow = write ?? WriteFlow(answer: answer, session: session)
+            write = flow
+            flow.submit(
+                pending: .addMargin(positionID: position.id, amount: amount), closeSheet: { cancel() },
+                { apply(amount) })
+        } label: {
+            BusyLabel(title: writeTitle ?? addTitle, isBusy: write?.phase == .submitting)
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .disabled(!isValid || stale || write?.isBusy == true)
+        .accessibilityIdentifier("addMargin.confirm")
+    }
+
+    private var chips: [AddMarginChips.Chip] {
+        AddMarginChips.following(
+            AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules), chosen: chosenChip)
+    }
+
+    private func choose(_ chip: AddMarginChips.Chip) {
+        input.fill(chip.amount, scale: 0)
+        chosenChip = chip
     }
 
     /// Reach Safe first (Caution and Danger), then Leave Danger (Danger only), computed by the core. Same style,
     /// none selected on open: order is the only emphasis (v2.4).
-    @ViewBuilder private var chips: some View {
-        let chips = AddMarginChips.chips(position, markPrice: markPrice, rules: DemoData.rules)
+    @ViewBuilder private var chipRow: some View {
         if !chips.isEmpty {
             // Left aligned with an 8 pt gap (design-system.md §17.3).
             HStack(spacing: Spacing.s8) {
                 ForEach(chips, id: \.title) { chip in
-                    let selected = chosenChip == chip.title
-                    Button {
-                        input.clear()
-                        input.paste(NumberFormat.fixedPlain(chip.amount, scale: 0))
-                        chosenChip = chip.title
-                    } label: {
-                        Text("\(chip.title) \(NumberFormat.wholeOrCents(chip.amount))")
-                            .textStyle(.labelChip)
-                            .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
-                            .padding(.horizontal, Spacing.s16)
-                            .frame(minHeight: 36)
-                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-                            .frame(minHeight: 44)
-                            .contentShape(Rectangle())
+                    SheetChip(
+                        title: "\(chip.title) \(NumberFormat.wholeOrCents(chip.amount))",
+                        isSelected: chosenChip?.title == chip.title
+                    ) {
+                        choose(chip)
+                        if write?.phase == .rejected { write = nil }
                     }
-                    .buttonStyle(.press)
-                    .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("addMargin.chip.\(chip.title)")
                 }
             }
+            .disabled(write?.isBusy == true)
             .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
     private var writeTitle: String? {
         switch write?.phase {
-        case .submitting?: "Adding\u{2026}"
+        case .submitting?: "Adding \(input.display)\u{2026}"
         case .unknown?, .stillChecking?: "Checking\u{2026}"
         case .rejected?: "Try again"
         default: nil
         }
     }
 
-    private var writeLine: String? {
+    /// What is wrong with the amount, or what happened to it. The size comes first: no amount of funds takes margin
+    /// past it, unless there are not even funds for that much.
+    private var note: String? {
         switch write?.phase {
-        case .rejected?: write?.resolvedText ?? "Not added. Nothing was charged. Try again."
-        case .unknown?:
-            "We could not confirm this change. It may have gone through. Checking your position. "
-                + "You can close this. The position shows Pending until it clears."
-        case .stillChecking?: PendingCopy.stillChecking
-        default: nil
+        case .rejected?: return write?.resolvedText ?? "Not added. Nothing was charged."
+        case .unknown?: return "No answer yet. It may have been added. You can leave this screen."
+        case .stillChecking?: return PendingCopy.stillChecking
+        default: break
         }
+        if let sizeLimit { return "You can add up to \(NumberFormat.dollars(sizeLimit))." }
+        return isAboveAvailable ? "More than you have available." : nil
+    }
+
+    private var sizeLimit: Decimal? {
+        for case .aboveSize(let maximum) in state.issues where maximum <= available { return maximum }
+        return nil
+    }
+
+    private var isAboveAvailable: Bool {
+        state.issues.contains { if case .aboveAvailable = $0 { true } else { false } }
+    }
+
+    private var needsFunds: Bool {
+        sizeLimit == nil && isAboveAvailable && write?.isBusy != true && session != nil
     }
 
     private var validResult: AddMarginResult? {
@@ -211,26 +229,26 @@ struct AddMarginSheet: View {
     }
 
     private var addTitle: String {
-        guard let amount = input.value, amount > 0 else { return "Add margin" }
-        return "Add \(NumberFormat.wholeOrCents(amount))"
+        "Add \(input.isEmpty ? "$0" : input.display)"
     }
+}
 
-    /// No after figures for an invalid amount.
-    private var message: String? {
-        for issue in state.issues {
-            switch issue {
-            case .aboveAvailable(let available):
-                return "You have \(NumberFormat.dollars(available)) available. Add funds or lower the amount."
-            case .aboveSize(let maximum):
-                return AddMarginState.aboveSizeText(maximum: maximum, size: position.size)
-            }
+/// Add funds over the sheet, which keeps its amount.
+private struct NestedAddFunds: ViewModifier {
+    @Binding var isPresented: Bool
+    let session: HomeModel?
+
+    func body(content: Content) -> some View {
+        if let session {
+            content.addFundsSheet(isPresented: $isPresented, session: session)
+        } else {
+            content
         }
-        return nil
     }
 }
 
 /// The preview: the reading after on its card, with the position now as the hollow marker.
-/// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
+/// Below the card, Safe's rule and Leverage: the card says the rest.
 /// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
     /// The position now, shown before any amount is chosen.
@@ -252,7 +270,7 @@ private struct AfterCard: View {
         let reading = PositionReading(snapshot: shown)
         let label = shown.assessment.label
         let liquidation =
-            "Liquidation at " + NumberFormat.liquidationPrice(shown.liquidationPrice, direction: now.position.direction)
+            NumberFormat.liquidationSentence(shown.liquidationPrice, direction: now.position.direction)
         let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
             // The hollow marker keeps the position now once an after reading is shown.
@@ -262,7 +280,7 @@ private struct AfterCard: View {
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(reading.distanceText, label: label, liquidation: liquidation))
             .accessibilityIdentifier("addMargin.card")
-            if let copy, let result {
+            if let copy {
                 if let rule = copy.safeRule {
                     Text(rule)
                         .textStyle(.wideCaption)
@@ -271,50 +289,7 @@ private struct AfterCard: View {
                         .accessibilityIdentifier("addMargin.safeRule")
                 }
                 FigureRow(label: "Leverage", value: copy.leverageRow)
-                StateChangeRow(
-                    before: copy.stateBefore, beforeState: result.before.assessment.state,
-                    after: copy.stateAfter, afterState: result.after.assessment.state
-                )
-                .accessibilityLabel("State, \(copy.stateRow)")
-                .accessibilityIdentifier("addMargin.stateRow")
             }
         }
-    }
-}
-
-/// The State row (design-system.md §17.3): each side in its own style. Danger keeps its 12 pt triangle and
-/// risk colour; Caution is grey with its threshold; Safe is the plain word.
-private struct StateChangeRow: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let before: String
-    let beforeState: RiskState
-    let after: String
-    let afterState: RiskState
-
-    var body: some View {
-        HStack(alignment: .firstTextBaseline) {
-            Text("State").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
-            Spacer(minLength: Spacing.s12)
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
-                word(before, beforeState)
-                Text("\u{2192}").foregroundStyle(Color.textSecondary)
-                word(after, afterState)
-            }
-            .textStyle(.widePrice)
-            .lineLimit(1)
-        }
-        .accessibilityElement(children: .ignore)
-    }
-
-    @ViewBuilder private func word(_ text: String, _ state: RiskState) -> some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
-            if state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 12, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-            Text(text)
-        }
-        .foregroundStyle(MeterLine.color(state, danger: dangerColor))
     }
 }

@@ -17,12 +17,12 @@ struct PositionReading {
     let meter: MeterPosition
 
     init(snapshot: PositionSnapshot) {
-        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
+        distanceText = NumberFormat.distance(
+            snapshot.risk.distanceToLiquidation, liquidation: snapshot.liquidationPrice)
         liquidationText =
-            "Liquidation at "
-            + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: snapshot.position.direction)
+            NumberFormat.liquidationSentence(snapshot.liquidationPrice, direction: snapshot.position.direction)
         let position = snapshot.position
-        priceText = "at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+        priceText = NumberFormat.liquidationAt(snapshot.liquidationPrice, direction: position.direction)
         shortState = snapshot.assessment.rowLabel ?? "Safe"
         let entryGap =
             snapshot.markPrice > 0 ? abs(position.entryPrice - snapshot.liquidationPrice) / snapshot.markPrice : 0
@@ -44,10 +44,11 @@ struct PositionReading {
 
     /// The position an order has just opened: its entry is the price of now.
     init(preview: OrderPreview) {
-        let price = NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
-        distanceText = NumberFormat.riskPercent(preview.distanceToLiquidation)
-        liquidationText = "Liquidation at " + price
-        priceText = "at " + price
+        distanceText = NumberFormat.distance(
+            preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
+        liquidationText = NumberFormat.liquidationSentence(
+            preview.liquidationPrice, direction: preview.direction)
+        priceText = NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
         shortState = preview.assessment.rowLabel ?? "Safe"
         meter = MeterPosition(gap: preview.distanceToLiquidation)
         entryFraction = meter.fraction
@@ -60,7 +61,7 @@ struct PositionReading {
     init(leverage: LeverageReading) {
         distanceText = leverage.distanceText
         liquidationText = leverage.liquidationText
-        priceText = "at " + NumberFormat.liquidationPrice(leverage.liquidationPrice, direction: leverage.direction)
+        priceText = NumberFormat.liquidationAt(leverage.liquidationPrice, direction: leverage.direction)
         shortState = leverage.assessment.rowLabel ?? "Safe"
         meter = leverage.meter
         entryFraction = meter.fraction
@@ -118,15 +119,7 @@ struct DistanceReading: View {
 
     private var stateLine: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
-            HStack(spacing: Spacing.s4) {
-                if reading.state == .danger {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .accessibilityHidden(true)
-                }
-                Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
-            }
-            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
+            DistanceState(reading: reading)
             if size == .display, reading.state == .danger, let reason = reading.reasonText {
                 Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
             }
@@ -146,6 +139,20 @@ struct DistanceReading: View {
         }
         .textStyle(.wideCaption)
         .foregroundStyle(Color.textSecondaryStrong)
+    }
+}
+
+/// The state in words: grey, except Danger with its triangle and colour.
+struct DistanceState: View {
+    @Environment(\.dangerColor) private var dangerColor
+    let reading: PositionReading
+
+    var body: some View {
+        HStack(spacing: Spacing.s4) {
+            if reading.state == .danger { TablerIcon(name: "alert-triangle", size: 12) }
+            Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
+        }
+        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
     }
 }
 

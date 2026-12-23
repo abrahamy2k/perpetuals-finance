@@ -155,8 +155,19 @@ struct MarketsSection: View {
 
 struct MarketRowView: View {
     let row: HomeOverview.MarketRow
+    /// What was typed in Search: the letters of the ticker that match take the accent.
+    var highlight = ""
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var ticker: AttributedString {
+        var text = AttributedString(row.ticker)
+        let needle = highlight.trimmingCharacters(in: .whitespaces)
+        if !needle.isEmpty, let range = text.range(of: needle, options: .caseInsensitive) {
+            text[range].foregroundColor = Color.brandAccentSoft
+        }
+        return text
+    }
 
     private var changeColor: Color {
         switch row.isGain {
@@ -176,7 +187,7 @@ struct MarketRowView: View {
                 CoinMark(ticker: row.ticker)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .lastTextBaseline, spacing: Spacing.s4) {
-                        Text(row.ticker)
+                        Text(ticker)
                             .textStyle(.wideTicker)
                             .foregroundStyle(Color.textPrimary)
                         Text(row.leverageText)
@@ -185,11 +196,11 @@ struct MarketRowView: View {
                     }
                     Text(row.name)
                         .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondaryStrong)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
-            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: Spacing.s4) {
                 Text(row.priceText)
                     .textStyle(.widePrice)
                     .foregroundStyle(Color.textPrimary)
@@ -218,7 +229,7 @@ extension View {
                 .overlay(
                     shape.fill(
                         LinearGradient(
-                            colors: [.clear, Color.glassWash], startPoint: .leading, endPoint: .trailing)))
+                            colors: [.clear, Color.surfaceNote], startPoint: .leading, endPoint: .trailing)))
         }
         .overlay {
             if increaseContrast {
