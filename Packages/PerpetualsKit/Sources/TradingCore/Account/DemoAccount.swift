@@ -186,16 +186,12 @@ public struct DemoAccount: Hashable, Sendable {
     }
 
     /// Takes an order in the moment of its answer, so its position is watched and its money is spent from then on.
-    /// Returns the position or the resting order. One that resolved while its sheet was open was taken then.
+    /// Returns the position or the resting order. One found after a delay was taken then: `found` is its own
+    /// identifier, so two orders with the same figures are never taken for one another.
     @discardableResult
-    public mutating func take(_ outcome: OrderOutcome, resolved: [PendingResolution] = []) -> String {
-        switch outcome {
-        case .openedAfterDelay(let preview):
-            let known = resolved.first { $0.outcome == .filled && $0.write.kind == .open(preview) }?.resultID
-            return known ?? open(preview).id
-        case .positionOpened(let preview): return open(preview).id
-        case .limitOrderPlaced(let preview): return place(preview).id
-        }
+    public mutating func take(_ outcome: OrderOutcome, found: String? = nil) -> String {
+        if let found { return found }
+        return outcome.isLimit ? place(outcome.preview).id : open(outcome.preview).id
     }
 
     /// The Home reward of a market, paid once on the first position opened in it while its card is unpaid: a step of

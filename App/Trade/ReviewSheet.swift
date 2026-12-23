@@ -29,7 +29,8 @@ struct ReviewSheet: View {
     let current: OrderPreview?
     var secondPosition: String?
     let answer: OrderAnswer
-    let completed: (OrderOutcome) -> Void
+    /// With the identifier of what it opened when it was found after a delay, already in the account.
+    let completed: (OrderOutcome, String?) -> Void
     let close: () -> Void
     /// The account the unknown order is handed to, so it outlives this sheet (flows.md §6 v2.5).
     var session: HomeModel?
@@ -323,8 +324,8 @@ extension ReviewSheet {
     }
 
     /// Tells the ticket, once, in the same turn as the answer.
-    private func report() {
-        if case .completed(let outcome) = state { completed(outcome) }
+    private func report(found: String? = nil) {
+        if case .completed(let outcome) = state { completed(outcome, found) }
     }
 
     private func price(of preview: OrderPreview) -> Decimal {
@@ -377,7 +378,7 @@ extension ReviewSheet {
             if let resolution = session.resolutions[id] {
                 session.watching.remove(id)
                 review.resolved(resolution.outcome)
-                report()
+                report(found: resolution.resultID)
                 return
             }
             if session.account.pending.first(where: { $0.id == id })?.stillChecking == true {

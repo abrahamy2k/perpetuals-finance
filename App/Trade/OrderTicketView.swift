@@ -188,10 +188,10 @@ struct OrderTicketView: View {
                 secondPosition: model.secondPosition,
                 answer: answer,
                 session: session,
-                completed: { result in
+                completed: { result, found in
                     // In the same turn as the answer, so the position is watched and its money spent from then on.
                     hasSent = true
-                    let id = session.take(result)
+                    let id = session.take(result, found: found)
                     if result.isLimit { outcomeAfterSheet = OutcomeItem(outcome: result) } else { opened(result, id) }
                     reviewing = nil
                 },

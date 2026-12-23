@@ -62,9 +62,9 @@ final class HomeModel {
 
     /// Takes an order in the same turn as its answer. Returns the new position's or order's identifier.
     @discardableResult
-    func take(_ outcome: OrderOutcome) -> String {
+    func take(_ outcome: OrderOutcome, found: String?) -> String {
         defer { refresh() }
-        return account.take(outcome, resolved: Array(resolutions.values))
+        return account.take(outcome, found: found)
     }
 
     /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.

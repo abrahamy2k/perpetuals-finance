@@ -101,6 +101,19 @@ final class OrderReviewTests: XCTestCase {
         XCTAssertTrue(account.positions.isEmpty)
     }
 
+    /// Two orders with the same figures, both found after a delay: each result leads to its own position.
+    func testTwinOrdersFoundLateKeepTheirOwnPosition() {
+        let sent = order("200.00")
+        var account = DemoAccount(available: 1_000, positions: [], history: [])
+        let found = (0..<2).map { _ in
+            let write = account.beginPending(.open(sent))
+            return account.resolvePending(write.id, outcome: .filled, rules: { _ in .demo })?.resultID
+        }
+        XCTAssertNotEqual(found[0], found[1])
+        XCTAssertEqual(found.map { account.take(.openedAfterDelay(sent), found: $0) }, found.compactMap { $0 })
+        XCTAssertEqual(account.positions.count, 2)
+    }
+
     /// A sheet that went while sending ends by the same rules, and a request that never left met no price.
     func testAnOrderWithNoSheetFollowsTheSameRules() throws {
         let sent = order("200.00")
