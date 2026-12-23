@@ -100,8 +100,10 @@ final class LiveFeedTests: XCTestCase {
     /// reached the liquidation price.
     func testAGapLiquidatesBeforeTheFreshPrice() async throws {
         let clock = FakeClock(1_797_516_000_000)
+        // The connection drops only once the visit has its account, as it is after Home opens.
+        let shown = Gate()
         let feed = try feed(
-            [[.message(tick), .advance(300_000), .drop], [.message(tick), .hang]], clock: clock)
+            [[.message(tick), .hold(shown), .advance(300_000), .drop], [.message(tick), .hang]], clock: clock)
         let screen = Screen()
         screen.positions = [
             Position(
@@ -111,6 +113,7 @@ final class LiveFeedTests: XCTestCase {
         let started = await feed.start()
         XCTAssertTrue(started)
         feed.show(screen.visit)
+        await shown.open()
         let ended = await wait { !screen.liquidated.isEmpty }
         XCTAssertTrue(ended)
         XCTAssertEqual(screen.liquidated.first, "tight")
