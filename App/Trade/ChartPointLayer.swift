@@ -82,7 +82,7 @@ struct ChartPointLayer: View {
     }
 
     /// Beside the point's line, on the side with more room. A price and another day need more than half a plot: near
-    /// the middle the label stays inside, over the line, and under the point when that is up there too.
+    /// the middle the label stays inside, over the line. It is always at the top of the plot.
     private func label(_ point: PricePoint, at place: CGPoint) -> some View {
         let time = reader.timeText ?? ""
         let line = showsPrice ? price(point) + " \u{00B7} " + time : time
@@ -90,7 +90,6 @@ struct ChartPointLayer: View {
         let isRight = place.x >= width / 2
         let needed = min(width, CGFloat(line.count) * character + Spacing.s8)
         let room = max(needed, (isRight ? place.x : width - place.x) - 9)
-        let isUnder = showsPrice && place.y < plotter.size.height * 0.16
         return words(line, price: price(point), time: time)
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textPrimary)
@@ -98,7 +97,7 @@ struct ChartPointLayer: View {
             .padding(.horizontal, Spacing.s4)
             .background(Color.bgCanvas.opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
             .frame(width: room, alignment: isRight ? .topTrailing : .topLeading)
-            .offset(x: isRight ? 0 : width - room, y: isUnder ? place.y + Spacing.s8 : 0)
+            .offset(x: isRight ? 0 : width - room)
     }
 
     /// On one line. Only at the accessibility sizes the price and its time are one over the other.
