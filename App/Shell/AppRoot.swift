@@ -39,8 +39,10 @@ struct AppRoot: View {
             }
             if let splash {
                 SplashView(stage: splash, retry: retry, openExample: { open(.example) })
-                    .transition(.opacity)
                     .task(id: attempt) { await start() }
+                    // Outermost, or the splash would cut away instead of fading, and over Home while it leaves.
+                    .transition(.opacity)
+                    .zIndex(1)
             }
         }
         .preferredColorScheme(.dark)

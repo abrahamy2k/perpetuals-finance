@@ -28,6 +28,30 @@ final class FeedAndTriggerTests: XCTestCase {
         keepScreenshot(named: "positions-liquidated")
     }
 
+    /// A resting limit fills while another position's Close sheet is open: the news stands over the sheet.
+    @MainActor
+    func testAFilledLimitShowsOverASheet() {
+        let app = launch(extra: ["-fixture-move", "SOL=179", "-fixture-after", "45"])
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["ticket.kind.Limit"].tap()
+        for digit in "180" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.amount"].tap()
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        app.buttons["positions.row.ETH"].tap()
+        app.buttons["position.close"].tap()
+        XCTAssertTrue(app.buttons["close.confirm"].waitForExistence(timeout: 5))
+        let notice = app.buttons["notice.over"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 60))
+        XCTAssertTrue(notice.label.contains("filled at $180.00"), notice.label)
+        XCTAssertTrue(app.buttons["close.confirm"].exists)
+        keepScreenshot(named: "notice-limit-over-sheet")
+    }
+
     /// Over an open sheet the news stands at the top, takes nothing from it, and a tap lets it go.
     @MainActor
     func testALiquidationShowsOverASheet() {
