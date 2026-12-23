@@ -2,28 +2,50 @@ import XCTest
 
 /// Triggers on the mark, the Stale and feed error states with writes off, and the Close keypad.
 final class FeedAndTriggerTests: XCTestCase {
+    /// On its own screen the position turns into its ending, and Done leaves to the list, which has it in History.
     @MainActor
     func testTakeProfitClosesSOL() {
-        let app = launch(extra: ["-mark", "SOL=201"])
+        let app = launch(extra: ["-fixture-move", "SOL=201", "-fixture-after", "15"])
         app.buttons["Positions"].tap()
-        let closed = app.buttons["positions.closed.SOL"]
-        XCTAssertTrue(closed.waitForExistence(timeout: 5))
-        XCTAssertFalse(app.buttons["positions.row.SOL"].exists)
-        keepScreenshot(named: "positions-closed-this-session")
-        closed.tap()
-        XCTAssertTrue(element(containing: "Closed by take profit", in: app).waitForExistence(timeout: 5))
+        app.buttons["positions.row.SOL"].tap()
+        XCTAssertTrue(app.staticTexts["SOL take profit filled"].waitForExistence(timeout: 25))
+        XCTAssertFalse(app.buttons["Back"].exists)
+        XCTAssertFalse(app.buttons["banner"].exists)
         keepScreenshot(named: "positions-closed-by-take-profit")
+        app.buttons["closed.done"].tap()
+        XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["positions.row.SOL"].exists)
+        keepScreenshot(named: "positions-after-take-profit")
     }
 
     @MainActor
     func testDOGEIsLiquidated() {
-        let app = launch(extra: ["-mark", "DOGE=0.2100"])
+        let app = launch(extra: ["-fixture-move", "DOGE=0.2100", "-fixture-after", "15"])
         app.buttons["Positions"].tap()
-        let closed = app.buttons["positions.closed.DOGE"]
-        XCTAssertTrue(closed.waitForExistence(timeout: 5))
-        closed.tap()
-        XCTAssertTrue(element(containing: "was liquidated at $0.2118", in: app).waitForExistence(timeout: 5))
+        app.buttons["positions.row.DOGE"].tap()
+        XCTAssertTrue(app.staticTexts["DOGE long liquidated"].waitForExistence(timeout: 25))
+        XCTAssertTrue(app.staticTexts["Your other funds were not affected."].exists)
         keepScreenshot(named: "positions-liquidated")
+    }
+
+    /// Over an open sheet the news stands at the top, takes nothing from it, and a tap lets it go.
+    @MainActor
+    func testALiquidationShowsOverASheet() {
+        let app = launch(extra: ["-fixture-move", "DOGE=0.2100", "-fixture-after", "14"])
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        app.buttons["position.close"].tap()
+        XCTAssertTrue(app.buttons["close.confirm"].waitForExistence(timeout: 5))
+        let notice = app.buttons["notice.over"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 25))
+        XCTAssertTrue(notice.label.hasPrefix("DOGE long liquidated at $0.2118."))
+        XCTAssertFalse(app.buttons["banner.event"].exists)
+        keepScreenshot(named: "notice-over-sheet")
+        app.buttons["close.chip.100%"].tap()
+        XCTAssertEqual(app.buttons["close.confirm"].label, "Close 100%")
+        notice.tap()
+        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["close.confirm"].exists)
     }
 
     @MainActor

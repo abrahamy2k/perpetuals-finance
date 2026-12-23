@@ -72,7 +72,7 @@ final class HandInteractionTests: XCTestCase {
 
     @MainActor
     private func reviewInDanger(_ app: XCUIApplication) {
-        app.buttons["New trade"].tap()
+        app.buttons["Trade"].firstMatch.tap()
         let search = app.textFields["picker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5), "picker")
         search.tap()
@@ -105,7 +105,7 @@ final class HandInteractionTests: XCTestCase {
     @MainActor
     func testLeverageRulerFollowsTheFinger() {
         let app = launch()
-        app.buttons["New trade"].tap()
+        app.buttons["Trade"].firstMatch.tap()
         XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
         app.buttons["picker.market.SOL"].tap()
         XCTAssertTrue(app.buttons["ticket.leverage"].waitUntilSettled())

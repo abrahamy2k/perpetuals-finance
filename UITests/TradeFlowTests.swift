@@ -90,6 +90,8 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertGreaterThan(app.buttons["result.done"].frame.minY, app.windows.firstMatch.frame.maxY - 140)
         keepScreenshot(named: "trade-9-result")
         app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
         // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.57"].waitForExistence(timeout: 5))
     }
@@ -113,7 +115,7 @@ final class TradeFlowTests: XCTestCase {
         let app = launch()
         openSOLTicket(in: app)
         app.buttons["ticket.kind.Limit"].tap()
-        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.01"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $186.07"].waitForExistence(timeout: 5))
         // The prefill is selected: the first key replaces it.
         type("180", in: app)
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
@@ -127,7 +129,7 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         XCTAssertEqual(app.buttons["review.confirm"].label, "Place limit long \u{00B7} $70")
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "trade-result-limit")
     }
@@ -143,10 +145,10 @@ final class TradeFlowTests: XCTestCase {
         type("70", in: app)
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["result.view"].waitUntilSettled())
-        XCTAssertEqual(app.buttons["result.view"].label, "View order")
-        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["result.view"].exists)
+        XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
+        app.buttons["result.done"].tap()
         let cancel = app.buttons.matching(identifier: "positions.order.cancel")
         XCTAssertTrue(cancel.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(cancel.count, 1)
@@ -185,7 +187,7 @@ final class TradeFlowTests: XCTestCase {
     @MainActor
     func testBTCFromThePlusReachesDanger() {
         let app = launch()
-        app.buttons["New trade"].tap()
+        app.buttons["Trade"].firstMatch.tap()
         let search = app.textFields["picker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()

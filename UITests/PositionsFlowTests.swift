@@ -52,9 +52,13 @@ final class PositionsFlowTests: XCTestCase {
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["result.view"].label, "View order")
-        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        // Its row opens what it would be.
+        app.buttons["positions.order"].tap()
+        XCTAssertTrue(app.buttons["order.cancel"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "positions-order-detail")
+        app.buttons["Back"].firstMatch.tap()
         let cancel = app.buttons["positions.order.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-with-orders")

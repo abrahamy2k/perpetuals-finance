@@ -41,10 +41,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         // The sheet shows the Added result with the room coming back.
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$50.00 added. Liquidation now $0.2060.")
+        XCTAssertEqual(result.label, "Margin added")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation")
-        XCTAssertTrue(
-            app.staticTexts["PnL in dollars stays the same. Return % now uses $250.00 of margin."].exists)
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
         keepScreenshot(named: "positions-add-margin-added-result")
@@ -59,8 +57,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["position.addMargin"].tap()
         app.buttons["addMargin.chip.Reach Safe"].tap()
         app.buttons["addMargin.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["addMargin.writeLine"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["addMargin.writeLine"].label, "Not added. Nothing was charged. Try again.")
+        XCTAssertTrue(app.staticTexts["addMargin.message"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["addMargin.message"].label, "Not added. Nothing was charged.")
         keepScreenshot(named: "positions-add-margin-rejected")
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
@@ -158,7 +156,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["addMargin.confirm"].tap()
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$27.00 added. Liquidation now $0.2087.")
+        XCTAssertEqual(result.label, "Margin added")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 2.9% to liquidation")
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
@@ -247,7 +245,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         for digit in "300" { app.buttons["addMargin.key.\(digit)"].tap() }
         let message = app.staticTexts["addMargin.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.label, "You can add up to $280.00. Margin cannot be more than the $350.00 size.")
+        XCTAssertEqual(message.label, "You can add up to $280.00.")
         XCTAssertFalse(app.buttons["addMargin.confirm"].isEnabled)
         keepScreenshot(named: "position-add-margin-above-size")
     }

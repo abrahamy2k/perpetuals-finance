@@ -35,9 +35,29 @@ final class PriceChartTests: XCTestCase {
         let reads = NSPredicate(format: "value BEGINSWITH '$' AND value CONTAINS ' at '")
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: reads, object: chart)], timeout: 2.4), .completed)
+        keepScreenshot(named: "chart-market-reading")
         let empty = NSPredicate(format: "value == '' OR value == nil")
         XCTAssertEqual(
             XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: empty, object: chart)], timeout: 6), .completed)
+    }
+
+    /// A finger that rests reads the point under it until it lifts, and the page does not move.
+    @MainActor
+    func testARestingFingerReadsUntilItLifts() {
+        let app = launch()
+        app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        let chart = chart(in: app)
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        let top = chart.frame.minY
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5)).tap()
+        keepScreenshot(named: "chart-position-reading")
+        let from = chart.coordinate(withNormalizedOffset: CGVector(dx: 0.8, dy: 0.5))
+        from.press(forDuration: 0.6, thenDragTo: chart.coordinate(withNormalizedOffset: CGVector(dx: 0.4, dy: 0.9)))
+        let empty = NSPredicate(format: "value == '' OR value == nil")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: empty, object: chart)], timeout: 2), .completed)
+        XCTAssertEqual(chart.frame.minY, top, accuracy: 1)
     }
 
     /// Prices delayed: the path stops at the last mark, and the chips still work.

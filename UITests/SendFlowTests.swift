@@ -18,17 +18,17 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "send-2-address-empty")
         field.tap()
         field.typeText(address + "\n")
-        XCTAssertTrue(app.staticTexts["Valid Arbitrum address"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Continue"].isEnabled)
         keepScreenshot(named: "send-4-address-valid")
 
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.staticTexts["$251.00"].exists)
         keepScreenshot(named: "send-5-review")
 
         app.buttons["send.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["$250.00 sent"].exists)
+        XCTAssertTrue(app.staticTexts["USDC sent"].exists)
         XCTAssertTrue(app.staticTexts["$1,699.14"].exists)
         keepScreenshot(named: "send-6-sent")
 
@@ -180,7 +180,7 @@ final class SendFlowTests: XCTestCase {
         field.tap()
         field.typeText(address + "\n")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
     }
 
     @MainActor

@@ -73,7 +73,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         XCTAssertEqual(app.buttons["home.whileAway.view"].label, "View position")
         app.buttons["home.whileAway.view"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 5))
-        app.buttons["Back"].firstMatch.tap()
+        app.buttons["closed.done"].tap()
         XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.buttons["home.whileAway.view"].exists)
     }
