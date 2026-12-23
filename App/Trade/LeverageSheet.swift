@@ -27,7 +27,8 @@ struct LeverageSheet: View {
         let warning = reading.state != .safe
         VStack(spacing: 0) {
             SheetHeader(title: "Leverage", close: done)
-                .frame(height: 64)
+                .padding(.vertical, typeSize.isAccessibilitySize ? Spacing.s12 : 0)
+                .frame(minHeight: 64)
             // At the largest text the sheet is full height and what does not fit scrolls above Done.
             ScrollIfNeeded(enabled: typeSize >= .accessibility5) {
                 VStack(spacing: 0) {

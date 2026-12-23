@@ -95,24 +95,41 @@ struct SheetCloseButton: View {
     }
 }
 
-/// A sheet header: close at the leading edge, the title centred.
+/// A sheet header: close at the leading edge, the title centred. At the accessibility sizes the title takes a line of
+/// its own under the buttons, from the left.
 struct SheetHeader: View {
     let title: String
     /// False while something is being sent: the sheet waits for the answer.
     var canClose = true
     let close: () -> Void
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
-        ZStack {
-            Text(title)
-                .textStyle(.brandSheetTitle)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.horizontal, 56)
-            HStack {
-                SheetCloseButton(close: close).disabled(!canClose)
-                Spacer()
+        if typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: Spacing.s8) {
+                closeButton
+                titleText.fixedSize(horizontal: false, vertical: true)
             }
+        } else {
+            ZStack {
+                titleText.padding(.horizontal, 56)
+                closeButton
+            }
+        }
+    }
+
+    private var titleText: some View {
+        Text(title)
+            .textStyle(.brandSheetTitle)
+            .foregroundStyle(Color.textPrimary)
+            .accessibilityAddTraits(.isHeader)
+    }
+
+    private var closeButton: some View {
+        HStack {
+            SheetCloseButton(close: close).disabled(!canClose)
+            Spacer()
         }
     }
 }

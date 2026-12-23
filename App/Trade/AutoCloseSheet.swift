@@ -87,7 +87,7 @@ struct AutoCloseSheet: View {
     var body: some View {
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Auto close") { finish(nil) }
-                .overlay(alignment: .trailing) { modeLink }
+                .overlay(alignment: typeSize.isAccessibilitySize ? .topTrailing : .trailing) { modeLink }
             ScrollView {
                 VStack(spacing: Spacing.s24) {
                     section(.takeProfit, title: "Take profit", chips: AutoCloseForm.takeProfitChips)
