@@ -1,8 +1,8 @@
 name: CI
 
 # Lint and the core on Linux run on every push and pull request. The macOS job costs far more a minute, so it runs only
-# by hand: Run workflow, with `build` to compile the app and every test in a few minutes, `full` to run them too, or `film` to
-# record the films and nothing else.
+# by hand: Run workflow, with `build` to compile the app and every test in a few minutes, `full` to
+# run the UI tests too, or `film` to record the films and nothing else.
 on:
   # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
@@ -11,7 +11,7 @@ on:
   workflow_dispatch:
     inputs:
       macos:
-        description: "build: compile the app and all tests. full: compile, then run them on the Simulator. film: record the films."
+        description: "build: compile the app and all tests. full: and run the UI tests, then the films if time is left. film: the films."
         type: choice
         options: [build, full, film]
         default: build
@@ -65,6 +65,8 @@ jobs:
         run: scripts/check-danger-colour.sh
       - name: UI tests stay off the network
         run: scripts/check-ui-tests-offline.sh
+      - name: Every UI test is in one group
+        run: scripts/ui-tests.py check
       - name: Check formatting of the UI tests
         run: swift format lint --strict --recursive UITests
       - name: Build, tests included
@@ -73,15 +75,19 @@ jobs:
         run: swift test --package-path "$PACKAGE_PATH" --parallel
 
   apple:
-    name: App and all tests on macOS
+    name: App and UI tests on macOS
     # Never by itself: not on a push, not when a pull request opens, not on the merge into main.
     if: github.event_name == 'workflow_dispatch'
-    # The cheap checks first: a lint or core failure never reaches the macOS runner.
+    # The cheap checks first: a lint or core failure never reaches the macOS runner, and the core is not tested again here.
     needs: [lint, core-linux]
     runs-on: macos-26
-    # A full run takes up to 45 minutes, a build about 10. A hung Simulator stops here.
-    timeout-minutes: ${{ inputs.macos == 'build' && 20 || 60 }}
+    # The most a run can cost. It should end by itself before: STOP_AT leaves time to save the last results.
+    timeout-minutes: ${{ inputs.macos == 'build' && 10 || 40 }}
     steps:
+      - name: Start the clock
+        run: |
+          echo "STOP_AT=$(($(date +%s) + 36 * 60))" >> "$GITHUB_ENV"
+          echo "OUT=$RUNNER_TEMP/ui" >> "$GITHUB_ENV"
       - uses: actions/checkout@v5
       - name: Select Xcode
         uses: maxim-lobanov/setup-xcode@v1
@@ -107,22 +113,26 @@ jobs:
           exact = [d for d in phones if d["name"] == "iPhone 17 Pro"]
           print((exact or phones)[0]["udid"])')
           echo "SIMULATOR_UDID=$udid" >> "$GITHUB_ENV"
+      - name: Start the simulator
+        # Its first start takes a minute, so it goes on while the app is compiled.
+        if: inputs.macos != 'build'
+        run: xcrun simctl boot "$SIMULATOR_UDID" || true
+
+      # Nothing below runs when this fails. It goes on after an error, so one pass lists the errors of every file.
       - name: Build the app and all tests
+        id: build
         if: inputs.macos != 'film'
-        # Goes on after an error, so one pass lists the errors of every file.
-        run: >
-          xcodebuild build-for-testing
-          -project Perpetuals.xcodeproj -scheme Perpetuals
-          -destination "id=$SIMULATOR_UDID"
-          -IDEBuildingContinueBuildingAfterErrors=YES
-          CODE_SIGNING_ALLOWED=NO
-      - name: Test package on macOS
-        # After the build and even if it failed, so one paid pass gives both answers. A hung test stops here.
-        if: ${{ !cancelled() && inputs.macos != 'film' }}
-        timeout-minutes: 5
-        run: swift test --package-path "$PACKAGE_PATH" --parallel
+        timeout-minutes: 9
+        run: |
+          set -o pipefail
+          mkdir -p "$OUT/build"
+          xcodebuild build-for-testing \
+            -project Perpetuals.xcodeproj -scheme Perpetuals \
+            -destination "id=$SIMULATOR_UDID" \
+            -IDEBuildingContinueBuildingAfterErrors=YES \
+            CODE_SIGNING_ALLOWED=NO 2>&1 | tee "$OUT/build/build.log"
       - name: Print the app icon and launch screen
-        if: inputs.macos != 'film'
+        if: inputs.macos == 'build'
         # Evidence only: the icon files, the launch screen and the catalog entries the build put in the app.
         continue-on-error: true
         run: |
@@ -135,27 +145,131 @@ jobs:
           plutil -extract UILaunchScreen json -o - "$app/Info.plist" || echo "No UILaunchScreen"
           echo
           xcrun assetutil --info "$app/Assets.car" | grep -iE '"(Name|Appearance|PixelWidth)" : "?(AppIcon|LaunchBackground|UIAppearance|NSAppearance|1024)' || true
+      - name: Upload the build log
+        if: ${{ !cancelled() && inputs.macos != 'film' }}
+        continue-on-error: true
+        timeout-minutes: 2
+        uses: actions/upload-artifact@v4
+        with:
+          name: build
+          path: ${{ runner.temp }}/ui/build
+          retention-days: 14
       - name: Status bar at 9:41
         if: inputs.macos != 'build'
         # Captures show the Figma status bar: 9:41, full bars and battery.
         run: |
-          xcrun simctl boot "$SIMULATOR_UDID" || true
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b
           xcrun simctl status_bar "$SIMULATOR_UDID" override --time 9:41 --dataNetwork wifi --wifiBars 3 \
             --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
+
+      # The groups of scripts/ui-tests.py, the most useful first. Each saves its results, captures and log as it ends, so
+      # a run that is short of time loses only what comes last. A failure in one never stops the next.
+      - name: "UI tests: screens"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run screens
+      - name: "Upload: screens"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-screens
+          path: ${{ runner.temp }}/ui/screens
+          retention-days: 14
+      - name: "UI tests: trade"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run trade
+      - name: "Upload: trade"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-trade
+          path: ${{ runner.temp }}/ui/trade
+          retention-days: 14
+      - name: "UI tests: positions"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run positions
+      - name: "Upload: positions"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-positions
+          path: ${{ runner.temp }}/ui/positions
+          retention-days: 14
+      - name: "UI tests: accessibility"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run accessibility
+      - name: "Upload: accessibility"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-accessibility
+          path: ${{ runner.temp }}/ui/accessibility
+          retention-days: 14
+      - name: "UI tests: send"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run send
+      - name: "Upload: send"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-send
+          path: ${{ runner.temp }}/ui/send
+          retention-days: 14
+      - name: "UI tests: browse"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run browse
+      - name: "Upload: browse"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-browse
+          path: ${{ runner.temp }}/ui/browse
+          retention-days: 14
+      - name: "UI tests: slow"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        run: scripts/ui-tests.py run slow
+      - name: "Upload: slow"
+        if: ${{ !cancelled() && steps.build.outcome == 'success' && inputs.macos == 'full' }}
+        continue-on-error: true
+        timeout-minutes: 3
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-tests-slow
+          path: ${{ runner.temp }}/ui/slow
+          retention-days: 14
+
       - name: Record the films
-        if: inputs.macos == 'film'
+        # After the tests only when there is time for them: they need a build of their own, in Release.
+        if: ${{ !cancelled() && (inputs.macos == 'film' || (inputs.macos == 'full' && steps.build.outcome == 'success')) }}
         env:
           OUT: ${{ runner.temp }}/films
           TAKES: ${{ inputs.takes }}
-        run: scripts/record-films.sh
+        run: |
+          if [ $((STOP_AT - $(date +%s))) -lt 300 ]; then
+            echo "::notice::No time left for the films"
+            exit 0
+          fi
+          scripts/record-films.sh
       - name: Print the films as text
         # A small copy of each take in the log, enough to choose one. The full ones are in the artifact.
-        if: ${{ !cancelled() && inputs.macos == 'film' }}
+        if: ${{ !cancelled() && inputs.macos != 'build' }}
         continue-on-error: true
+        timeout-minutes: 3
         run: |
           mkdir -p "$RUNNER_TEMP/films-small"
           for clip in "$RUNNER_TEMP"/films/*.mp4; do
+            [ -e "$clip" ] || continue
             small="$RUNNER_TEMP/films-small/$(basename "$clip")"
             avconvert --preset Preset960x540 --source "$clip" --output "$small" --replace > /dev/null || continue
             echo "FILM-BEGIN $(basename "$clip")"
@@ -163,81 +277,12 @@ jobs:
             echo "FILM-END"
           done
       - name: Upload the films
-        if: ${{ !cancelled() && inputs.macos == 'film' }}
+        if: ${{ !cancelled() && inputs.macos != 'build' }}
+        continue-on-error: true
+        timeout-minutes: 3
         uses: actions/upload-artifact@v4
         with:
           name: films
           path: ${{ runner.temp }}/films
-          if-no-files-found: warn
-      - name: Test on iOS Simulator
-        id: tests
-        if: inputs.macos == 'full'
-        run: >
-          xcodebuild test
-          -project Perpetuals.xcodeproj -scheme Perpetuals
-          -destination "id=$SIMULATOR_UDID"
-          -resultBundlePath "$RUNNER_TEMP/Tests.xcresult"
-          CODE_SIGNING_ALLOWED=NO
-      - name: Film Add margin
-        # A recording of one UI test, to judge the sheet's movement, which stills cannot show. It never fails the run.
-        if: ${{ !cancelled() && steps.tests.conclusion != 'skipped' }}
-        continue-on-error: true
-        timeout-minutes: 5
-        run: |
-          set +e
-          mkdir -p "$RUNNER_TEMP/film"
-          clip="$RUNNER_TEMP/film/add-margin.mp4"
-          xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --force "$clip" &
-          recorder=$!
-          sleep 3
-          xcodebuild test-without-building \
-            -project Perpetuals.xcodeproj -scheme Perpetuals \
-            -destination "id=$SIMULATOR_UDID" \
-            -only-testing:PerpetualsUITests/RewardsAndScrollTests/testAddMarginFromDangerToSafe \
-            CODE_SIGNING_ALLOWED=NO | tail -5
-          kill -INT "$recorder"
-          wait "$recorder"
-          ls -l "$clip"
-          # A copy small enough for the log; the full one is in the artifact.
-          small="$RUNNER_TEMP/film/add-margin-small.mp4"
-          avconvert --preset Preset960x540 --source "$clip" --output "$small" --replace || small="$clip"
-          size=$(stat -f %z "$small")
-          if [ "${size:-0}" -gt 0 ] && [ "$size" -lt 12000000 ]; then
-            echo "CLIP-BEGIN"
-            base64 -i "$small" | fold -w 76
-            echo "CLIP-END"
-          else
-            echo "The clip is $size bytes: see the artifact"
-          fi
-          exit 0
-      - name: Export screenshots
-        if: ${{ always() && inputs.macos == 'full' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/screenshots"
-          if [ -d "$RUNNER_TEMP/Tests.xcresult" ]; then
-            xcrun xcresulttool export attachments \
-              --path "$RUNNER_TEMP/Tests.xcresult" --output-path "$RUNNER_TEMP/screenshots"
-          fi
-          xcrun simctl list devices | grep "$SIMULATOR_UDID" > "$RUNNER_TEMP/screenshots/device.txt" || true
-      - name: Print screenshots as text
-        # A small copy in the log, for review tools that can read logs but not artifacts.
-        if: ${{ always() && inputs.macos == 'full' }}
-        run: |
-          mkdir -p "$RUNNER_TEMP/small"
-          find "$RUNNER_TEMP/screenshots" -name '*.png' | while read -r file; do
-            sips -s format jpeg -s formatOptions 70 -Z 1311 "$file" \
-              --out "$RUNNER_TEMP/small/$(basename "${file%.png}").jpg" > /dev/null
-          done
-          cp "$RUNNER_TEMP/screenshots/manifest.json" "$RUNNER_TEMP/small/" 2>/dev/null || true
-          echo "SCREENSHOTS-BEGIN"
-          tar -czf - -C "$RUNNER_TEMP/small" . | base64 | fold -w 76
-          echo "SCREENSHOTS-END"
-      - name: Upload screenshots
-        if: ${{ always() && inputs.macos == 'full' }}
-        uses: actions/upload-artifact@v4
-        with:
-          name: simulator-screenshots
-          path: |
-            ${{ runner.temp }}/screenshots
-            ${{ runner.temp }}/film
-          if-no-files-found: warn
+          if-no-files-found: ignore
+          retention-days: 14

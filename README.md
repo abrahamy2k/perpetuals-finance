@@ -51,7 +51,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ### What has been verified
 
 * **On every push, on Linux:** `TradingCore` and its 417 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
-* **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
+* **On macOS, by hand:** the app build and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
   * **The UI tests of this version have not run yet.** There are 131 of them, and five more that only record films.
   * The last commit that compiled on macOS, app and tests, is `eaca3bf`. What came after it has only been checked on Linux, where the app itself does not compile.
   * The last green run of everything was on `637bd0f`, the version in `main`, with 82 UI tests.
@@ -108,7 +108,8 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── scripts/check-danger-colour.sh  Checks that Danger has one colour
 ├── scripts/check-ui-tests-offline.sh  Checks that no UI test can use the network
-├── scripts/mac-checks.sh    The CI macOS job, on your own Mac
+├── scripts/ui-tests.py           The UI tests in groups, the most useful first
+├── scripts/mac-checks.sh         Every check and test, on your own Mac
 ├── scripts/record-films.sh       Records the films of the app, one UI test per shot
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml
@@ -152,19 +153,23 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles and then runs them on the Simulator; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other two jobs to pass.
+The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles, runs the UI tests on the Simulator and then records the films if there is time; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other two jobs to pass.
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
   * the SHA-256 of the vectors and fixtures copies, against `Tests/TradingCoreTests/SHA256SUMS`;
   * the asset catalog's coin marks, against their licensed sources;
+  * that every UI test is in one group of `scripts/ui-tests.py`;
   * a build of the package and its tests with warnings as errors;
   * the tests.
-* **macOS** (Xcode 26.6): the package tests, the app build and every test on an iOS Simulator (iPhone 17 Pro, 402 × 874 pt, the size of the Figma frames). The UI tests keep a screenshot of each state; CI exports them from the result bundle and uploads them as the `simulator-screenshots` artifact, with a recording of the Add margin sheet.
+* **macOS** (Xcode 26.6): the app build, then the UI tests on an iOS Simulator (iPhone 17 Pro, 402 × 874 pt, the size of the Figma frames). The core is not tested again here.
+  * The job never goes over 40 minutes. A build that fails ends it at once.
+  * The UI tests run in seven groups, the most useful first and the slowest last. A failure in one does not stop the next. Each uploads its results, log and captures as it ends (`ui-tests-screens`, `ui-tests-trade` and so on).
+  * After 36 minutes no more tests run. What was left out is listed by name in the summary, and the run is not green: green means that every test ran and passed.
 
 ## Running everything on a Mac
 
-`scripts/mac-checks.sh` runs the same steps as the CI macOS job, on Xcode 26.6 with XcodeGen 2.49.1, and writes
+`scripts/mac-checks.sh` runs every check and test of CI, on Xcode 26.6 with XcodeGen 2.49.1, and writes
 everything to `mac-checks/`:
 
 ```sh

@@ -5,6 +5,7 @@
 #   SIMULATOR_UDID=... OUT=films TAKES=3 scripts/record-films.sh                    every shot
 #   SIMULATOR_UDID=... OUT=films TAKES=1 scripts/record-films.sh testLeverageSOL    one
 #
+# With STOP_AT, a Unix time in seconds, no take starts when less than a minute is left.
 # A take is good only when its test passes: the test reads every figure of the shot. Fails when a shot has no good take.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -21,6 +22,10 @@ failed=()
 for shot in "${shots[@]}"; do
     good=0
     for take in $(seq 1 "${TAKES:-1}"); do
+        if [ -n "${STOP_AT:-}" ] && [ $((STOP_AT - $(date +%s))) -lt 60 ]; then
+            echo "No time left for $shot take $take"
+            break
+        fi
         clip="$OUT/$shot-$take.mp4"
         log="$OUT/$shot-$take.log"
         xcrun simctl io "$SIMULATOR_UDID" recordVideo --codec h264 --mask ignored --force "$clip" 2> "$log.recorder" &

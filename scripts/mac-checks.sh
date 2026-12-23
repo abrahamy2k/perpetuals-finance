@@ -1,5 +1,5 @@
 #!/bin/sh
-# Everything on a Mac, the same steps as the CI macOS job, for when GitHub Actions cannot run.
+# Everything on a Mac: the checks and core tests of the Linux jobs, and the build and UI tests of the macOS one.
 # Needs Xcode 26.6 (iOS 26 SDK) and XcodeGen 2.49.1 on the PATH. Writes everything to ./mac-checks/.
 #
 #   scripts/mac-checks.sh            build, every test, the accessibility audit, the captures
