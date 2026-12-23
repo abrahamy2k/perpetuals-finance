@@ -153,7 +153,7 @@ struct OrderTicketView: View {
                 .allowsHitTesting(false)
             }
         }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .screenField()
         // Behind Leverage the ticket takes the dialog scrim, 64% black, so the glass barely carries Review.
         .overlay {
             Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)

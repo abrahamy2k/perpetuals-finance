@@ -173,7 +173,7 @@ struct PositionDetailView: View {
         }
         .opacity(end == .rest || end == .over ? 0 : 1)
         .allowsHitTesting(ending == nil)
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
     }

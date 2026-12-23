@@ -116,6 +116,7 @@ struct WalletView: View {
         .scrollIndicators(.hidden)
         .titleScrollEdge("Wallet")
         .bannerScrollSpace()
+        .screenField()
     }
 
     private func action(_ title: String, icon: String, enabled: Bool, run: @escaping () -> Void) -> some View {

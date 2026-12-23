@@ -137,6 +137,7 @@ struct PositionsView: View {
         .scrollIndicators(.hidden)
         .titleScrollEdge("Positions")
         .bannerScrollSpace()
+        .screenField()
     }
 
     private func pendingOrders(_ orders: [PendingWrite]) -> some View {

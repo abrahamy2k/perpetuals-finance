@@ -71,17 +71,7 @@ struct MarketDetailView: View {
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportClearance($0) }
         }
-        .background(alignment: .top) {
-            Image("Home/bg2")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 360)
-                .overlay(Color.bgCanvas.opacity(0.7))
-                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
     }
 

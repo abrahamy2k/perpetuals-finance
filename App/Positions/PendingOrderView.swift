@@ -34,7 +34,7 @@ struct PendingOrderView: View {
             Spacer()
         }
         .padding(.horizontal, Spacing.s16)
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
     }
 }
@@ -79,7 +79,7 @@ struct RestingOrderView: View {
             }
         }
         .padding(.horizontal, Spacing.s16)
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: order == nil) { _, hasEnded in if hasEnded { back() } }
     }
