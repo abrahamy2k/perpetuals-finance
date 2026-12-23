@@ -154,11 +154,6 @@ struct OrderTicketView: View {
             }
         }
         .screenField()
-        // Behind Leverage the ticket takes the dialog scrim, 64% black, so the glass barely carries Review.
-        .overlay {
-            Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)
-                .animation(.easeOut(duration: 0.2), value: showsLeverage)
-        }
         .toolbar(.hidden, for: .navigationBar)
         .onChange(of: session.market(model.market.baseAsset)) { _, new in
             guard let new else { return }

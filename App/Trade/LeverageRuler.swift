@@ -7,6 +7,12 @@ import TradingCore
 /// One bar per 1X.
 private let rulerStep: CGFloat = 36
 
+/// Under the foot that the bars and the needle share.
+private let rulerFloor: CGFloat = 8
+private let barHeight: CGFloat = 44
+/// How much taller a bar is under the needle.
+private let barGrowth: CGFloat = 0.52
+
 /// The lens: cos² falloff over 2.6 steps from the needle.
 private func rulerFalloff(_ dx: CGFloat) -> CGFloat {
     let reach = 2.6 * rulerStep
@@ -63,8 +69,8 @@ struct LeverageRuler: View {
                 needleAt = min(max(new, 1), CGFloat(maximum))
             }
             .mask { edgeFade }
-            // The needle starts on the bars' top line: 4 + 16 + 8 pt from the ruler's top.
-            .overlay(alignment: .top) { needle.padding(.top, 28) }
+            // The needle stands on the bars' floor.
+            .overlay(alignment: .bottom) { needle.padding(.bottom, rulerFloor) }
         }
         .onAppear { position = leverage }
         .onChange(of: position) { _, new in
@@ -146,32 +152,32 @@ private struct RulerBar: View {
     var body: some View {
         let neighbour = rulerNeighbour(dx)
         let grow = lens ? rulerFalloff(dx) : 0
-        // Numbers sit 4 pt under the value above; bars hang from a common top line and grow downward
-        // near the needle, so no number is ever covered.
-        VStack(spacing: Spacing.s8) {
+        // Bars stand on one floor and grow upward near the needle. Each number stays 4 pt over its bar.
+        VStack(spacing: Spacing.s4) {
+            Spacer(minLength: 0)
             Text("\(value)")
                 .textStyle(.numericSmall)
                 .foregroundStyle(Color.textPrimary)
                 .opacity(min(max((dx - 0.35 * rulerStep) / (0.55 * rulerStep), 0), 1))
                 .scaleEffect(1 + 0.08 * grow, anchor: .bottom)
                 .frame(height: 16)
+                .offset(y: -barHeight * barGrowth * grow)
             ZStack {
                 Capsule().fill(Color.white).opacity(0.64 * (1 - neighbour))
                 Capsule().fill(Color.brandAccent).opacity(0.6 * neighbour)
             }
-            .frame(width: 2, height: 44)
-            .scaleEffect(x: 1, y: 1 + 0.52 * grow, anchor: .top)
-            .overlay(alignment: .topTrailing) {
+            .frame(width: 2, height: barHeight)
+            .scaleEffect(x: 1, y: 1 + barGrowth * grow, anchor: .bottom)
+            .overlay(alignment: .bottomTrailing) {
                 if isLast {
                     Capsule()
                         .stroke(Color.borderStrong, lineWidth: 1)
-                        .frame(width: 6, height: 44)
+                        .frame(width: 6, height: barHeight)
                         .offset(x: rulerStep * 0.75 + 2)
                 }
             }
-            Spacer(minLength: 0)
         }
-        .padding(.top, Spacing.s4)
+        .padding(.bottom, rulerFloor)
         .accessibilityHidden(true)
     }
 }
