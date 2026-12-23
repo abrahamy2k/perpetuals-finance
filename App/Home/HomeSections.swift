@@ -50,8 +50,6 @@ struct RewardsSection: View {
 struct RewardCard: View {
     let reward: HomeOverview.Reward
 
-    @Environment(\.displayPreferences) private var preferences
-
     var body: some View {
         HStack(spacing: Spacing.s4) {
             RewardArt(ticker: reward.ticker)
@@ -72,7 +70,7 @@ struct RewardCard: View {
         .padding(.leading, Spacing.s4)
         .padding(.trailing, Spacing.s16)
         .padding(.vertical, Spacing.s8)
-        .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
+        .litCard(cornerRadius: Radius.xl)
     }
 }
 
@@ -155,7 +153,6 @@ struct MoverView: View {
 struct TradeBanner: View {
     let banner: HomeOverview.Banner
 
-    @Environment(\.displayPreferences) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -182,7 +179,7 @@ struct TradeBanner: View {
         .padding(.trailing, Spacing.s20)
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 116)
-        .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
+        .litCard(cornerRadius: Radius.xl)
         .contentShape(Rectangle())
     }
 }
@@ -280,19 +277,5 @@ struct MarketRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.ticker), up to \(row.leverageText)")
         .accessibilityValue("\(row.priceText), \(row.changeText) in 24 hours")
-    }
-}
-
-// MARK: - Content surface
-
-extension View {
-    /// The calm surface of content cards. Content never uses glass; glass is for the dock and the + only.
-    fileprivate func contentCard(cornerRadius: CGFloat, increaseContrast: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return background(Color.bgRaised.opacity(0.72), in: shape)
-            .overlay(
-                shape.stroke(
-                    increaseContrast ? Color.borderStrong : Color.borderGlass, lineWidth: increaseContrast ? 1 : 0.5)
-            )
     }
 }

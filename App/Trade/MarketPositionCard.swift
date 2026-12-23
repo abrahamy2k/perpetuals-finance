@@ -39,9 +39,7 @@ struct MarketPositionCard: View {
             .multilineTextAlignment(.leading)
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(
-                Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: positionRadius, style: .continuous)
-            )
+            .litCard(cornerRadius: positionRadius)
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }

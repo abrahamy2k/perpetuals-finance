@@ -41,11 +41,7 @@ struct PositionCardView: View {
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: positionRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: positionRadius, style: .continuous).stroke(
-                Color.borderStrong, lineWidth: 0.5)
-        }
+        .litCard(cornerRadius: positionRadius)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
