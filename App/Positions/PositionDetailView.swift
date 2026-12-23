@@ -53,6 +53,8 @@ struct PositionDetailView: View {
                 Spacer()
                 if let summary = model.account.closed[positionID] {
                     ClosedSummaryView(summary: summary)
+                        // Read here, however the person came: nothing tells it again.
+                        .onAppear { model.markSeen(positionID) }
                 } else {
                     Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                 }

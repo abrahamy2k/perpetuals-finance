@@ -123,6 +123,11 @@ final class OpeningTests: XCTestCase {
         XCTAssertTrue(app.buttons["banner.event"].waitForExistence(timeout: 50))
         app.buttons["result.done"].tap()
         XCTAssertTrue(app.buttons["positions.closed.SOL"].waitForExistence(timeout: 5))
+        // Its ending is read from History: the banner has nothing left to say.
+        XCTAssertTrue(app.buttons["banner.event"].exists)
+        app.buttons["positions.closed.SOL"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["banner.event"].waitForNonExistence(timeout: 5))
     }
 
     @MainActor
