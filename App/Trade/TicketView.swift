@@ -1,0 +1,137 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// The order ticket: amount on the keypad, then order type, leverage, size and auto close, then Review.
+struct TicketView: View {
+    @State private var ticket: OrderTicket
+    @State private var input = AmountInput()
+    @State private var isLeverageOpen = false
+    @State private var isAutoCloseOpen = false
+    @State private var isReviewOpen = false
+    @Environment(\.dismiss) private var dismiss
+
+    init(market: Market) {
+        _ticket = State(initialValue: OrderTicket(market: market, direction: .long, leverage: 5))
+    }
+
+    private var preview: OrderPreview? {
+        guard let amount = input.value, amount > 0 else { return nil }
+        return OrderPreview(ticket: ticket, amount: amount, rules: DemoData.rules)
+    }
+
+    var body: some View {
+        ZStack {
+            AppBackground()
+            VStack(spacing: Spacing.s24) {
+                header
+                amountBlock
+                TicketRows(ticket: $ticket, preview: preview, onLeverage: { isLeverageOpen = true }) {
+                    isAutoCloseOpen = true
+                }
+                Spacer(minLength: 0)
+                reviewButton
+                Keypad { key in
+                    if input.press(key) { ticket.amount = input.value }
+                }
+            }
+            .padding(.horizontal, Spacing.s16)
+            .padding(.bottom, Spacing.s8)
+        }
+        .sheet(isPresented: $isLeverageOpen) {
+            LeverageSheet(ticket: $ticket, amount: input.value)
+        }
+        .sheet(isPresented: $isAutoCloseOpen) {
+            AutoCloseSheet(ticket: $ticket)
+        }
+        .sheet(isPresented: $isReviewOpen) {
+            if let preview {
+                ReviewSheet(preview: preview) { dismiss() }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: input.text)
+    }
+
+    private var header: some View {
+        HStack {
+            Button("Back", systemImage: "chevron.left") { dismiss() }
+                .labelStyle(.iconOnly)
+                .font(.system(size: 17, weight: .semibold))
+                .frame(width: 44, height: 44)
+                .glassEffect(.regular.interactive(), in: .circle)
+            Spacer()
+            HStack(spacing: Spacing.s8) {
+                CoinMark(ticker: ticket.market.baseAsset, size: 24)
+                Text(ticket.market.baseAsset)
+                    .textStyle(.labelTicker)
+            }
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
+            Spacer()
+            Color.clear.frame(width: 44, height: 44)
+        }
+        .foregroundStyle(Color.textPrimary)
+    }
+
+    private var amountBlock: some View {
+        VStack(spacing: Spacing.s8) {
+            Button {
+                withAnimation(.smooth) { ticket.direction = ticket.direction == .long ? .short : .long }
+            } label: {
+                let side = ticket.direction == .long ? "Long" : "Short"
+                Label("\(side) · \(NumberFormat.price(ticket.market.price))", systemImage: "arrow.up.arrow.down")
+                    .labelStyle(TrailingIconLabelStyle())
+                    .textStyle(.captionDefault)
+                    .foregroundStyle(ticket.direction == .long ? Color.textGain : Color.textLoss)
+            }
+            .buttonStyle(.plain)
+            Text(input.display)
+                .textStyle(.displayAmount)
+                .foregroundStyle(Color.textPrimary)
+                .contentTransition(.numericText())
+                .animation(.snappy, value: input.text)
+            underAmount
+        }
+    }
+
+    @ViewBuilder private var underAmount: some View {
+        if let preview {
+            let liquidation = NumberFormat.liquidationPrice(preview.liquidationPrice, direction: ticket.direction)
+            let away = NumberFormat.riskPercent(preview.distanceToLiquidation)
+            Text("Liquidation \(liquidation) · \(away) away")
+                .textStyle(.captionDefault)
+                .foregroundStyle(preview.assessment.state == .safe ? Color.textSecondary : preview.assessment.state.tint)
+        } else {
+            HStack(spacing: Spacing.s8) {
+                Text("\(NumberFormat.dollars(DemoData.account.available)) available")
+                    .foregroundStyle(Color.textSecondary)
+                Text("Add funds")
+                    .foregroundStyle(Color.textAccent)
+            }
+            .textStyle(.captionDefault)
+        }
+    }
+
+    private var reviewButton: some View {
+        Button {
+            isReviewOpen = true
+        } label: {
+            Text("Review")
+                .textStyle(.bodyStrong)
+                .frame(maxWidth: .infinity, minHeight: 52)
+        }
+        .buttonStyle(.glassProminent)
+        .tint(Color.fillPrimary)
+        .disabled(preview == nil)
+    }
+}
+
+/// Puts a label's icon after its title.
+struct TrailingIconLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: Spacing.s4) {
+            configuration.title
+            configuration.icon
+        }
+    }
+}

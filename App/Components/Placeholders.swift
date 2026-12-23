@@ -16,17 +16,3 @@ struct PlaceholderScreen: View {
         .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
-
-/// A sheet that is not built yet.
-struct PlaceholderSheet: View {
-    let title: String
-
-    var body: some View {
-        NavigationStack {
-            Color.clear
-                .navigationTitle(title)
-                .navigationBarTitleDisplayMode(.inline)
-        }
-        .presentationDetents([.large])
-    }
-}

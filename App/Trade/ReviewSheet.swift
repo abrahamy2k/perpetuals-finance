@@ -1,0 +1,103 @@
+import DesignSystem
+import SwiftUI
+import TradingCore
+
+/// Review: every figure of the order before it is placed, then the result.
+struct ReviewSheet: View {
+    let preview: OrderPreview
+    let onDone: () -> Void
+    @State private var isPlaced = false
+    @Environment(\.dismiss) private var dismiss
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if isPlaced { placed } else { review }
+            }
+            .padding(Spacing.s16)
+            .navigationTitle(isPlaced ? "" : "Review")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar {
+                ToolbarItem(placement: .cancellationAction) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+            }
+        }
+        .presentationDetents([.large])
+        .sensoryFeedback(.success, trigger: isPlaced)
+    }
+
+    private var review: some View {
+        VStack(spacing: Spacing.s16) {
+            VStack(spacing: 0) {
+                line("Market", preview.marketSymbol)
+                line("Side", preview.direction == .long ? "Long" : "Short")
+                line("Margin", NumberFormat.dollars(preview.margin))
+                line("Leverage", NumberFormat.leverage(preview.leverage))
+                line("Size", NumberFormat.dollars(preview.size))
+                line("Entry price", NumberFormat.price(preview.entryPrice))
+                line(
+                    "Liquidation",
+                    NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction),
+                    tint: preview.assessment.state.tint
+                )
+                line("Fee", NumberFormat.dollars(preview.fee))
+            }
+            .padding(.horizontal, Spacing.s16)
+            .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+            Spacer()
+            Button {
+                withAnimation(.smooth(duration: 0.4)) { isPlaced = true }
+            } label: {
+                Text(preview.direction == .long ? "Open long" : "Open short")
+                    .textStyle(.bodyStrong)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(preview.direction == .long ? Color.fillLong : Color.fillShort)
+        }
+    }
+
+    private var placed: some View {
+        VStack(spacing: Spacing.s16) {
+            Spacer()
+            Image(systemName: "checkmark")
+                .font(.system(size: 32, weight: .semibold))
+                .foregroundStyle(Color.textGain)
+                .frame(width: 88, height: 88)
+                .glassEffect(.regular, in: .circle)
+                .symbolEffect(.bounce, value: isPlaced)
+            Text("Position opened")
+                .textStyle(.titleSheet)
+                .foregroundStyle(Color.textPrimary)
+            Text(summary)
+                .textStyle(.bodyDefault)
+                .foregroundStyle(Color.textSecondary)
+            Spacer()
+            Button {
+                dismiss()
+                onDone()
+            } label: {
+                Text("Done")
+                    .textStyle(.bodyStrong)
+                    .frame(maxWidth: .infinity, minHeight: 52)
+            }
+            .buttonStyle(.glassProminent)
+            .tint(Color.fillPrimary)
+        }
+    }
+
+    private var summary: String {
+        "\(preview.marketSymbol) · \(NumberFormat.leverage(preview.leverage)) · \(NumberFormat.dollars(preview.size))"
+    }
+
+    private func line(_ title: String, _ value: String, tint: Color = .textPrimary) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Color.textSecondary)
+            Spacer()
+            Text(value).foregroundStyle(tint)
+        }
+        .textStyle(.bodyDefault)
+        .frame(minHeight: 40)
+    }
+}

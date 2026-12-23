@@ -5,6 +5,7 @@ import SwiftUI
 struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var isPickingMarket = false
+    @State private var trade: TradeSelection?
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -16,7 +17,13 @@ struct RootView: View {
                 .padding(.bottom, Spacing.s8)
         }
         .sheet(isPresented: $isPickingMarket) {
-            PlaceholderSheet(title: "New trade")
+            MarketPickerView { market in
+                isPickingMarket = false
+                trade = TradeSelection(market: market)
+            }
+        }
+        .fullScreenCover(item: $trade) { selection in
+            TicketView(market: selection.market)
         }
     }
 
