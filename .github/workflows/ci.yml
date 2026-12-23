@@ -170,6 +170,7 @@ jobs:
           retention-days: 14
       - name: Status bar at 9:41
         if: inputs.macos != 'build'
+        timeout-minutes: 4
         # Captures show the Figma status bar: 9:41, full bars and battery.
         run: |
           xcrun simctl bootstatus "$SIMULATOR_UDID" -b

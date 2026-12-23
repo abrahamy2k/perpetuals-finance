@@ -54,6 +54,8 @@ PACKAGE_TESTS = {"accessibility": ["DesignSystemTests"]}
 LEAST_SECONDS = 45
 # What Xcode is given to write its results once it has been asked to stop.
 SECONDS_TO_FINISH = 45
+# A UI test prints every step it takes. With nothing printed for this long, Xcode or the Simulator hangs.
+LONGEST_SILENCE = 270
 
 
 def tests_by_class():
@@ -138,10 +140,13 @@ def run_until(arguments, log, stop_at):
         tests = subprocess.Popen(arguments, cwd=ROOT, stdout=output, stderr=subprocess.STDOUT, start_new_session=True)
     cut = False
     with open(log, "rb") as printed:
+        heard = time.time()
         while tests.poll() is None:
-            sys.stdout.buffer.write(printed.read())
-            sys.stdout.flush()
-            if stop_at and time.time() >= stop_at:
+            if news := printed.read():
+                heard = time.time()
+                sys.stdout.buffer.write(news)
+                sys.stdout.flush()
+            if (stop_at and time.time() >= stop_at) or time.time() - heard > LONGEST_SILENCE:
                 cut = True
                 break
             time.sleep(0.5)
@@ -223,6 +228,11 @@ def run(group):
     if summary := os.environ.get("GITHUB_STEP_SUMMARY"):
         with open(summary, "a") as page:
             page.write("\n".join([f"**{lines[0]}**", "", *lines[1:], "", ""]))
+
+    # When none of the first group passes it is the app or the Simulator: nothing after it is worth its price.
+    if group == next(iter(GROUPS)) and not report["passed"] and (following := os.environ.get("GITHUB_ENV")):
+        with open(following, "a") as variables:
+            variables.write("STOP_AT=1\n")
 
     # The package tests have no line above, so a failure of theirs is looked for by itself.
     package_failed = re.search(r"Test Case '-\[(?!PerpetualsUITests)\S+ \w+\]' failed", log.read_text(errors="replace"))
