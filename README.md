@@ -43,8 +43,8 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 ### What has been verified
 
-* **On a Mac, with Xcode 27.3 and the iPhone 17 Simulator (402 × 874 pt), on 23 December 2026:** the app build and the whole suite of 449 tests: 447 passed, 0 failed, 2 skipped. One of the two skipped opens the app on the venue itself and runs only when asked for; it passed when run by hand.
-* **The suite:** 350 package tests (343 of `TradingCore`, 7 of `DesignSystem`) and 99 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
+* **On a Mac, with Xcode 27.3 and the iPhone 17 Simulator (402 × 874 pt), on 23 December 2026:** the app build and the whole suite of 463 tests: 461 passed, 0 failed, 2 skipped. One of the two skipped opens the app on the venue itself and runs only when asked for; it passed when run by hand.
+* **The suite:** 355 package tests (348 of `TradingCore`, 7 of `DesignSystem`) and 108 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
 * **Set up in CI, paused for now:** the workflow runs the lint, format and hash checks and the `TradingCore` tests on Linux on every push, and the app build with every test on macOS when a pull request opens. GitHub Actions is paused on this account, so it has not run on the latest changes.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
