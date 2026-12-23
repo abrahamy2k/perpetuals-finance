@@ -18,8 +18,6 @@ extension TicketIssue {
             "Stop loss must be before the price, \(NumberFormat.price(price))."
         case .stopLossBeyondLiquidation(let price):
             "Liquidation comes first, at \(NumberFormat.price(price))."
-        case .stopLossKeepsProfit, .takeProfitAtLoss:
-            "Check your auto close prices."
         }
     }
 }
