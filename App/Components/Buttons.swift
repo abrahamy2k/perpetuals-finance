@@ -134,6 +134,7 @@ struct SheetHeader: View {
 struct FigureRow: View {
     let label: String
     let value: String
+    var valueColor = Color.textPrimary
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -157,7 +158,7 @@ struct FigureRow: View {
     }
 
     private var valueText: some View {
-        Text(value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+        Text(value).textStyle(.widePrice).foregroundStyle(valueColor)
     }
 }
 

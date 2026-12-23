@@ -63,11 +63,14 @@ struct CloseSheet: View {
 
     private func figures(share: Decimal) -> some View {
         let estimate = snapshot.closeEstimate(share: share, rules: rules)
+        let result = estimate.resultAfterFees.cents
         return VStack(spacing: Spacing.s12) {
-            // Fees first, then the result they leave, so the sheet adds up.
+            // The one result after fees, first and in its colour: the open fee of the closed share counts too, as in
+            // history. Then the fees it already has inside.
+            FigureRow(
+                label: "Result after fees", value: NumberFormat.signedDollars(result),
+                valueColor: result == 0 ? .textPrimary : result > 0 ? .textGain : .textLoss)
             FigureRow(label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
-            // The one result after fees: the open fee of the closed share counts too, as in history.
-            FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(estimate.resultAfterFees))
             if share < 1 {
                 FigureRow(label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
                 FigureRow(
