@@ -11,7 +11,7 @@ struct RewardsSection: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
-            SectionTitle(title: "Your rewards").readableOverLight()
+            SectionTitle(title: "Your rewards")
             ScrollView(.horizontal) {
                 GlassEffectContainer(spacing: 0) {
                     HStack(spacing: Spacing.s12) {

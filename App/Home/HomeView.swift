@@ -30,9 +30,6 @@ struct HomeView: View {
     /// One switch for Home and Wallet, kept for the visit.
     @Binding var isBalanceHidden: Bool
 
-    /// In the page's own space, so a scroll does not change it.
-    @State private var rewardsTop: CGFloat = 345
-
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s32) {
@@ -70,39 +67,31 @@ struct HomeView: View {
                 .padding(.horizontal, Spacing.s16)
 
                 RewardsSection(rewards: overview.rewards, open: openMarket).enters(5)
-                    .onGeometryChange(for: CGFloat.self) {
-                        $0.frame(in: .named("home.page")).minY
-                    } action: {
-                        rewardsTop = $0
-                    }
                 // A list with no market in it takes its title away.
                 if !overview.gainers.isEmpty {
                     MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
-                        .readableOverLight()
                         .enters(6)
                 }
                 if !overview.losers.isEmpty {
                     MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
                         .padding(.top, Spacing.s16)
-                        .readableOverLight()
                         .enters(6)
                 }
                 banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
                     .enters(7)
-                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets).readableOverLight()
+                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
                     .enters(8)
             }
             .padding(.top, Spacing.s40)
             .padding(.bottom, Spacing.s32)
-            .coordinateSpace(.named("home.page"))
             // The content takes the scroll view's width, so the 16 pt insets land on the screen edges.
             .containerRelativeFrame(.horizontal, alignment: .leading)
         }
         .scrollIndicators(.hidden)
         .topScrollEdge()
         .bannerScrollSpace()
-        .homeBackground(rewardsTop: rewardsTop)
+        .homeBackground()
     }
 
     private func banner(_ banner: HomeOverview.Banner) -> some View {
