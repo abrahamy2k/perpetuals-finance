@@ -66,7 +66,9 @@ struct RootView: View {
         case "market": if let sol { path.append(sol) }
         case "position":
             tab = .positions
-            if let first = DemoData.positions.first { path.append(first) }
+            Task { @MainActor in
+                if let first = DemoData.positions.first { path.append(first) }
+            }
         case "picker": isPickingMarket = true
         case "ticket": trade = sol.map { TradeSelection(market: $0) }
         default: break
