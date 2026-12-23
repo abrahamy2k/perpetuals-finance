@@ -154,7 +154,7 @@ struct PositionDetailView: View {
                     ) { frame in
                         if model.landing?.isTravelling(to: positionID) == true { model.landing?.target = frame }
                     }
-                    pnl(snapshot).showsOnce(position.size)
+                    UnrealisedPnLRow(snapshot: snapshot).showsOnce(position.size)
                     MarketChartView(
                         symbol: position.marketSymbol, chart: model.prices.chart(position.marketSymbol),
                         snapshot: snapshot, height: 160, stale: isDelayed,
@@ -254,37 +254,6 @@ struct PositionDetailView: View {
         .padding(.top, Spacing.s8)
     }
 
-    private func pnl(_ snapshot: PositionSnapshot) -> some View {
-        let pnl = snapshot.unrealisedPnL.cents
-        let amount = NumberFormat.signedDollars(pnl)
-        let share = NumberFormat.signedPercent(snapshot.returnOnMargin)
-        let title = Text("Unrealised PnL").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-        let figures = HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            Text(amount).textStyle(.wideBanner).amountLine()
-            Text(share).textStyle(.wideCaption).amountLine()
-        }
-        .foregroundStyle(pnl == 0 ? Color.textSecondary : pnl > 0 ? Color.textGain : Color.textLoss)
-        return ViewThatFits(in: .horizontal) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s16) {
-                title.fixedSize()
-                Spacer(minLength: 0)
-                figures.fixedSize()
-            }
-            // At large text, one over the other.
-            VStack(alignment: .leading, spacing: Spacing.s4) {
-                title
-                figures
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-        }
-        // Seen where Positions says it, and heard here.
-        .accessibilityElement(children: .ignore)
-        // A text and not a control: with no trait the system takes it for something to touch, and too small.
-        .accessibilityAddTraits(.isStaticText)
-        .accessibilityLabel("Unrealised PnL, before fees, \(amount), \(share)")
-        .accessibilityIdentifier("position.pnl")
-    }
-
     private func figures(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
         let position = snapshot.position
         return VStack(alignment: .leading, spacing: Spacing.s12) {
@@ -298,6 +267,9 @@ struct PositionDetailView: View {
                 label: "Liquidation price",
                 value: NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
             )
+            if let funding = market.fundingRatePerHour {
+                FigureRow(label: "Funding", value: NumberFormat.fundingPercent(funding) + " per hour")
+            }
         }
     }
 
@@ -356,5 +328,41 @@ extension PositionDetailView {
         withAnimation(.easeOut(duration: Double(ClosedMoment.rest) / 1_000)) { end = .rest }
         await wait(ClosedMoment.restDelay, ClosedMoment.summaryDelay)
         withAnimation(.easeOut(duration: Double(ClosedMoment.summary) / 1_000)) { end = .over }
+    }
+}
+
+/// The result of the position now, on one row.
+private struct UnrealisedPnLRow: View {
+    let snapshot: PositionSnapshot
+
+    var body: some View {
+        let pnl = snapshot.unrealisedPnL.cents
+        let amount = NumberFormat.signedDollars(pnl)
+        let share = NumberFormat.signedPercent(snapshot.returnOnMargin)
+        let title = Text("Unrealised PnL").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+        let figures = HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            Text(amount).textStyle(.wideBanner).amountLine()
+            Text(share).textStyle(.wideCaption).amountLine()
+        }
+        .foregroundStyle(pnl == 0 ? Color.textSecondary : pnl > 0 ? Color.textGain : Color.textLoss)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s16) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                figures.fixedSize()
+            }
+            // At large text, one over the other.
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                title
+                figures
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // Seen where Positions says it, and heard here.
+        .accessibilityElement(children: .ignore)
+        // A text and not a control: with no trait the system takes it for something to touch, and too small.
+        .accessibilityAddTraits(.isStaticText)
+        .accessibilityLabel("Unrealised PnL, before fees, \(amount), \(share)")
+        .accessibilityIdentifier("position.pnl")
     }
 }
