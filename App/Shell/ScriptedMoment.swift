@@ -40,7 +40,7 @@ private actor ScriptedMomentRequests {
 
     func take(_ moment: ScriptedMoment) -> Bool {
         let times = asked[moment, default: 0]
-            guard times > 0 else { return false }
+        guard times > 0 else { return false }
         asked[moment] = times - 1
         return true
     }

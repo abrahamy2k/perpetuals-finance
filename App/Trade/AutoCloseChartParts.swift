@@ -9,7 +9,12 @@ struct AutoCloseBackdrop: View {
     let source: AutoCloseChartSource
     let scale: AutoCloseScale
     let against: AutoCloseDrag.Limit?
+    /// The words of the lines that are moved.
+    let words: [AutoCloseLayout.Words]
     let size: CGSize
+
+    @State private var entryWidth: CGFloat = 0
+    @State private var liquidationWidth: CGFloat = 0
 
     @Environment(\.dangerColor) private var dangerColor
     @Environment(\.reducesMotion) private var reduceMotion
@@ -66,24 +71,46 @@ struct AutoCloseBackdrop: View {
         let isLong = basis.direction == .long
         let entryY = y(entry)
         // On the side of the entry the price is not on.
-        label("Entry \(NumberFormat.price(entry))", color: .textSecondaryStrong)
-            .offset(x: Spacing.s12, y: y(basis.referencePrice) <= entryY ? entryY + 2 : entryY - 18)
+        let entryTop = y(basis.referencePrice) <= entryY ? entryY + 2 : entryY - 18
+        label("Entry \(NumberFormat.price(entry))", color: .textSecondaryStrong) { entryWidth = $0 }
+            .modifier(GivesWay(isCovered: isCovered(top: entryTop, width: entryWidth)))
+            .offset(x: Spacing.s12, y: entryTop)
         if basis.liquidationPrice > 0 {
+            let top = y(basis.liquidationPrice) + (isLong ? 2 : -18)
             label(
                 "Liquidation \(NumberFormat.liquidationPrice(basis.liquidationPrice, direction: basis.direction))",
                 color: source.isDanger ? dangerColor : (against == .liquidation ? .textPrimary : .textSecondaryStrong)
-            )
-            .offset(x: Spacing.s12, y: y(basis.liquidationPrice) + (isLong ? 2 : -18))
+            ) { liquidationWidth = $0 }
+            .modifier(GivesWay(isCovered: isCovered(top: top, width: liquidationWidth)))
+            .offset(x: Spacing.s12, y: top)
         }
     }
 
-    private func label(_ text: String, color: Color) -> some View {
+    private func isCovered(top: CGFloat, width: CGFloat) -> Bool {
+        width > 0
+            && AutoCloseLayout.isCovered(top: Double(top), right: Double(Spacing.s12 + width), by: words)
+    }
+
+    private func label(_ text: String, color: Color, width: @escaping (CGFloat) -> Void) -> some View {
         Text(text)
             .textStyle(.wideCaption)
             .foregroundStyle(color)
             .amountLine()
             .padding(.trailing, Spacing.s4)
             .background(Color.bgRaised)
+            .onGeometryChange(for: CGFloat.self, of: \.size.width) { width($0) }
+    }
+}
+
+/// The words of a reference go while they would run into those of a line. Its own line stays.
+private struct GivesWay: ViewModifier {
+    let isCovered: Bool
+    @Environment(\.reducesMotion) private var reduceMotion
+
+    func body(content: Content) -> some View {
+        content
+            .opacity(isCovered ? 0 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.12), value: isCovered)
     }
 }
 
@@ -93,25 +120,29 @@ struct AutoCloseLine: View {
     let isSet: Bool
     /// The price has gone past it: it is quieter and says no figure, since its field says why.
     let isRefused: Bool
-    let hasGrip: Bool
+    /// From the line to its grip, which moves away from the other one. Nil when there is no step to rest on.
+    let gripOffset: CGFloat?
     /// `+$52.51`, an estimate before fees.
     let result: String?
     let isHeld: Bool
     let labelAbove: Bool
     let width: CGFloat
     let y: CGFloat
+    let reportWords: (CGFloat) -> Void
 
     @Environment(\.reducesMotion) private var reduceMotion
 
     var body: some View {
         ZStack(alignment: .trailing) {
             if isSet { Rectangle().fill(Color.textPrimary).opacity(isRefused ? 0.6 : 1).frame(width: width, height: 1) }
-            label.offset(x: -AutoCloseChart.grips, y: labelAbove ? -11 : 11)
-            if hasGrip { grip.padding(.trailing, Spacing.s12) }
+            label
+                .onGeometryChange(for: CGFloat.self, of: \.size.width) { reportWords($0) }
+                .offset(x: -AutoCloseChart.grips, y: labelAbove ? -11 : 11)
+            if let gripOffset { grip.padding(.trailing, Spacing.s12).offset(y: gripOffset) }
         }
         .frame(width: width, height: 44, alignment: .trailing)
         .offset(y: y - 22)
-        .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: y)
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.08), value: [y, gripOffset ?? 0])
         .dynamicTypeSize(...DynamicTypeSize.large)
     }
 

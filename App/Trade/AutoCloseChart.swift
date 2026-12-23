@@ -29,7 +29,7 @@ struct AutoCloseChart: View {
     private static let reasonHeight: CGFloat = 36
     /// The part of the plot the finger holds the lines by, at the right.
     static let grips: CGFloat = 72
-    /// A line is taken from this far above and below it. The nearest one wins.
+    /// A line is taken from this far above and below its grip. The nearest one wins.
     private static let reach: CGFloat = 28
     /// A finger that rests on a line and trembles has not moved it.
     private static let slop: CGFloat = 4
@@ -42,6 +42,8 @@ struct AutoCloseChart: View {
     }
 
     @State private var held: Held?
+    /// How wide the words of each line are drawn.
+    @State private var wordsWidth: [AutoCloseSide: CGFloat] = [:]
     @State private var isDown = false
     @State private var steps = 0
     @State private var limits = 0
@@ -93,16 +95,17 @@ struct AutoCloseChart: View {
     private func plot(width: CGFloat) -> some View {
         let scale = held?.scale ?? AutoCloseScale(basis)
         let plotWidth = max(0, width - Self.grips)
+        let grips = gripPlaces(scale)
         return ZStack(alignment: .topLeading) {
             AutoCloseBackdrop(
-                basis: basis, source: source, scale: scale, against: against,
+                basis: basis, source: source, scale: scale, against: against, words: words(scale, left: plotWidth),
                 size: CGSize(width: width, height: plotHeight))
             ForEach(AutoCloseSide.allCases, id: \.self) { side in
                 if let range = AutoCloseDrag.range(side, basis) {
-                    adjustable(side, range: range, scale: scale, width: width)
+                    adjustable(side, range: range, grip: grips[side], scale: scale, width: width)
                 } else if let price = values[side] {
                     // No step to rest on: the line shows, and is only typed.
-                    line(side, at: price, hasGrip: false, scale: scale, width: width).accessibilityHidden(true)
+                    line(side, at: price, grip: nil, scale: scale, width: width).accessibilityHidden(true)
                 }
             }
             // The finger takes a line anywhere on this strip, near the line: wider than the grip that is drawn.
@@ -116,20 +119,21 @@ struct AutoCloseChart: View {
     }
 
     private func line(
-        _ side: AutoCloseSide, at price: Decimal, hasGrip: Bool, scale: AutoCloseScale, width: CGFloat
+        _ side: AutoCloseSide, at price: Decimal, grip: CGFloat?, scale: AutoCloseScale, width: CGFloat
     ) -> some View {
         let isRefused = refused.contains(side)
+        let y = height(of: price, scale)
         return AutoCloseLine(
-            side: side, isSet: values[side] != nil, isRefused: isRefused, hasGrip: hasGrip,
+            side: side, isSet: values[side] != nil, isRefused: isRefused, gripOffset: grip.map { $0 - y },
             result: isRefused ? nil : AutoCloseForm.signedResult(at: price, basis), isHeld: held?.grip.side == side,
-            labelAbove: isLabelAbove(side, price: price, scale: scale), width: width,
-            y: CGFloat(scale.share(ofPrice: price)) * plotHeight)
+            labelAbove: isLabelAbove(side, price: price, scale: scale), width: width, y: y
+        ) { wordsWidth[side] = $0 }
     }
 
     private func adjustable(
-        _ side: AutoCloseSide, range: ClosedRange<Int>, scale: AutoCloseScale, width: CGFloat
+        _ side: AutoCloseSide, range: ClosedRange<Int>, grip: CGFloat?, scale: AutoCloseScale, width: CGFloat
     ) -> some View {
-        line(side, at: position(of: side, range), hasGrip: true, scale: scale, width: width)
+        line(side, at: position(of: side, range), grip: grip, scale: scale, width: width)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("\(side.title) line")
             .accessibilityValue(spoken(side))
@@ -143,6 +147,34 @@ struct AutoCloseChart: View {
             .accessibilityIdentifier("autoClose.line.\(side == .takeProfit ? "tp" : "sl")")
     }
 
+    private func height(of price: Decimal, _ scale: AutoCloseScale) -> CGFloat {
+        CGFloat(scale.share(ofPrice: price)) * plotHeight
+    }
+
+    /// Where the grips stand. When the lines are close, both move apart so neither covers the other.
+    private func gripPlaces(_ scale: AutoCloseScale) -> [AutoCloseSide: CGFloat] {
+        var lines: [AutoCloseSide: Double] = [:]
+        for side in AutoCloseSide.allCases {
+            guard let range = AutoCloseDrag.range(side, basis) else { continue }
+            lines[side] = Double(height(of: position(of: side, range), scale))
+        }
+        return AutoCloseLayout.grips(lines: lines, direction: basis.direction, height: Double(plotHeight))
+            .mapValues { CGFloat($0) }
+    }
+
+    /// The words of the lines on screen, for those of the entry and of liquidation to give them room.
+    private func words(_ scale: AutoCloseScale, left plotWidth: CGFloat) -> [AutoCloseLayout.Words] {
+        AutoCloseSide.allCases.compactMap { side in
+            let range = AutoCloseDrag.range(side, basis)
+            guard let price = range.map({ position(of: side, $0) }) ?? values[side], let width = wordsWidth[side] else {
+                return nil
+            }
+            let isAbove = isLabelAbove(side, price: price, scale: scale)
+            let top = height(of: price, scale) + (isAbove ? -19 : 3)
+            return AutoCloseLayout.Words(top: Double(top), left: Double(plotWidth - width))
+        }
+    }
+
     /// Where the line is, or where it waits when it is not set.
     private func position(of side: AutoCloseSide, _ range: ClosedRange<Int>) -> Decimal {
         values[side] ?? AutoCloseDrag.price(atStep: AutoCloseDrag.restStep(side, in: range), basis)
@@ -150,8 +182,8 @@ struct AutoCloseChart: View {
 
     /// Away from the entry. At the edges of the plot and near liquidation's label, on the side with room.
     private func isLabelAbove(_ side: AutoCloseSide, price: Decimal, scale: AutoCloseScale) -> Bool {
-        let y = CGFloat(scale.share(ofPrice: price)) * plotHeight
-        let liquidation = CGFloat(scale.share(ofPrice: basis.liquidationPrice)) * plotHeight
+        let y = height(of: price, scale)
+        let liquidation = height(of: basis.liquidationPrice, scale)
         let isLong = basis.direction == .long
         if (side == .takeProfit) == isLong { return y > 28 && (isLong || y > liquidation + 24) }
         return isLong ? y > liquidation - 24 : y > plotHeight - 28
@@ -186,10 +218,12 @@ struct AutoCloseChart: View {
         guard isEnabled else { return }
         var nearest: (side: AutoCloseSide, share: Double)?
         var closest = Self.reach
+        let grips = gripPlaces(scale)
         for side in AutoCloseSide.allCases {
             guard let range = AutoCloseDrag.range(side, basis) else { continue }
             let share = scale.share(ofPrice: position(of: side, range))
-            let distance = abs(CGFloat(share) * plotHeight - y)
+            // The nearest grip, so two that are close never fight over the finger.
+            let distance = abs((grips[side] ?? CGFloat(share) * plotHeight) - y)
             guard distance <= closest else { continue }
             closest = distance
             nearest = (side, share)
