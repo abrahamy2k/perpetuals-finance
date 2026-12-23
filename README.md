@@ -153,13 +153,13 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has three jobs. The first two run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles, runs the UI tests on the Simulator and then records the films if there is time; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other two jobs to pass.
+The workflow has four jobs. The first three run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles, runs the UI tests on the Simulator and then records the films if there is time; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other three jobs to pass.
 * **Lint:** SwiftLint, from an image pinned by digest.
+* **Every UI test in one group:** no test is left out of the groups of `scripts/ui-tests.py`.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
   * the SHA-256 of the vectors and fixtures copies, against `Tests/TradingCoreTests/SHA256SUMS`;
   * the asset catalog's coin marks, against their licensed sources;
-  * that every UI test is in one group of `scripts/ui-tests.py`;
   * a build of the package and its tests with warnings as errors;
   * the tests.
 * **macOS** (Xcode 26.6): the app build, then the UI tests on an iOS Simulator (iPhone 17 Pro, 402 × 874 pt, the size of the Figma frames). The core is not tested again here.

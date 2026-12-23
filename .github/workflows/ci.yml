@@ -45,6 +45,14 @@ jobs:
       - name: SwiftLint
         run: swiftlint lint --strict --reporter github-actions-logging
 
+  ui-test-groups:
+    name: Every UI test in one group
+    # On the plain runner: the images of the other two jobs have no Python.
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - run: scripts/ui-tests.py check
+
   core-linux:
     name: Core on Linux
     runs-on: ubuntu-latest
@@ -65,8 +73,6 @@ jobs:
         run: scripts/check-danger-colour.sh
       - name: UI tests stay off the network
         run: scripts/check-ui-tests-offline.sh
-      - name: Every UI test is in one group
-        run: scripts/ui-tests.py check
       - name: Check formatting of the UI tests
         run: swift format lint --strict --recursive UITests
       - name: Build, tests included
@@ -78,8 +84,8 @@ jobs:
     name: App and UI tests on macOS
     # Never by itself: not on a push, not when a pull request opens, not on the merge into main.
     if: github.event_name == 'workflow_dispatch'
-    # The cheap checks first: a lint or core failure never reaches the macOS runner, and the core is not tested again here.
-    needs: [lint, core-linux]
+    # The cheap checks first: a failure there never reaches the macOS runner, and the core is not tested again here.
+    needs: [lint, ui-test-groups, core-linux]
     runs-on: macos-26
     # The most a run can cost. It should end by itself before: STOP_AT leaves time to save the last results.
     timeout-minutes: ${{ inputs.macos == 'build' && 10 || 40 }}
