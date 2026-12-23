@@ -28,25 +28,26 @@ struct AddedMarginResult: View {
 
     var body: some View {
         let copy = AddMarginResultCopy(amount: added.amount, before: added.before, after: added.after)
+        // From the top and the left, as every ending, with Done at the foot: the sheet keeps the height of its form.
         VStack(spacing: Spacing.s16) {
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             // At accessibility sizes the sheet is full height and what does not fit scrolls above Done.
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
-                VStack(spacing: Spacing.s24) {
+                VStack(alignment: .leading, spacing: Spacing.s32) {
+                    Text("Margin added")
+                        .textStyle(.titleLevelOne)
+                        .foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .accessibilityLabel("Margin added. \(copy.spoken)")
+                        .accessibilityAddTraits(.isHeader)
+                        .accessibilityIdentifier("addMargin.result")
+                    room(copy)
                     VStack(spacing: Spacing.s16) {
-                        Text("Margin added")
-                            .textStyle(.titleLevelOne)
-                            .foregroundStyle(Color.textPrimary)
-                            .multilineTextAlignment(.center)
-                            .accessibilityLabel("Margin added. \(copy.spoken)")
-                            .accessibilityAddTraits(.isHeader)
-                            .accessibilityIdentifier("addMargin.result")
-                        room(copy)
-                    }
-                    VStack(spacing: Spacing.s12) {
                         ForEach(copy.changes) { ChangeRow(change: $0) }
                     }
+                    .padding(.top, Spacing.s24)
+                    .overlay(alignment: .top) { Rectangle().fill(Color.borderSubtle).frame(height: 1) }
                 }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             Button("Done", action: Haptics.acting(done))
@@ -63,13 +64,13 @@ struct AddedMarginResult: View {
 
     /// The two figures on one line, or the after one on its own when they do not fit.
     private func room(_ copy: AddMarginResultCopy) -> some View {
-        VStack(spacing: Spacing.s2) {
+        VStack(alignment: .leading, spacing: Spacing.s2) {
             ViewThatFits(in: .horizontal) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                     past(copy).lineLimit(1).fixedSize()
                     now(copy).lineLimit(1).fixedSize()
                 }
-                VStack(spacing: 0) {
+                VStack(alignment: .leading, spacing: 0) {
                     past(copy).amountLine()
                     now(copy).amountLine()
                 }
