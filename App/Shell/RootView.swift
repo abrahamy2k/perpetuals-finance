@@ -7,21 +7,28 @@ struct RootView: View {
     @State private var tab: AppTab = .home
     @State private var isPickingMarket = false
     @State private var trade: TradeSelection?
+    @State private var path = NavigationPath()
 
     var body: some View {
         ZStack(alignment: .bottom) {
             AppBackground()
-            NavigationStack {
+            NavigationStack(path: $path) {
                 screen
                     .safeAreaPadding(.bottom, 88)
+                    .containerBackground(.clear, for: .navigation)
                     .navigationDestination(for: Market.self) { MarketDetailView(market: $0) }
                     .navigationDestination(for: Position.self) { PositionDetailView(position: $0) }
                     .toolbarVisibility(.hidden, for: .navigationBar)
             }
-            Dock(selection: $tab) { isPickingMarket = true }
-                .padding(.horizontal, Spacing.s16)
-                .padding(.bottom, Spacing.s8)
+            if path.isEmpty {
+                Dock(selection: $tab) { isPickingMarket = true }
+                    .padding(.horizontal, Spacing.s16)
+                    .padding(.bottom, Spacing.s8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
         }
+        .animation(.smooth(duration: 0.3), value: path.isEmpty)
+        .onChange(of: tab) { path = NavigationPath() }
         .sheet(isPresented: $isPickingMarket) {
             MarketPickerView { market in
                 isPickingMarket = false
