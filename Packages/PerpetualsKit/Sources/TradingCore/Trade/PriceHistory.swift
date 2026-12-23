@@ -60,10 +60,27 @@ public enum ChartRange: String, CaseIterable, Sendable {
     }
 }
 
-/// A market's demo prices for its chart: the 24 hours before the visit, one point a minute, then every mark of the
-/// visit. The web demo draws the same path. Demo data, not real prices.
+/// A market's prices for its chart: the 24 hours before the visit, then every mark of the visit. On example prices the
+/// past is a seeded walk, one point a minute, the same path the web demo draws: demo data, not real prices.
 public struct PriceHistory: Hashable, Sendable {
     public private(set) var points: [PricePoint]
+    /// On live prices the longer ranges have candles of their own; without them every range reads `points`.
+    private var hour: [PricePoint]?
+    private var day: [PricePoint]?
+
+    init(minute: [PricePoint], hour: [PricePoint], day: [PricePoint]) {
+        points = minute
+        self.hour = hour
+        self.day = day
+    }
+
+    private func source(_ range: ChartRange) -> [PricePoint] {
+        switch range {
+        case .oneMinute: points
+        case .fifteenMinutes, .oneHour: hour ?? points
+        case .fourHours, .oneDay: day ?? points
+        }
+    }
 
     /// The day before the visit is a seeded walk from the price a day ago, which the 24 hour change gives, to the
     /// opening price, so the chart agrees with the change beside it.
@@ -106,7 +123,7 @@ public struct PriceHistory: Hashable, Sendable {
     /// The points inside a range that ends now. The last point before it opens anchors the left edge. When every point
     /// is older, as after a long time without prices, the last two remain.
     public func points(in range: ChartRange, now: Date) -> [PricePoint] {
-        Self.window(points, range, now: now)
+        Self.window(source(range), range, now: now)
     }
 
     private static func window(_ points: [PricePoint], _ range: ChartRange, now: Date) -> [PricePoint] {
@@ -122,7 +139,7 @@ public struct PriceHistory: Hashable, Sendable {
         // A close belongs to the candle it ends, so a candle is (start, end].
         func slot(_ point: PricePoint) -> Double { (point.time.timeIntervalSince1970 / candle).rounded(.up) }
         var kept: [PricePoint] = []
-        for point in points {
+        for point in source(range) {
             if let previous = kept.last, slot(previous) == slot(point) { kept.removeLast() }
             kept.append(point)
         }

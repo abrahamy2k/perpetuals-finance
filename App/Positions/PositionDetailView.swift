@@ -53,6 +53,7 @@ struct PositionDetailView: View {
         }
         // What is left of a position that ends takes its place, without a jump.
         .animation(.easeOut(duration: 0.2), value: model.snapshot(positionID) == nil)
+        .environment(\.pricesStale, isStale)
     }
 
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
@@ -60,7 +61,7 @@ struct PositionDetailView: View {
         // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
         // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
         VStack(spacing: 0) {
-            if model.isStale {
+            if isStale {
                 Text(WritesPausedLine.screen)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
@@ -81,7 +82,7 @@ struct PositionDetailView: View {
                     .accessibilityIdentifier("position.close")
             }
             .disabled(paused)
-            .accessibilityHint(model.isStale ? WritesPausedLine.screen : "")
+            .accessibilityHint(isStale ? WritesPausedLine.screen : "")
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
@@ -101,9 +102,14 @@ struct PositionDetailView: View {
         }
     }
 
+    /// Whether the price of this position's market is delayed.
+    private var isStale: Bool {
+        model.snapshot(positionID).map { model.isStale($0.position.marketSymbol) } ?? false
+    }
+
     /// Writes pause while prices are delayed or a close or margin write on this position is being checked.
     private var paused: Bool {
-        model.isStale || model.pendingWrite(onPosition: positionID) != nil
+        isStale || model.pendingWrite(onPosition: positionID) != nil
     }
 
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -113,7 +119,7 @@ struct PositionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(position)
-                    if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                    if isStale { StaleNote(lastUpdate: model.lastUpdate(of: position.marketSymbol)) }
                     // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
                     if let pending = model.pendingWrite(onPosition: position.id),
                         let text = PendingCopy.positionBanner(pending)
@@ -122,10 +128,13 @@ struct PositionDetailView: View {
                     }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
-                    if let history = model.priceHistory[position.marketSymbol] {
+                    let chart = model.chart(position.marketSymbol)
+                    if let history = chart.history {
                         PriceChartSection(
                             symbol: position.marketSymbol, history: history, snapshot: snapshot,
-                            stale: model.isStale)
+                            stale: isStale)
+                    } else {
+                        ChartWait(failed: chart.status == .failed) { model.showChart(position.marketSymbol) }
                     }
                     Divider().overlay(Color.borderSubtle)
                     figures(snapshot, market: market)
@@ -165,6 +174,7 @@ struct PositionDetailView: View {
             AddMarginSheet(
                 position: position,
                 markPrice: market.markPrice,
+                rules: market.rules,
                 available: model.account.available,
                 confirm: { amount in model.addMargin(positionID: positionID, amount: amount, announce: false) },
                 cancel: { self.sheet = nil },
@@ -183,7 +193,7 @@ struct PositionDetailView: View {
                     margin: position.margin
                 ),
                 current: position.autoClose,
-                points: model.priceHistory[position.marketSymbol]?.drawn(in: .oneDay, now: .now) ?? [],
+                points: model.chart(position.marketSymbol).history?.drawn(in: .oneDay, now: .now) ?? [],
                 isDanger: snapshot.assessment.state == .danger
             ) { set in
                 if let set { model.setAutoClose(set, positionID: positionID) }

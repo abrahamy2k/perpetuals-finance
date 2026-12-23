@@ -15,8 +15,13 @@ struct PositionsView: View {
     /// Opens the Markets tab, from the empty list.
     let browseMarkets: () -> Void
 
+    /// The list on screen, whose forms hold while a price wobbles on a threshold.
+    @State private var rows: [HeldRow] = []
+
     var body: some View {
         let snapshots = model.snapshots
+        let held = HeldRow.rows(after: rows, snapshots)
+        let byID = Dictionary(snapshots.map { ($0.position.id, $0) }, uniquingKeysWith: { first, _ in first })
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s32) {
                 VStack(alignment: .leading, spacing: Spacing.s4) {
@@ -30,7 +35,7 @@ struct PositionsView: View {
                             .foregroundStyle(Color.textSecondaryStrong)
                     }
                 }
-                if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                if model.accountFeed != .live { StaleNote(lastUpdate: model.oldestUpdate) }
 
                 // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
                 let orders = model.account.pending.filter(\.isOrder)
@@ -73,17 +78,17 @@ struct PositionsView: View {
                         .accessibilityIdentifier("positions.browse")
                     } else {
                         // The state decides the form: a glass card for Caution and Danger, one quiet group for Safe.
-                        ForEach(snapshots.filter { $0.assessment.state != .safe }, id: \.position.id) { snapshot in
-                            openRow(snapshot).glassCard()
+                        ForEach(held.filter { $0.state != .safe }) { row in
+                            if let snapshot = byID[row.id] { openRow(snapshot, held: row.state).glassCard() }
                         }
-                        let safe = snapshots.filter { $0.assessment.state == .safe }
+                        let safe = held.filter { $0.state == .safe }
                         if !safe.isEmpty {
                             VStack(spacing: 0) {
-                                ForEach(safe, id: \.position.id) { snapshot in
-                                    if snapshot.position.id != safe.first?.position.id {
+                                ForEach(safe) { row in
+                                    if row.id != safe.first?.id {
                                         Rectangle().fill(Color.borderSubtle).frame(height: 0.5)
                                     }
-                                    openRow(snapshot)
+                                    if let snapshot = byID[row.id] { openRow(snapshot, held: row.state) }
                                 }
                             }
                             .quietCard()
@@ -119,10 +124,11 @@ struct PositionsView: View {
         .topScrollEdge(title: "Positions")
         .bannerScrollSpace()
         .glowBackground()
+        .onChange(of: held, initial: true) { rows = held }
     }
 
-    private func openRow(_ snapshot: PositionSnapshot) -> some View {
-        let row = PositionRow(snapshot: snapshot, baseAsset: base(snapshot.position.marketSymbol))
+    private func openRow(_ snapshot: PositionSnapshot, held: RiskState) -> some View {
+        let row = PositionRow(snapshot: snapshot, baseAsset: base(snapshot.position.marketSymbol), held: held)
         return Button {
             openPosition(row.id)
         } label: {
@@ -164,7 +170,7 @@ struct PositionRowView: View {
 
     var body: some View {
         Group {
-            if row.state == .safe { quiet } else { card }
+            if row.isCard { card } else { quiet }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .contentShape(Rectangle())

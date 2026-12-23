@@ -28,7 +28,18 @@ extension HomeModel {
 
     /// While prices are delayed for the account, Home's line says so and its action becomes a chevron.
     var isDelayed: Bool {
-        feed == .error || (feed == .stale && !(account.positions.isEmpty && account.orders.isEmpty))
+        feed == .error || !HomeDelayed.usedSymbols(account).allSatisfy { !isStale($0) }
+    }
+
+    /// The one banner of a resolution. A close whose position had already ended has none.
+    func report(_ resolution: PendingResolution) {
+        guard let text = resolution.bannerText else { return }
+        show(.pendingResolved(text, isConfirmation: resolution.isConfirmation))
+    }
+
+    /// Home's one slot: Danger, then an unseen away event, then Caution.
+    var homeSlot: HomeSlot? {
+        HomeSlot.choose(line: overview.safetyLine, unseen: awayEvents.filter { $0.isUnseen(now: Date()) })
     }
 
     func isCancelPending(_ orderID: String) -> Bool {

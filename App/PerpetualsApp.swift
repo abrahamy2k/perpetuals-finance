@@ -7,7 +7,7 @@ struct PerpetualsApp: App {
 
     var body: some Scene {
         WindowGroup {
-            RootView(configuration: configuration)
+            AppRoot(configuration: configuration)
         }
     }
 }

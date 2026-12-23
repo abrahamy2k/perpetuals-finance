@@ -14,7 +14,7 @@ let package = Package(
     ],
     targets: [
         // Pure Swift on Foundation only, so it builds and tests on Linux as well as Apple platforms.
-        .target(name: "TradingCore"),
+        .target(name: "TradingCore", resources: [.process("Resources")]),
         // Tokens and typography. Compiles to an empty module where SwiftUI is not available.
         .target(
             name: "DesignSystem",

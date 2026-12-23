@@ -26,15 +26,18 @@ struct LeverageRuler: View {
     @Binding var leverage: Int
     let maximum: Int
     let reading: LeverageReading
+    /// The rules of the market, for where its states change.
+    let rules: TradingRules
 
     @State private var motion: RulerMotion
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.displayPreferences) private var preferences
 
-    init(leverage: Binding<Int>, maximum: Int, reading: LeverageReading) {
+    init(leverage: Binding<Int>, maximum: Int, reading: LeverageReading, rules: TradingRules) {
         _leverage = leverage
         self.maximum = maximum
         self.reading = reading
+        self.rules = rules
         _motion = State(initialValue: RulerMotion(leverage: leverage.wrappedValue, maximum: maximum))
     }
 
@@ -136,7 +139,6 @@ struct LeverageRuler: View {
     /// `.selection` per detent; `.impact(.light)` at 1X and at the maximum; `.decrease` entering
     /// Caution or Danger and `.increase` leaving, each in place of that detent's selection.
     private func haptic(from old: Int, to new: Int) -> SensoryFeedback? {
-        let rules = DemoData.rules
         func state(_ value: Int) -> RiskState {
             RiskRule.standard.assess(
                 RiskReading(distanceToLiquidation: rules.moveToLiquidation(leverage: value), bufferLeft: 1)

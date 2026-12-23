@@ -15,8 +15,11 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
     /// `at $0.2118`, the price half of line two (flows.md v2.3).
     public let priceText: String
     public let state: RiskState
+    /// A card in Caution or Danger, a quiet row at Safe.
+    public let isCard: Bool
 
-    public init(snapshot: PositionSnapshot, baseAsset: String) {
+    /// `held` is the form the list keeps through the return band; the figures and words are always of now.
+    public init(snapshot: PositionSnapshot, baseAsset: String, held: RiskState? = nil) {
         let position = snapshot.position
         id = position.id
         ticker = baseAsset
@@ -34,6 +37,7 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
             NumberFormat.liquidationSentence(snapshot.liquidationPrice, direction: position.direction)
         priceText = NumberFormat.liquidationAt(snapshot.liquidationPrice, direction: position.direction)
         state = snapshot.assessment.state
+        isCard = (held ?? state) != .safe
         stateWord = snapshot.assessment.label
         rowLabel = snapshot.assessment.rowLabel
     }

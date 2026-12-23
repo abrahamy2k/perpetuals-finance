@@ -133,6 +133,13 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runFeed() }
     }
 
+    func testLiveSeedAndVenueStates() throws {
+        try run {
+            $0.runLiveSeed()
+            $0.runVenueStates()
+        }
+    }
+
     func testLive() throws {
         try run { $0.runLive() }
     }
@@ -154,10 +161,8 @@ final class SharedVectorsTests: XCTestCase {
     func testEveryVectorIsCovered() throws {
         let runner = try VectorRunner(asserting: true)
         runner.runAll()
-        let every = runner.vectors.vectorIds
-        XCTAssertEqual(every.count, runner.vectors["count"].int)
-        // The live account and the venue's own margin steps arrive with live prices, and their cases with them.
-        let ids = every.filter { !$0.hasPrefix("liveSeed.") && !$0.hasPrefix("venueStates.") }
+        let ids = runner.vectors.vectorIds
+        XCTAssertEqual(ids.count, runner.vectors["count"].int)
         XCTAssertEqual(Set(ids).count, ids.count, "Vector ids must be unique")
         XCTAssertEqual(ids.filter { !runner.visited.contains($0) }, [])
         XCTAssertEqual(

@@ -42,7 +42,7 @@ final class TicketModel {
         self.direction = direction
         self.available = available
         leverage = OrderTicket.rememberedLeverage(
-            last: lastLeverage, rules: DemoData.rules, maximum: market.maxLeverage
+            last: lastLeverage, rules: market.rules, maximum: market.maxLeverage
         )
     }
 
@@ -63,7 +63,7 @@ final class TicketModel {
     }
 
     var state: TicketState {
-        TicketValidator.evaluate(ticket, available: available, rules: DemoData.rules)
+        TicketValidator.evaluate(ticket, available: available, rules: market.rules)
     }
 
     /// Margin and size for what is typed, zero while nothing is.
@@ -76,7 +76,7 @@ final class TicketModel {
         let kind: OrderKind = isLimit && (limitInput.value ?? 0) > 0 ? kind : .market
         return LeverageReading(
             market: market, direction: direction, kind: kind, leverage: leverage,
-            margin: figures.margin > 0 ? figures.margin : nil, rules: DemoData.rules
+            margin: figures.margin > 0 ? figures.margin : nil, rules: market.rules
         )
     }
 

@@ -2,15 +2,11 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Registers Archivo once per process, for the app and for previews.
-enum BundledFonts {
-    static let registered = Archivo.register()
-}
-
 struct RootView: View {
     let configuration: LaunchConfiguration
 
-    @State private var model: HomeModel
+    @Bindable var model: HomeModel
+
     @State private var selection = AppTab.home
     @State private var send: SendModel?
     @State private var result: SendResult?
@@ -25,28 +21,9 @@ struct RootView: View {
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
-    init(configuration: LaunchConfiguration) {
-        _ = BundledFonts.registered
-        self.configuration = configuration
-        let model = HomeModel(
-            scenario: configuration.scenario,
-            holdsPrices: configuration.scenario != nil,
-            feed: configuration.feed,
-            marks: configuration.marks,
-            whileAway: configuration.whileAway
-        )
-        model.resolveOutcome = configuration.resolveOutcome
-        model.resolveAfter = configuration.resolveAfter
-        model.writeAnswer = configuration.orderAnswer
-        model.addFundsAnswer = configuration.addFundsAnswer
-        _model = State(initialValue: model)
-    }
-
     var body: some View {
         tracked(withBanners(screens))
-            .opensWithSplash(configuration.showsSplash)
-            .preferredColorScheme(.dark)
-            .task { await model.follow() }
+            .task(id: model.feed) { await model.follow() }
             .task {
                 if let seconds = configuration.staleAfter {
                     try? await Task.sleep(for: .seconds(seconds))
@@ -93,6 +70,7 @@ struct RootView: View {
             .sheet(isPresented: $picking, onDismiss: openPicked) {
                 MarketPickerSheet(
                     markets: model.allMarkets,
+                    ranking: model.ranking,
                     recent: model.memory.recent,
                     close: { picking = false },
                     pick: { ticker in
@@ -130,7 +108,6 @@ struct RootView: View {
             .task(id: model.notices.current) {
                 await presenter.follow(model.notices.current, danger: overlayDanger) { model.dismissNotice($0) }
             }
-            .environment(\.pricesStale, model.isStale)
             .environment(\.bannerSpace, bannerSpaceHeight)
     }
 
@@ -167,8 +144,9 @@ struct RootView: View {
             case .markets:
                 MarketsView(
                     markets: model.allMarkets,
+                    ranking: model.ranking,
                     recent: model.memory.recent,
-                    feed: model.feed,
+                    feed: model.marketsFeed,
                     lastUpdate: model.lastUpdate,
                     retry: model.retry,
                     open: { path.append(.market($0)) }
@@ -194,8 +172,8 @@ struct RootView: View {
             openPosition: { id, addsMargin in
                 path.append(.position(id, addsMargin: addsMargin && model.pendingWrite(onPosition: id) == nil))
             },
-            slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
-            lastUpdate: model.lastUpdate, retry: model.retry,
+            slot: model.homeSlot, feed: model.homeFeed, isDelayed: model.isDelayed,
+            lastUpdate: model.oldestUpdate, retry: model.retry,
             viewAway: { viewAway($0) },
             whileAway: model.whileAway, viewWhileAway: viewWhileAway,
             openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets },
@@ -247,12 +225,13 @@ struct RootView: View {
                 MarketDetailView(
                     market: market,
                     available: model.overview.available,
-                    priceHistory: model.priceHistory[market.listing.symbol],
+                    chart: model.chart(market.id),
+                    retryChart: { model.showChart(market.id) },
                     activity: model.history,
                     positions: model.snapshots.filter { $0.position.marketSymbol == market.listing.symbol },
                     openPosition: { path.append(.position($0)) },
-                    stale: model.isStale,
-                    lastUpdate: model.lastUpdate,
+                    stale: model.isStale(market.id),
+                    lastUpdate: model.lastUpdate(of: market.id),
                     back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
@@ -276,6 +255,7 @@ struct RootView: View {
                         path.append(.position(id))
                     }
                 )
+                .environment(\.pricesStale, model.isStale(market.id))
             }
         case .order(let order):
             OrderDetailView(model: model, order: order, back: { path.removeLast() })
@@ -334,6 +314,16 @@ extension RootView {
             model.visiblePositionID = id
         } else {
             model.visiblePositionID = nil
+        }
+        model.showChart(chartOnScreen)
+    }
+
+    /// The market whose chart the top screen draws.
+    private var chartOnScreen: String? {
+        switch path.last {
+        case .market(let ticker)?: model.market(ticker)?.id
+        case .position(let id, _)?: model.snapshot(id)?.position.marketSymbol
+        default: nil
         }
     }
 

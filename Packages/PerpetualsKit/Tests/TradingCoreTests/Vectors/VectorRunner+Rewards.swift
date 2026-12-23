@@ -57,7 +57,7 @@ extension VectorRunner {
 
     private func rewardCards(paid: Set<String>) -> [HomeOverview.Reward] {
         HomeOverview(
-            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard), rules: rules,
+            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard),
             paidRewards: paid
         ).rewards
     }

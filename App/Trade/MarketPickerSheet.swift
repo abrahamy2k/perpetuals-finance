@@ -5,6 +5,7 @@ import TradingCore
 /// New trade: the market picker, the only resizable sheet (medium and large, with a grabber).
 struct MarketPickerSheet: View {
     let markets: [LiveMarket]
+    let ranking: [LiveMarket]
     /// The markets last traded, newest first.
     var recent = TradeDemo.recent
     let close: () -> Void
@@ -12,7 +13,7 @@ struct MarketPickerSheet: View {
 
     @State private var query = ""
 
-    private var results: [LiveMarket] { MarketFilter(query: query).apply(markets) }
+    private var results: [LiveMarket] { MarketFilter(query: query).apply(ranking).now(in: markets) }
 
     var body: some View {
         VStack(spacing: Spacing.s16) {
@@ -23,7 +24,8 @@ struct MarketPickerSheet: View {
             ScrollView {
                 LazyVStack(alignment: .leading, spacing: Spacing.s20) {
                     if query.trimmingCharacters(in: .whitespaces).isEmpty {
-                        RecentAndMovers(markets: markets, recent: recent, identifier: "picker", pick: pick)
+                        RecentAndMovers(
+                            markets: markets, ranking: ranking, recent: recent, identifier: "picker", pick: pick)
                     } else if results.isEmpty {
                         Text("No markets match \u{201C}\(query)\u{201D}.")
                             .textStyle(.wideLabel)

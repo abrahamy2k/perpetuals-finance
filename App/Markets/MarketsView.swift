@@ -6,6 +6,8 @@ import TradingCore
 /// gives the screen to Recent and Top movers, then to the results, with Cancel.
 struct MarketsView: View {
     let markets: [LiveMarket]
+    /// The markets as the list is ordered and filtered by, so rows do not jump with every price.
+    let ranking: [LiveMarket]
     /// The markets last traded, newest first.
     var recent = TradeDemo.recent
     var feed = FeedMode.live
@@ -20,7 +22,7 @@ struct MarketsView: View {
     private var hasQuery: Bool { !filter.query.trimmingCharacters(in: .whitespaces).isEmpty }
 
     var body: some View {
-        let shown = filter.apply(markets)
+        let shown = filter.apply(ranking).now(in: markets)
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 if !isSearching { ScreenTitle(title: "Markets") }
@@ -30,8 +32,10 @@ struct MarketsView: View {
                 if feed == .error {
                     FeedErrorNote(retry: retry)
                 } else if isSearching && !hasQuery {
-                    RecentAndMovers(markets: markets, recent: recent, identifier: "markets", pick: open)
-                        .padding(.top, Spacing.s8)
+                    RecentAndMovers(
+                        markets: markets, ranking: ranking, recent: recent, identifier: "markets", pick: open
+                    )
+                    .padding(.top, Spacing.s8)
                 } else if shown.isEmpty {
                     empty
                 } else {
@@ -136,13 +140,14 @@ struct MarketsView: View {
 /// Before anything is typed, in the picker and in Search: the recent markets, then the ones that moved most.
 struct RecentAndMovers: View {
     let markets: [LiveMarket]
+    let ranking: [LiveMarket]
     let recent: [String]
     let identifier: String
     let pick: (String) -> Void
 
     /// Computed from the listing with the core rule web shares, so the label stays true.
     private var movers: [String] {
-        TradeDemo.topMovers(markets.map { (ticker: $0.listing.baseAsset, change: $0.change24h) }, excluding: recent)
+        TradeDemo.topMovers(ranking.map { (ticker: $0.listing.baseAsset, change: $0.change24h) }, excluding: recent)
     }
 
     var body: some View {
@@ -154,6 +159,14 @@ struct RecentAndMovers: View {
 
     private func rows(_ tickers: [String]) -> [LiveMarket] {
         tickers.compactMap { ticker in markets.first { $0.listing.baseAsset == ticker } }
+    }
+}
+
+extension [LiveMarket] {
+    /// The same markets, in the same order, at the prices of now.
+    func now(in markets: [LiveMarket]) -> [LiveMarket] {
+        let current = Dictionary(markets.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        return map { current[$0.id] ?? $0 }
     }
 }
 

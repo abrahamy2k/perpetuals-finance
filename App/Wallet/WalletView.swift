@@ -16,7 +16,7 @@ struct WalletView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 ScreenTitle(title: "Wallet")
-                if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                if model.accountFeed != .live { StaleNote(lastUpdate: model.oldestUpdate) }
                 VStack(alignment: .leading, spacing: Spacing.s8) {
                     Text("Available (USDC)").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                     HStack {

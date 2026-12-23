@@ -16,6 +16,8 @@ public struct Market: Identifiable, Hashable, Codable, Sendable {
     /// Change over the last 24 hours as a fraction: `-0.0075` is minus 0.75 percent.
     public var change24h: Decimal
     public let maxLeverage: Int
+    /// What its orders and positions are worked out with.
+    public var rules = TradingRules.demo
 
     public var id: String { symbol }
 
@@ -25,7 +27,8 @@ public struct Market: Identifiable, Hashable, Codable, Sendable {
         name: String,
         price: Decimal,
         change24h: Decimal,
-        maxLeverage: Int
+        maxLeverage: Int,
+        rules: TradingRules = .demo
     ) {
         self.symbol = symbol
         self.baseAsset = baseAsset
@@ -33,6 +36,7 @@ public struct Market: Identifiable, Hashable, Codable, Sendable {
         self.price = price
         self.change24h = change24h
         self.maxLeverage = maxLeverage
+        self.rules = rules
     }
 }
 

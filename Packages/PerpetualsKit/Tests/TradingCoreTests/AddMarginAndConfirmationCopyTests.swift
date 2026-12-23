@@ -66,7 +66,7 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
         XCTAssertEqual(NumberFormat.dollars(account.equity(DemoData.snapshots)), "$2,291.75")
         let home = HomeOverview(
             account: account.account, positions: account.positions, markets: HomeOverview.demoMarkets(.standard),
-            rules: DemoData.rules, reserved: account.reserved
+            reserved: account.reserved
         )
         XCTAssertEqual(home.equityText, "$2,291.75")
         XCTAssertEqual(account.history.first?.note, "Reserved")

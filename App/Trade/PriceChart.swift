@@ -163,3 +163,23 @@ struct PriceChartSection: View {
         }
     }
 }
+
+/// The chart's place while its candles arrive, or once they did not: as tall as the chart and its ranges, so nothing
+/// below moves when it comes.
+struct ChartWait: View {
+    let failed: Bool
+    let retry: () -> Void
+
+    var body: some View {
+        VStack(spacing: Spacing.s4) {
+            Text(failed ? "The chart could not load. Prices are still live." : "Loading the chart")
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondary)
+                .multilineTextAlignment(.center)
+            if failed { TextLink(title: "Try again", identifier: "chart.retry", action: retry) }
+        }
+        .frame(maxWidth: .infinity, minHeight: 220)
+        .accessibilityElement(children: .contain)
+        .accessibilityIdentifier("chart.wait")
+    }
+}

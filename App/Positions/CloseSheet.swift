@@ -40,7 +40,7 @@ struct CloseSheet: View {
 
     private var allowed: Bool {
         share > 0 && !overSize
-            && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
+            && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: snapshot.rules)
     }
 
     /// One line under the amount: what comes back, or the size that bounds it when it is not valid.
@@ -53,18 +53,18 @@ struct CloseSheet: View {
     /// Why the amount cannot be closed, or, before anything is typed, why a chip is off.
     private var limit: String? {
         let margin = snapshot.position.margin
-        let leave = "Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, or close 100%."
+        let leave = "Leave at least \(NumberFormat.dollars(snapshot.rules.minimumMargin)) of margin, or close 100%."
         if overSize { return "You can close up to \(NumberFormat.dollars(snapshot.position.size))." }
         if share > 0 && !allowed { return leave }
         let chipsOff = CloseEstimate.shares.contains {
-            !CloseEstimate.canClose(margin: margin, share: $0, rules: DemoData.rules)
+            !CloseEstimate.canClose(margin: margin, share: $0, rules: snapshot.rules)
         }
         return chipsOff ? leave : nil
     }
 
     var body: some View {
         let position = snapshot.position
-        let estimate = snapshot.closeEstimate(share: share, rules: DemoData.rules)
+        let estimate = snapshot.closeEstimate(share: share, rules: snapshot.rules)
         // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
         let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
@@ -191,7 +191,7 @@ struct CloseSheet: View {
 
     private func chip(_ option: Decimal, position: Position) -> some View {
         let selected = option == chip
-        let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: DemoData.rules)
+        let allowed = CloseEstimate.canClose(margin: position.margin, share: option, rules: snapshot.rules)
         let title = "\(NSDecimalNumber(decimal: option * 100).intValue)%"
         return Button {
             chip = option

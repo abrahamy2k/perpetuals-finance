@@ -40,7 +40,7 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
 /// Every balance moves in cents. Simulated funds: nothing leaves the device.
 public struct DemoAccount: Hashable, Sendable {
     public internal(set) var available: Decimal
-    public private(set) var positions: [Position]
+    public internal(set) var positions: [Position]
     public private(set) var orders: [LimitOrder]
     /// Writes whose outcome is unknown, held until they resolve (flows.md §6 v2.5).
     public internal(set) var pending: [PendingWrite] = []
@@ -126,10 +126,11 @@ public struct DemoAccount: Hashable, Sendable {
         symbol: String?,
         amount: Decimal,
         positionID: String? = nil,
-        cash: CashMove? = nil
+        cash: CashMove? = nil,
+        at: Date = Date()
     ) {
         let entry = ActivityEntry(
-            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(),
+            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: at,
             positionID: positionID,
             cashMove: cash
         )
@@ -312,13 +313,21 @@ public struct DemoAccount: Hashable, Sendable {
     public mutating func process(
         marks: [String: Decimal], rules: TradingRules = DemoData.rules, fillIDs: [String] = []
     ) -> Events {
+        process(marks: marks, fillIDs: fillIDs) { _ in rules }
+    }
+
+    /// The same, each market under its own rules.
+    @discardableResult
+    public mutating func process(
+        marks: [String: Decimal], fillIDs: [String] = [], rulesFor: (String) -> TradingRules
+    ) -> Events {
         var events = Events()
         var fillIDs = fillIDs
         for order in orders {
             guard let mark = marks[order.marketSymbol] else { continue }
             let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
             guard reached else { continue }
-            let preview = OrderPreview(order: order, rules: rules)
+            let preview = OrderPreview(order: order, rules: rulesFor(order.marketSymbol))
             // One by one, each against its fee: the margin of one that is cancelled can pay the next.
             guard preview.fee.cents <= available else {
                 cancel(orderID: order.id)
@@ -333,6 +342,7 @@ public struct DemoAccount: Hashable, Sendable {
             events.limits.append(LimitResult(orderID: order.id, preview: preview, positionID: position.id))
         }
         for position in positions {
+            let rules = rulesFor(position.marketSymbol)
             guard let mark = marks[position.marketSymbol],
                 let trigger = Trigger.check(position, mark: mark, rules: rules)
             else { continue }

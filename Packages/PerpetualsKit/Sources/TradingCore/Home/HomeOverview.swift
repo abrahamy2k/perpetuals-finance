@@ -128,7 +128,7 @@ public struct HomeOverview: Hashable, Sendable {
         account: Account,
         positions: [Position],
         markets: [LiveMarket],
-        rules: TradingRules,
+        ranking: [LiveMarket]? = nil,
         reserved: Decimal = 0,
         paidRewards: Set<String> = [],
         riskRule: RiskRule = .standard
@@ -136,7 +136,7 @@ public struct HomeOverview: Hashable, Sendable {
         let bySymbol = Dictionary(markets.map { ($0.listing.symbol, $0) }, uniquingKeysWith: { first, _ in first })
         let snapshots = positions.compactMap { position in
             bySymbol[position.marketSymbol].map {
-                position.snapshot(markPrice: $0.markPrice, rules: rules, riskRule: riskRule)
+                position.snapshot(markPrice: $0.markPrice, rules: $0.rules, riskRule: riskRule)
             }
         }
         let summary = account.summary(of: snapshots)
@@ -170,12 +170,13 @@ public struct HomeOverview: Hashable, Sendable {
         banner = Banner(
             ticker: "ETH",
             title: "Trade ETH perpetuals",
-            body: "Long or short ETH-USD from \(Self.wholeDollars(rules.minimumMargin)) of margin."
+            body: "Long or short ETH-USD from \(Self.wholeDollars(TradingRules.demo.minimumMargin)) of margin."
         )
 
-        let movers = LiveMarkets.gainersAndLosers(markets)
-        gainers = movers.gainers.map { Self.mover($0) }
-        losers = movers.losers.map { Self.mover($0) }
+        // Ordered as of the last snapshot, with the figures of now, so rows do not trade places under a finger.
+        let movers = LiveMarkets.gainersAndLosers(ranking ?? markets)
+        gainers = movers.gainers.map { Self.mover(bySymbol[$0.id] ?? $0) }
+        losers = movers.losers.map { Self.mover(bySymbol[$0.id] ?? $0) }
 
         self.markets = Self.marketOrder.compactMap { ticker in
             bySymbol["\(ticker)-USD"].map(Self.row(for:))
@@ -223,8 +224,7 @@ extension HomeOverview {
         HomeOverview(
             account: demoAccount(scenario),
             positions: demoPositions(scenario),
-            markets: demoMarkets(scenario),
-            rules: DemoData.rules
+            markets: demoMarkets(scenario)
         )
     }
 
@@ -255,12 +255,17 @@ extension HomeOverview {
 extension LiveMarket {
     /// A demo market as the demo session serves it, under the demo trading rules.
     public init(demo market: Market) {
+        // The demo table has the day's figures for SOL alone.
+        let stats = market.baseAsset == "SOL" ? DemoData.solStats : nil
         self.init(
             listing: MarketListing(baseAsset: market.baseAsset, name: market.name),
             markPrice: market.price,
             change24h: market.change24h,
             maxLeverage: market.maxLeverage,
             margin: VenueMarginRule(maxLeverage: market.maxLeverage),
+            fundingRatePerHour: stats?.fundingRatePerHour,
+            openInterest: stats?.openInterest,
+            volume24h: stats?.volume24h,
             rules: DemoData.rules
         )
     }

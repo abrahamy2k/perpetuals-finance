@@ -121,7 +121,7 @@ struct ReviewSheet: View {
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let reading = LeverageReading(
             market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
-            margin: preview.margin, rules: DemoData.rules
+            margin: preview.margin, rules: market.rules
         )
         return VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Review", isSending: isSubmitting, close: close)
@@ -297,7 +297,7 @@ struct ReviewSheet: View {
         guard next == .filled, let mark = session.market(symbol: preview.marketSymbol)?.markPrice else {
             return Self.event(for: next)
         }
-        return preview.filled(at: mark, limitPrice: limitPrice, rules: DemoData.rules).map { .filledAt($0) }
+        return preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules).map { .filledAt($0) }
             ?? .rejected
     }
 

@@ -30,6 +30,8 @@ public actor LiveMarketData: MarketData {
     private var listed: [String: LiveMarket] = [:]
     private var feed = FeedStateMachine(symbols: [])
     private var loaded = false
+    /// The socket has sent a price: the snapshot alone does not show that prices will go on arriving.
+    public private(set) var isDelivering = false
     private var listeners = Listeners()
     /// True while anyone listens.
     var hasListeners: Bool { !listeners.isEmpty }
@@ -87,6 +89,15 @@ public actor LiveMarketData: MarketData {
 
     public func canFill(_ symbol: String) -> Bool {
         canWrite(symbol)
+    }
+
+    /// The candles of a market's chart, from two requests at once.
+    public func chart(_ symbol: String) async throws -> ChartCandles {
+        guard let coin = listed[symbol]?.listing.baseAsset else { throw VenueClientError.badURL }
+        let time = now()
+        async let hour = client.candles(HyperliquidAPI.hourCandlesBody(coin: coin, now: time))
+        async let day = client.candles(HyperliquidAPI.dayCandlesBody(coin: coin, now: time))
+        return ChartCandles(hour: try await hour, day: try await day, now: time)
     }
 
     // MARK: Running
@@ -209,6 +220,7 @@ public actor LiveMarketData: MarketData {
             guard let market = listed[symbol], let updated = market.updated(with: context) else { return [] }
             if let last = feed[symbol]?.lastMarkAt, time < last { return [] }
             listed[symbol] = updated
+            isDelivering = true
             return await arrived(updated, at: time)
         case .disconnected(_, let retry):
             dropPendingRestores()
