@@ -6,7 +6,7 @@ import TradingCore
 /// liquidation to +100% on the margin, and a take profit typed past its top waits at the edge. A line rests on round
 /// returns, 5% apart; it stops at the current price and at liquidation, and says why. Nothing is sent from here.
 struct AutoCloseChart: View {
-    static let plotHeight: CGFloat = 220
+    nonisolated static let plotHeight: CGFloat = 220
     /// The strip at the right the finger holds the lines by.
     private static let grips: CGFloat = 72
     /// How far from a grip the finger still takes it, and how far apart two grips stand at the least.
