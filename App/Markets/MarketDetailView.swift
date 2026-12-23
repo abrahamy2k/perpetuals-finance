@@ -51,7 +51,7 @@ struct MarketDetailView: View {
     private var stats: some View {
         let distance = DemoData.rules.moveToLiquidation(leverage: market.maxLeverage)
         return VStack(spacing: 0) {
-            stat("24h change", NumberFormat.signedPercent(market.change24h))
+            stat("Minimum margin", NumberFormat.dollars(DemoData.rules.minimumMargin))
             stat("Max leverage", NumberFormat.leverage(market.maxLeverage))
             stat("Liquidation at max", "\(NumberFormat.riskPercent(distance)) away")
         }
