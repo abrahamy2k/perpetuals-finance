@@ -20,8 +20,8 @@ struct PositionsView: View {
                     )
                     .padding(.top, Spacing.s48)
                 }
-                ForEach(portfolio.openOrders, id: \.self) { order in
-                    OpenOrderCard(order: order) { portfolio.cancel(order) }
+                ForEach(portfolio.openOrders) { order in
+                    OpenOrderCard(order: order.preview) { portfolio.cancel(order) }
                 }
                 ForEach(portfolio.snapshots, id: \.position.id) { snapshot in
                     NavigationLink(value: snapshot.position) {
@@ -127,6 +127,9 @@ struct OpenOrderCard: View {
 
     var body: some View {
         HStack(spacing: Spacing.s12) {
+            if let market = DemoData.market(order.marketSymbol) {
+                CoinMark(ticker: market.baseAsset, size: 32)
+            }
             VStack(alignment: .leading, spacing: Spacing.s2) {
                 Text(order.marketSymbol).textStyle(.labelTicker)
                 Text(line)
@@ -135,6 +138,7 @@ struct OpenOrderCard: View {
             }
             Spacer()
             Button("Cancel", action: onCancel)
+                .textStyle(.labelChip)
                 .buttonStyle(.glass)
         }
         .foregroundStyle(Color.textPrimary)

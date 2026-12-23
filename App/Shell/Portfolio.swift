@@ -2,17 +2,23 @@ import Foundation
 import Observation
 import TradingCore
 
+/// A limit order waiting for its price. It has its own identity, so two equal orders stay apart.
+struct OpenOrder: Identifiable {
+    let id = UUID()
+    let preview: OrderPreview
+}
+
 /// The demo account's open positions for this launch: opening an order adds one, closing removes it.
 @MainActor
 @Observable
 final class Portfolio {
     private(set) var positions: [Position] = DemoData.positions
     /// Limit orders waiting for their price. Their margin is held out of available.
-    private(set) var openOrders: [OrderPreview] = []
+    private(set) var openOrders: [OpenOrder] = []
     private(set) var available: Decimal = DemoData.account.available
 
     var summary: AccountSummary {
-        AccountSummary(available: available + openOrders.reduce(0) { $0 + $1.margin }, snapshots: snapshots)
+        AccountSummary(available: available + openOrders.reduce(0) { $0 + $1.preview.margin }, snapshots: snapshots)
     }
 
     var snapshots: [PositionSnapshot] {
@@ -24,7 +30,7 @@ final class Portfolio {
     /// Places an order: a market order opens a position at once, a limit order waits.
     func place(_ preview: OrderPreview) {
         if case .limit = preview.kind {
-            openOrders.insert(preview, at: 0)
+            openOrders.insert(OpenOrder(preview: preview), at: 0)
             available -= preview.margin
         } else {
             open(preview)
@@ -32,10 +38,10 @@ final class Portfolio {
         }
     }
 
-    func cancel(_ order: OrderPreview) {
-        guard let index = openOrders.firstIndex(of: order) else { return }
+    func cancel(_ order: OpenOrder) {
+        guard let index = openOrders.firstIndex(where: { $0.id == order.id }) else { return }
         openOrders.remove(at: index)
-        available += order.margin
+        available += order.preview.margin
     }
 
     private func open(_ preview: OrderPreview) {
