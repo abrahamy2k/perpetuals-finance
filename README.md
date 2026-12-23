@@ -245,7 +245,7 @@ The 22 markets are real tickers with demo prices. Each market's maximum leverage
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
 * **The interface icons:** [Tabler Icons](https://tabler.io/icons), MIT, with their licence and sources in `Resources/UIIcons/`.
-* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, and the app icon:** not covered by the repository licence. They may not be reused.
+* **The images bg2, render-eth, reward-xrp and reward-jup, and the app icon:** not covered by the repository licence. They may not be reused.
 
 ## Typography and third-party assets
 

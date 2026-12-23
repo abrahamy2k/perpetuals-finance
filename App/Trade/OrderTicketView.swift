@@ -134,15 +134,8 @@ struct OrderTicketView: View {
             // reaches the glass.
             .opacity(showsLeverage ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: showsLeverage)
-            .background(alignment: .top) {
-                LinearGradient(
-                    colors: [Color.bgCanvas.opacity(0), Color.bgRaised], startPoint: .top, endPoint: .center
-                )
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
         }
-        .glowBackground()
+        .screenField()
         // Behind Leverage the ticket takes the dialog scrim, 64% black, so the glass barely carries Review.
         .overlay {
             Color.black.opacity(showsLeverage ? 0.64 : 0).ignoresSafeArea().allowsHitTesting(false)
@@ -150,7 +143,7 @@ struct OrderTicketView: View {
         }
         // From Review to its result, and from this to where it leads, the ticket it came from is not seen again.
         .overlay {
-            if hasOutcome { Color.clear.glowBackground().ignoresSafeArea().transition(.opacity) }
+            if hasOutcome { Color.clear.screenField().ignoresSafeArea().transition(.opacity) }
         }
         .animation(.easeOut(duration: 0.2), value: hasOutcome)
         .toolbar(.hidden, for: .navigationBar)

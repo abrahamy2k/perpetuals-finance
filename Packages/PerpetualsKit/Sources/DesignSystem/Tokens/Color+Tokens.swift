@@ -51,7 +51,7 @@ enum Palette {
     static let whiteA14 = Color(hex: 0xFFFFFF, opacity: 0.14)
     static let whiteA08 = Color(hex: 0xFFFFFF, opacity: 0.08)
     static let whiteA04 = Color(hex: 0xFFFFFF, opacity: 0.04)
-    static let ink925A62 = Color(hex: 0x04121E, opacity: 0.62)
+    static let ink975 = Color(hex: 0x010912)
     static let whiteA10 = Color(hex: 0xFFFFFF, opacity: 0.1)
     static let whiteA20 = Color(hex: 0xFFFFFF, opacity: 0.2)
     static let whiteA06 = Color(hex: 0xFFFFFF, opacity: 0.06)
@@ -82,8 +82,8 @@ extension Color {
     public static let surfaceKeyPressed = Palette.whiteA20
     /// Lift under a quiet card.
     public static let surfaceQuiet = Palette.whiteA04
-    /// Ink of a glass card, over the backdrop.
-    public static let glassCardInk = Palette.ink925A62
+    /// The dark body of a card of glass, under the light it bends.
+    public static let glassBody = Palette.ink975
     public static let surfaceGlassStrong = Palette.whiteA14
 }
 
@@ -102,8 +102,6 @@ extension Color {
     /// Tint over the native glass of the dock and the + button.
     public static let glassTint = Palette.ink950A28
     public static let glassRim = Palette.whiteA14
-    /// Light caught on the sides of a content card.
-    public static let glassEdge = Palette.whiteA64
     /// Circle behind the Home actions (iOS Fills/Secondary).
     public static let fillSecondary = Palette.greyA16
     /// Opaque surface that replaces glass when Reduce Transparency is on.

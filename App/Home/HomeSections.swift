@@ -77,7 +77,6 @@ struct MoverView: View {
 struct TradeBanner: View {
     let banner: HomeOverview.Banner
 
-    @Environment(\.displayPreferences) private var preferences
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -104,7 +103,7 @@ struct TradeBanner: View {
         .padding(.trailing, Spacing.s20)
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 116)
-        .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
+        .lensCard(.bright, cornerRadius: Radius.xl)
         .contentShape(Rectangle())
     }
 }
@@ -213,44 +212,5 @@ struct MarketRowView: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.ticker), up to \(row.leverageText)")
         .accessibilityValue("\(row.priceText), \(row.changeText) in 24 hours")
-    }
-}
-
-// MARK: - Content surface
-
-extension View {
-    /// The surface of content cards: clear enough to show the backdrop, with light caught on both sides. It is drawn,
-    /// not native glass, which stays on the dock and the + only.
-    fileprivate func contentCard(cornerRadius: CGFloat, increaseContrast: Bool) -> some View {
-        let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return background {
-            shape
-                .fill(Color.bgCanvas.opacity(increaseContrast ? 0.72 : 0.4))
-                .overlay(
-                    shape.fill(
-                        LinearGradient(
-                            colors: [.clear, Color.surfaceNote], startPoint: .leading, endPoint: .trailing)))
-        }
-        .overlay {
-            if increaseContrast {
-                shape.stroke(Color.borderStrong, lineWidth: 1)
-            } else {
-                shape.strokeBorder(Color.surfaceGlass, lineWidth: 0.5)
-                shape.strokeBorder(Color.glassEdge, lineWidth: 1).mask { SideLight(reach: cornerRadius) }
-            }
-        }
-    }
-}
-
-/// Keeps a card's edge on its two sides and fades it out around the corners.
-private struct SideLight: View {
-    let reach: CGFloat
-
-    var body: some View {
-        HStack(spacing: 0) {
-            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: reach)
-            Spacer(minLength: 0)
-            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: reach)
-        }
     }
 }

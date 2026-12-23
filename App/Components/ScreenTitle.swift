@@ -13,40 +13,6 @@ struct ScreenTitle: View {
     }
 }
 
-extension View {
-    /// The Home field, faded, behind the top of Markets and Wallet. It stays while the content scrolls away.
-    func fieldBackground(height: CGFloat) -> some View {
-        background(alignment: .top) { TopField(height: height) }
-            .background(Color.bgCanvas.ignoresSafeArea())
-    }
-}
-
-private struct TopField: View {
-    let height: CGFloat
-    @Environment(\.displayPreferences) private var preferences
-
-    var body: some View {
-        if !preferences.reduceTransparency {
-            Color.clear
-                .frame(height: height)
-                .overlay(alignment: .top) { Image("Home/field-top").resizable().scaledToFill().frame(height: 650) }
-                .clipped()
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .black, location: 0), .init(color: .black, location: 0.3),
-                            .init(color: .clear, location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom)
-                }
-                .opacity(preferences.increaseContrast ? 0.45 : 0.8)
-                .ignoresSafeArea()
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-}
-
 /// One switch for the money of Home and Wallet: the same eye always, and what it hides shows as dots.
 struct HideBalanceButton: View {
     @Binding var isHidden: Bool

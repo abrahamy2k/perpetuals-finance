@@ -12,8 +12,8 @@ Third-party material keeps its own licence and is not covered by this notice:
   SOURCES.md in that folder).
 * The interface icons in App/Assets.xcassets/UI/ are Tabler Icons under the MIT License (see
   LICENSE and SOURCES.md in Resources/UIIcons/).
-* The Home background images bg1 and bg2 in App/Assets.xcassets/Home/ are used under a licence held
-  by Abraham Toro Gómez for this app. They may not be reused.
+* The background image bg2 in App/Assets.xcassets/Home/ is used under a licence held
+  by Abraham Toro Gómez for this app. It may not be reused.
 * The 3D renders render-eth, reward-xrp and reward-jup in App/Assets.xcassets/Home/, and the app icon in
   App/Assets.xcassets/AppIcon.appiconset/ (built on bg1), are not covered by this licence. They may not
   be reused.

@@ -73,7 +73,7 @@ struct OrderDetailView: View {
             }
         }
         .padding(.horizontal, Spacing.s16)
-        .glowBackground()
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
     }
 

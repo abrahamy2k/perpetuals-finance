@@ -51,7 +51,6 @@ struct MarketsView: View {
         .topScrollEdge(title: isSearching ? nil : "Markets")
         .bannerScrollSpace()
         .scrollDismissesKeyboard(.immediately)
-        .fieldBackground(height: 360)
         .onChange(of: isFocused) { _, focused in if focused { isSearching = true } }
     }
 

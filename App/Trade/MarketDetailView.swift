@@ -71,7 +71,7 @@ struct MarketDetailView: View {
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportClearance($0) }
         }
-        .glowBackground()
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
     }
 

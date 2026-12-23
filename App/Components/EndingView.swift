@@ -55,8 +55,7 @@ struct EndingView<Reading: View>: View {
         }
         .scrollBounceBehavior(.basedOnSize)
         .safeAreaInset(edge: .bottom, spacing: 0) { buttons }
-        // On the grain field, as every full screen (design-system.md §18.7).
-        .background { GrainField().ignoresSafeArea() }
+        .screenField()
         .onAppear { titleIsFocused = true }
         .onChange(of: words.title) { titleIsFocused = true }
     }
@@ -110,14 +109,7 @@ struct EndingView<Reading: View>: View {
         .padding(.top, Spacing.s24)
         .padding(.bottom, Spacing.s8)
         .background {
-            LinearGradient(
-                stops: [
-                    .init(color: Color.bgCanvas.opacity(0), location: 0), .init(color: Color.bgCanvas, location: 0.3),
-                ],
-                startPoint: .top, endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
+            FieldEdge(edge: .bottom, solid: 0.7).ignoresSafeArea(edges: .bottom)
         }
     }
 }

@@ -94,7 +94,6 @@ struct WalletView: View {
         .scrollIndicators(.hidden)
         .topScrollEdge(title: "Wallet")
         .bannerScrollSpace()
-        .fieldBackground(height: 420)
     }
 
     private func shown(_ amount: String) -> String {

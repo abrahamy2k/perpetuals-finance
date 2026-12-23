@@ -86,16 +86,8 @@ struct PositionDetailView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
-        .background(Color.bgCanvas)
-        // 24 pt scroll edge fade above the bar.
-        .background(alignment: .top) {
-            LinearGradient(
-                colors: [Color.bgCanvas.opacity(0), Color.bgCanvas], startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: 24)
-            .offset(y: -24)
-            .allowsHitTesting(false)
-        }
+        // What scrolls fades into the field over the 24 pt above the bar.
+        .background(alignment: .top) { FieldEdge(edge: .bottom, solid: 0).frame(height: 24).offset(y: -24) }
         // A confirmation floats 8 pt above this pinned bar; the bar itself never moves (v2.4).
         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
             model.bannerClearances["position.\(positionID)"] = $0
@@ -150,7 +142,7 @@ struct PositionDetailView: View {
             .bannerScrollSpace()
             actionBar
         }
-        .glowBackground()
+        .screenField()
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
     }

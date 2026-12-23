@@ -123,7 +123,6 @@ struct PositionsView: View {
         .scrollIndicators(.hidden)
         .topScrollEdge(title: "Positions")
         .bannerScrollSpace()
-        .glowBackground()
         .onChange(of: held, initial: true) { rows = held }
     }
 
