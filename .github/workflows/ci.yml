@@ -136,7 +136,7 @@ jobs:
         id: build
         if: inputs.macos != 'film'
         # It takes about one. A build that hangs or fails leaves the price of a second try.
-        timeout-minutes: 4
+        timeout-minutes: 3
         run: |
           set -o pipefail
           mkdir -p "$OUT/build"
