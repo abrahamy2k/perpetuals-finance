@@ -180,7 +180,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["\u{2212}25% \u{00B7} \u{2212}$17.50 before fees"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-autoclose-filled")
         app.buttons["autoClose.set"].tap()
-        XCTAssertTrue(app.buttons["TP $205.71 \u{00B7} SL $177.66"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Take profit $205.71 \u{00B7} Stop loss $177.66"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-ticket-autoclose")
     }
 

@@ -96,9 +96,10 @@ final class PriceChartTests: XCTestCase {
             swipes += 1
         }
         let window = app.windows.firstMatch.frame
+        let spoken = ["1m": "1 minute", "15m": "15 minutes", "1h": "1 hour", "4h": "4 hours", "1d": "1 day"]
         for range in ["1m", "15m", "1h", "4h", "1d"] {
             let chip = app.buttons["chart.range.\(range)"]
-            XCTAssertEqual(chip.label, range)
+            XCTAssertEqual(chip.label, spoken[range])
             XCTAssertGreaterThanOrEqual(chip.frame.width, 43.9, range)
             XCTAssertGreaterThanOrEqual(chip.frame.height, 43.9, range)
             XCTAssertGreaterThanOrEqual(chip.frame.minX, window.minX, range)
