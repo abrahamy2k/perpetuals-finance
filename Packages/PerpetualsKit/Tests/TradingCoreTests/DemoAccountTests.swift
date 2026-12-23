@@ -25,6 +25,9 @@ final class DemoAccountTests: XCTestCase {
         XCTAssertEqual(rows[2].distanceText, "21.4%")
         XCTAssertNil(rows[2].stateWord)
         XCTAssertEqual(PositionRow.summary(snapshots), "3 open \u{00B7} Unrealised \u{2212}$78.39, before fees")
+        XCTAssertEqual(
+            PositionRow.summaryLines(snapshots),
+            ["3 open \u{00B7} Unrealised", "\u{2212}$78.39, before fees"])
     }
 
     func testCloseHalfOfSOL() throws {

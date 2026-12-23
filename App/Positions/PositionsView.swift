@@ -154,11 +154,28 @@ struct PositionsView: View {
         }
     }
 
+    @ViewBuilder private func summary(_ snapshots: [PositionSnapshot]) -> some View {
+        if snapshots.isEmpty {
+            Text("No open positions. Pick a market to open one.")
+        } else {
+            let line = PositionRow.summary(snapshots)
+            ViewThatFits(in: .horizontal) {
+                Text(line).lineLimit(1)
+                VStack(alignment: .leading, spacing: 0) {
+                    ForEach(PositionRow.summaryLines(snapshots), id: \.self) { Text($0) }
+                }
+            }
+            .accessibilityElement(children: .ignore)
+            .accessibilityAddTraits(.isStaticText)
+            .accessibilityLabel(line)
+        }
+    }
+
     /// The title, then what it holds: the summary of the open positions, or the way to a first one.
     private func titleBlock(_ snapshots: [PositionSnapshot]) -> some View {
         VStack(alignment: .leading, spacing: Spacing.s4) {
             ScreenTitle("Positions")
-            Text(snapshots.isEmpty ? "No open positions. Pick a market to open one." : PositionRow.summary(snapshots))
+            summary(snapshots)
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
                 .accessibilityIdentifier("positions.summary")

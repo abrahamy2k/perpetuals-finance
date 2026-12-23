@@ -57,7 +57,15 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
 
     /// The list's summary line: `3 open · Unrealised −$78.39, before fees`.
     public static func summary(_ snapshots: [PositionSnapshot]) -> String {
+        summaryLines(snapshots).joined(separator: " ")
+    }
+
+    /// The same in two lines, for when it does not fit in one: the value goes under its name, so the amount is never
+    /// parted from its sign.
+    public static func summaryLines(_ snapshots: [PositionSnapshot]) -> [String] {
         let pnl = snapshots.reduce(Decimal(0)) { $0 + $1.unrealisedPnL.cents }
-        return "\(snapshots.count) open \u{00B7} Unrealised \(NumberFormat.signedDollars(pnl)), before fees"
+        return [
+            "\(snapshots.count) open \u{00B7} Unrealised", "\(NumberFormat.signedDollars(pnl)), before fees",
+        ]
     }
 }
