@@ -30,8 +30,8 @@ struct MarketDetailView: View {
             Spacer()
             GlassEffectContainer(spacing: Spacing.s12) {
                 HStack(spacing: Spacing.s12) {
-                    sideButton("Short", tint: .fillShort)
-                    sideButton("Long", tint: .fillLong)
+                    sideButton("Short", direction: .short, tint: .fillShort)
+                    sideButton("Long", direction: .long, tint: .fillLong)
                 }
             }
         }
@@ -48,13 +48,13 @@ struct MarketDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .fullScreenCover(item: $trade) { selection in
-            TicketView(market: selection.market)
+            TicketView(market: selection.market, direction: selection.direction)
         }
     }
 
-    private func sideButton(_ title: String, tint: Color) -> some View {
+    private func sideButton(_ title: String, direction: Direction, tint: Color) -> some View {
         Button {
-            trade = TradeSelection(market: market)
+            trade = TradeSelection(market: market, direction: direction)
         } label: {
             Text(title)
                 .textStyle(.bodyStrong)

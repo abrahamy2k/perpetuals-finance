@@ -11,8 +11,8 @@ struct TicketView: View {
     @State private var isReviewOpen = false
     @Environment(\.dismiss) private var dismiss
 
-    init(market: Market) {
-        _ticket = State(initialValue: OrderTicket(market: market, direction: .long, leverage: 5))
+    init(market: Market, direction: Direction = .long) {
+        _ticket = State(initialValue: OrderTicket(market: market, direction: direction, leverage: 5))
     }
 
     private var state: TicketState {

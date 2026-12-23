@@ -5,6 +5,7 @@ import TradingCore
 /// The market the trade flow is open on. `nil` while the picker is up or the flow is closed.
 struct TradeSelection: Identifiable, Hashable {
     let market: Market
+    var direction: Direction = .long
 
     var id: String { market.symbol }
 }
