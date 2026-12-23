@@ -75,32 +75,7 @@ struct AwayLineView: View {
     }
 }
 
-/// A status banner in Home's layout (design-system.md §18.6): Prices delayed, or not updating with Try again.
-struct HomeStatusBanner: View {
-    let text: String
-    var retry: (() -> Void)?
-
-    var body: some View {
-        HStack(spacing: Spacing.s8) {
-            Label(text, systemImage: "clock")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: Spacing.s8)
-            if let retry {
-                TextLink(title: "Try again", identifier: "feed.retry", action: retry)
-            }
-        }
-        .padding(.horizontal, Spacing.s12)
-        .padding(.vertical, Spacing.s4)
-        .frame(minHeight: 44)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("home.status")
-    }
-}
-
-/// Card / WhileYouWereAway (design-system.md §18.5): what ended while the app was closed, in the event's sentence.
+/// Card / WhileYouWereAway: what ended while the app was closed, in the event's sentence.
 /// View opens it and takes the card away.
 struct WhileAwayCard: View {
     let events: [AwayEvent]

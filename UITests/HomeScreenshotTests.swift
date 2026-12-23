@@ -101,7 +101,18 @@ final class HomeScreenshotTests: XCTestCase {
         app.buttons["Hide balance"].tap()
         XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
         XCTAssertFalse(app.staticTexts["Total equity, $2,291.75"].exists)
+        // One switch for the visit: Wallet hides its figures too, and shows them for both.
+        app.buttons["Wallet"].tap()
+        XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.descendants(matching: .any).matching(hasBalance).firstMatch.exists)
+        keepScreenshot(named: "wallet-hidden")
+        app.buttons["Show balance"].tap()
+        XCTAssertTrue(app.descendants(matching: .any).matching(hasBalance).firstMatch.waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 5))
     }
+
+    private var hasBalance: NSPredicate { NSPredicate(format: "label CONTAINS %@", "$2,291.75") }
 
     // MARK: Helpers
 

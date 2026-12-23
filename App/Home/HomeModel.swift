@@ -11,6 +11,11 @@ final class HomeModel {
     private(set) var account: DemoAccount
     let prices: PriceBoard
 
+    /// Positions opens at its orders, once: a limit has just been placed.
+    var showsOrders = false
+    /// Hides what the person has, on Home and in Wallet, for the visit. Activity, Positions and the sheets stay in
+    /// sight: there a person decides.
+    var isBalanceHidden = false
     /// An opening on its way from its result to where the position lives.
     var landing: OpeningLanding?
     /// The last reading of the position the person closed in full just now, while its end is on screen.

@@ -9,7 +9,7 @@ final class AddFundsTests: XCTestCase {
         XCTAssertEqual(AddFunds.evaluate(9000, available: available), .limitReached(maximum: .exact("8049.86")))
         XCTAssertEqual(
             AddFunds.limitMessage(maximum: .exact("8049.86")),
-            "Available can be at most $10,000.00. You can add up to $8,049.86."
+            "You can add up to $8,049.86."
         )
         XCTAssertEqual(AddFunds.evaluate(nil, available: available), .empty)
     }

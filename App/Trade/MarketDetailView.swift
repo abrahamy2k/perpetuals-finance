@@ -16,6 +16,8 @@ struct MarketDetailView: View {
     /// While prices are Stale, Long and Short are off with their line.
     var stale = false
     var lastUpdate = Date()
+    var feed = FeedMode.live
+    var retryFeed: () -> Void = {}
     let back: () -> Void
     let trade: (Direction) -> Void
     /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
@@ -30,7 +32,7 @@ struct MarketDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header
-                    if stale { StaleNote(lastUpdate: lastUpdate) }
+                    if feed != .live { FeedStatus(feed: feed, lastUpdate: lastUpdate, retry: retryFeed) }
                     MarketChartView(
                         symbol: market.listing.symbol, chart: chart, height: 200, stale: stale, reader: reader,
                         retry: retryChart)
@@ -54,9 +56,11 @@ struct MarketDetailView: View {
             }
             .scrollIndicators(.hidden)
             .topScrollEdge()
+            // A row under the pinned buttons fades out before it reaches them.
+            .bottomScrollEdge(padding: Spacing.s24)
             .bannerScrollSpace()
 
-            if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
+            if stale { WritesPausedLine(isUnderBanner: true).padding(.horizontal, Spacing.s16) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s12) { tradeButtons }
                 VStack(spacing: Spacing.s12) { tradeButtons }
@@ -97,7 +101,7 @@ struct MarketDetailView: View {
 
     @ViewBuilder private var availableToTrade: some View {
         Text("Available to trade:").foregroundStyle(Color.textSecondary)
-        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft).amountLine()
+        Text(NumberFormat.dollars(available)).foregroundStyle(Color.textPrimary).amountLine()
     }
 
     @ViewBuilder private var tradeButtons: some View {
@@ -165,7 +169,7 @@ struct MarketDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             let entries = activity.filter { $0.marketSymbol == market.listing.symbol }
             if entries.isEmpty {
-                Text("No \(market.listing.symbol) activity yet.")
+                Text("No activity yet.")
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
             } else {
@@ -175,7 +179,7 @@ struct MarketDetailView: View {
     }
 }
 
-/// History row titles, as flows.md §8 words them.
+/// History row titles: what happened, then the side.
 enum ActivityText {
     // One case per event kind: a flat switch reads better split than nested.
     // swiftlint:disable:next cyclomatic_complexity

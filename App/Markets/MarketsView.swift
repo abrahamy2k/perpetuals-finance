@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// M1 Markets (Figma 1485:1775): search, the Gainers, Losers and highest leverage chips, and every market.
+/// Markets (Figma 1485:1775): search, the Gainers, Losers and highest leverage chips, and every market.
 struct MarketsView: View {
     let markets: [LiveMarket]
     /// What the order of Gainers and Losers goes by.
@@ -22,14 +22,10 @@ struct MarketsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s16) {
                 if !isSearching { ScreenTitle("Markets") }
-                if feed == .stale { StaleNote(lastUpdate: lastUpdate) }
+                if feed != .live { FeedStatus(feed: feed, lastUpdate: lastUpdate, retry: retry) }
                 search
                 chips
-                if feed == .error {
-                    FeedErrorNote(retry: retry)
-                } else {
-                    list
-                }
+                list
             }
             .padding(.top, Spacing.s8)
             .padding(.bottom, Spacing.s32)
@@ -74,7 +70,9 @@ struct MarketsView: View {
         if shown.isEmpty {
             VStack(spacing: Spacing.s12) {
                 Text(filter.emptyMessage(in: markets)).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                TextLink(title: "Clear filters", identifier: "markets.clear") { filter = MarketFilter() }
+                TextLink(
+                    title: filter.isSearchAlone ? "Clear search" : "Clear filters", identifier: "markets.clear"
+                ) { filter = MarketFilter() }
             }
             .frame(maxWidth: .infinity)
             .padding(.top, Spacing.s32)

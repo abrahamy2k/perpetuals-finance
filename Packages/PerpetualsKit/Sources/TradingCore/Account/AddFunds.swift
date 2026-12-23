@@ -18,9 +18,9 @@ public enum AddFunds {
         return amount > maximum ? .limitReached(maximum: maximum) : .valid(availableAfter: available + amount)
     }
 
-    /// `Available can be at most $10,000.00. You can add up to $8,049.86.`
+    /// `You can add up to $8,049.86.`
     public static func limitMessage(maximum: Decimal) -> String {
-        "Available can be at most \(NumberFormat.dollars(cap)). You can add up to \(NumberFormat.dollars(maximum))."
+        "You can add up to \(NumberFormat.dollars(maximum))."
     }
 }
 
@@ -83,6 +83,9 @@ public struct MarketFilter: Hashable, Sendable {
     }
 
     /// `No markets match Losers and 80X.`
+    /// Nothing but what was typed narrows the list.
+    public var isSearchAlone: Bool { !gainers && !losers && !highLeverage }
+
     public func emptyMessage(in markets: [LiveMarket]) -> String {
         var names: [String] = []
         if gainers { names.append("Gainers") }

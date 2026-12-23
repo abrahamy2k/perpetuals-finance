@@ -2,13 +2,21 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// W1 Wallet (Figma 1513:3048): available, Add funds and Send (disabled at $0), the balance, and USDC activity.
+/// Wallet (Figma 1513:3048): available, Add funds and Send, the balance, and USDC activity.
 struct WalletView: View {
     let model: HomeModel
     let addFunds: () -> Void
     let send: () -> Void
 
-    @State private var isHidden = false
+    private var isHidden: Bool { model.isBalanceHidden }
+
+    private static let dots = "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}"
+
+    /// A line of the balance, hidden with it.
+    private func figure(_ label: String, _ value: String) -> some View {
+        FigureRow(label: label, value: isHidden ? Self.dots : value)
+            .accessibilityLabel(isHidden ? "\(label), hidden" : "\(label), \(value)")
+    }
 
     var body: some View {
         let summary = model.account.account.summary(of: model.snapshots)
@@ -20,8 +28,7 @@ struct WalletView: View {
                     Text("Available (USDC)").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                     HStack {
                         Text(
-                            isHidden
-                                ? "\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}\u{2022}" : NumberFormat.dollars(available)
+                            isHidden ? Self.dots : NumberFormat.dollars(available)
                         )
                         .textStyle(.wideBalance)
                         .foregroundStyle(Color.textPrimary)
@@ -33,7 +40,7 @@ struct WalletView: View {
                         .accessibilityIdentifier("wallet.available")
                         Spacer()
                         Button {
-                            isHidden.toggle()
+                            model.isBalanceHidden.toggle()
                         } label: {
                             Group {
                                 if isHidden {
@@ -51,28 +58,31 @@ struct WalletView: View {
                         .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
                     }
                 }
+                if model.feed != .live {
+                    FeedStatus(feed: model.feed, lastUpdate: model.lastUpdate, retry: model.prices.retry)
+                }
                 HStack(spacing: Spacing.s32) {
                     action("Add funds", icon: "UI/plus", enabled: true, run: addFunds)
                         .accessibilityIdentifier("wallet.addFunds")
-                    action("Send", icon: "UI/send", enabled: available > 0, run: send)
+                    action("Send", icon: "UI/send", enabled: true, run: send)
                         .accessibilityIdentifier("wallet.send")
                 }
                 .frame(maxWidth: .infinity)
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     Text("Balance").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(
                         .isHeader)
-                    FigureRow(label: "Available", value: NumberFormat.dollars(summary.available))
+                    figure("Available", NumberFormat.dollars(summary.available))
                     if model.account.reserved > 0 {
-                        FigureRow(label: "Reserved for orders", value: NumberFormat.dollars(model.account.reserved))
+                        figure("Reserved for orders", NumberFormat.dollars(model.account.reserved))
                     }
-                    // Only while a pending write holds funds (flows.md §6 v2.5); equity keeps it.
+                    // Only while a pending write holds funds; equity keeps it.
                     if model.account.held > 0 {
-                        FigureRow(label: PendingCopy.heldRow, value: NumberFormat.dollars(model.account.held))
+                        figure(PendingCopy.heldRow, NumberFormat.dollars(model.account.held))
                             .accessibilityIdentifier("wallet.held")
                     }
-                    FigureRow(label: "In positions", value: NumberFormat.dollars(summary.marginInPositions))
-                    FigureRow(label: "Unrealised PnL", value: NumberFormat.signedDollars(summary.unrealisedPnL))
-                    FigureRow(label: "Total equity", value: NumberFormat.dollars(model.account.equity(model.snapshots)))
+                    figure("In positions", NumberFormat.dollars(summary.marginInPositions))
+                    figure("Unrealised PnL", NumberFormat.signedDollars(summary.unrealisedPnL))
+                    figure("Total equity", NumberFormat.dollars(model.account.equity(model.snapshots)))
                 }
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     Text("USDC activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
@@ -85,7 +95,7 @@ struct WalletView: View {
                         }
                     }
                     if cash.isEmpty && !model.account.pending.contains(where: \.isWallet) {
-                        Text("No activity yet. Add funds to start.").textStyle(.wideLabel)
+                        Text("No activity yet.").textStyle(.wideLabel)
                             .foregroundStyle(Color.textSecondary)
                     }
                     // Wallet lists cash moves only: what came in to or went out of available.
@@ -126,7 +136,7 @@ struct WalletView: View {
     }
 }
 
-/// Row / Activity, Pending (design-system.md §18.4): `Sending USDC`, `To 0x8f3C…A91e · Checking`, and the amount in
+/// Row / Activity, Pending: `Sending USDC`, `To 0x8f3C…A91e · Checking`, and the amount in
 /// text/secondary over Held or Pending.
 private struct PendingWalletRow: View {
     let item: PendingWalletItem

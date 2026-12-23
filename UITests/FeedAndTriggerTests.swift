@@ -30,7 +30,13 @@ final class FeedAndTriggerTests: XCTestCase {
     func testStaleTurnsWritesOff() {
         let app = launch(extra: ["-feed", "stale"])
         app.buttons["Positions"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["feed.stale"].waitForExistence(timeout: 5))
+        // One cause, one banner, on every screen that shows prices.
+        for tab in ["Home", "Markets", "Wallet", "Positions"] {
+            app.buttons[tab].firstMatch.tap()
+            let banner = app.descendants(matching: .any).matching(identifier: "feed.stale")
+            XCTAssertTrue(banner.firstMatch.waitForExistence(timeout: 5), tab)
+            XCTAssertEqual(banner.count, 1, tab)
+        }
         keepScreenshot(named: "positions-stale")
         app.buttons["positions.row.SOL"].tap()
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))

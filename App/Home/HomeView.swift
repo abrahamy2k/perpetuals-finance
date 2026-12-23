@@ -26,7 +26,8 @@ struct HomeView: View {
     /// View all: the Markets tab.
     var viewAllMarkets: () -> Void = {}
 
-    @State private var isBalanceHidden = false
+    /// One switch for Home and Wallet, kept for the visit.
+    var isBalanceHidden: Binding<Bool> = .constant(false)
 
     var body: some View {
         ScrollView {
@@ -34,15 +35,11 @@ struct HomeView: View {
                 VStack(alignment: .leading, spacing: 0) {
                     BalanceHeader(
                         equityText: overview.equityText, availableText: overview.availableText,
-                        lastUpdate: feed == .live ? nil : lastUpdate, isHidden: $isBalanceHidden
+                        lastUpdate: feed == .live ? nil : lastUpdate, isHidden: isBalanceHidden
                     )
                     .enters(.balance)
                     // Status banners sit in the layout, under the title of the screen, which here is the balance.
-                    if feed == .stale {
-                        HomeStatusBanner(text: HomeDelayed.staleBanner).padding(.top, Spacing.s12)
-                    } else if feed == .error {
-                        HomeStatusBanner(text: HomeDelayed.errorBanner, retry: retry).padding(.top, Spacing.s12)
-                    }
+                    if feed != .live { FeedStatus(feed: feed, retry: retry).padding(.top, Spacing.s12) }
                     ActionRow(actions: overview.actions, perform: perform)
                         .enters(.actions)
                     if !whileAway.isEmpty {

@@ -100,6 +100,11 @@ final class PriceBoard {
         market(symbol)?.rules ?? DemoData.rules
     }
 
+    /// What is wrong with the prices of one market, if anything.
+    func feed(of symbol: String) -> FeedMode {
+        mode == .live && isDelayed(symbol) ? .stale : mode
+    }
+
     func isDelayed(_ symbol: String) -> Bool {
         mode != .live || delayed.contains(symbol)
     }

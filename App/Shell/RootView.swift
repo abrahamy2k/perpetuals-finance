@@ -175,7 +175,8 @@ struct RootView: View {
             lastUpdate: model.lastUpdate, retry: model.prices.retry,
             viewAway: { viewAway($0) },
             whileAway: model.whileAway, viewWhileAway: viewWhileAway,
-            openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets }
+            openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets },
+            isBalanceHidden: $model.isBalanceHidden
         )
     }
 
@@ -227,6 +228,8 @@ struct RootView: View {
                     stale: model.prices.isDelayed(market.id),
                     lastUpdate: model.prices.lastUpdate(of: market.id),
                     back: { path.removeLast() },
+                    feed: model.prices.feed(of: market.id),
+                    retryFeed: model.prices.retry,
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
                 )

@@ -2,59 +2,66 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The Prices delayed banner (P1, P2, M1, M2): figures keep their last reading while the feed reconnects.
-struct StaleNote: View {
-    let lastUpdate: Date
+/// What is wrong with the prices, the same on every screen that depends on them: delayed, or not updating, which always
+/// brings Try again. With `lastUpdate` it also says how old the figures are; Home says it under the balance.
+struct FeedStatus: View {
+    let feed: FeedMode
+    var lastUpdate: Date?
+    var retry: () -> Void = {}
 
     var body: some View {
-        TimelineView(.periodic(from: .now, by: 1)) { context in
+        switch feed {
+        case .live:
+            EmptyView()
+        case .stale:
+            TimelineView(.periodic(from: .now, by: 1)) { context in
+                line(HomeDelayed.staleBanner + age(now: context.date))
+            }
+        case .error:
+            line(HomeDelayed.errorBanner)
+        }
+    }
+
+    private func age(now: Date) -> String {
+        lastUpdate.map { " " + RelativeTime.lastUpdated($0, now: now) } ?? ""
+    }
+
+    private func line(_ text: String) -> some View {
+        HStack(spacing: Spacing.s8) {
             Label {
-                Text("Prices are delayed. Reconnecting. \(RelativeTime.lastUpdated(lastUpdate, now: context.date))")
-                    .fixedSize(horizontal: false, vertical: true)
+                Text(text).fixedSize(horizontal: false, vertical: true)
             } icon: {
                 Image(systemName: "clock")
             }
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textSecondaryStrong)
-            .padding(Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier(feed == .error ? "feed.error" : "feed.stale")
+            Spacer(minLength: Spacing.s8)
+            if feed == .error { TextLink(title: "Try again", identifier: "feed.retry", action: retry) }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("feed.stale")
+        .padding(.horizontal, Spacing.s12)
+        .padding(.vertical, Spacing.s8)
+        .frame(minHeight: 44)
+        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 }
 
 /// The line under disabled writes while prices are Stale.
 struct WritesPausedLine: View {
+    /// On a screen whose banner already says that prices are delayed.
+    var isUnderBanner = false
+
     var body: some View {
-        Text(pricesDelayedMessage)
+        Text(isUnderBanner ? Self.underBanner : "Prices delayed. Trading is paused.")
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textSecondary)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("feed.writesPaused")
     }
-}
 
-/// The feed never connected: Markets says so and offers Try again.
-struct FeedErrorNote: View {
-    let retry: () -> Void
-
-    var body: some View {
-        VStack(spacing: Spacing.s12) {
-            Text("Prices are not updating. Check your connection.")
-                .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-            Button("Try again", action: retry)
-                .buttonStyle(SecondaryButtonStyle())
-                .frame(maxWidth: 200)
-                .accessibilityIdentifier("feed.retry")
-        }
-        .padding(.vertical, Spacing.s24)
-        .frame(maxWidth: .infinity)
-    }
+    static let underBanner = "Trading is paused until prices update."
 }
 
 /// Banner / Confirmation: neutral surface, a check, one line, 4 seconds; a tap dismisses it.
@@ -62,7 +69,7 @@ struct ConfirmationBannerView: View {
     let text: String
     let dismiss: () -> Void
 
-    /// Rejected and not sent resolutions take the info glyph (Banner Kind=Outcome, flows.md §6 v2.5).
+    /// Rejected and not sent resolutions take the info glyph.
     var isOutcome = false
 
     var body: some View {
@@ -79,7 +86,7 @@ struct ConfirmationBannerView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
+            .background(Color.bgSheet, in: Capsule())
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
         }
         .buttonStyle(PressStyle())
@@ -87,12 +94,12 @@ struct ConfirmationBannerView: View {
         .accessibilityLabel(text)
         .accessibilityHint("Dismisses")
         .accessibilityIdentifier("banner")
-        // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
+        // One announcement per confirmation: this post only; the banner is not a live region.
         .onAppear { AccessibilityNotification.Announcement(text).post() }
     }
 }
 
-/// Notice / Inline, Neutral, no glyph (Figma 1737:11786): the second position notice on T1 and T4.
+/// Notice / Inline, Neutral, no glyph (Figma 1737:11786): the second position notice on the ticket and on Review.
 struct InlineNotice: View {
     let text: String
     var identifier = "notice"
@@ -138,7 +145,7 @@ struct EventBannerView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
+            .background(Color.bgSheet, in: Capsule())
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
         }
         .buttonStyle(PressStyle())
@@ -166,7 +173,7 @@ struct TablerIcon: View {
     }
 }
 
-/// Banner Kind=Pending (design-system.md §18.4): the clock glyph, neutral, first in the layout.
+/// Banner Kind=Pending: the clock glyph, neutral, first in the layout.
 struct PendingBanner: View {
     let text: String
 
