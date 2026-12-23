@@ -31,7 +31,7 @@ struct PositionsView: View {
                         .accessibilityAddTraits(.isHeader)
                     if !snapshots.isEmpty {
                         // The sign never ends a line without its figure.
-                        Text(PositionRow.summary(snapshots).replacingOccurrences(of: "+$", with: "+\u{2060}$"))
+                        Text(PositionRow.summary(snapshots).replacingOccurrences(of: "$", with: "\u{2060}$"))
                             .accessibilityLabel(PositionRow.summary(snapshots))
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondaryStrong)
@@ -264,7 +264,11 @@ struct PositionRowView: View {
         if stacked {
             VStack(alignment: .leading, spacing: 0) { words }
         } else {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) { words }
+            // The side goes under the market before either is cut.
+            ViewThatFits(in: .horizontal) {
+                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) { words }
+                VStack(alignment: .leading, spacing: 0) { words }
+            }
         }
     }
 
