@@ -224,12 +224,7 @@ private struct ActionButton: View {
                     .frame(width: 24, height: 24)
                     .foregroundStyle(Color.iconPrimary)
                     .frame(width: 54, height: 54)
-                    .background(Color.fillSecondary, in: Circle())
-                    .overlay {
-                        if preferences.increaseContrast {
-                            Circle().stroke(Color.borderStrong, lineWidth: 1)
-                        }
-                    }
+                    .background { SecondarySurface(shape: Circle()) }
                 Text(action.title)
                     .textStyle(.wideLabel)
                     .foregroundStyle(preferences.increaseContrast ? Color.textPrimary : Color.textSecondary)

@@ -127,7 +127,7 @@ struct WalletView: View {
                     .frame(width: 24, height: 24)
                     .foregroundStyle(Color.iconPrimary)
                     .frame(width: 54, height: 54)
-                    .background(Color.fillSecondary, in: Circle())
+                    .background { SecondarySurface(shape: Circle()) }
                 Text(title).textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
             }
             .frame(minWidth: 82)
