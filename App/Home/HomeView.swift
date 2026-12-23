@@ -66,7 +66,6 @@ struct HomeView: View {
                     .padding(.horizontal, Spacing.s16)
                     .enters(.banner)
                 MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
-                    .background(alignment: .top) { HomeMarketsLight().offset(y: 42) }
                     .enters(.markets)
             }
             // The first line sits as high as the titles of the other tabs, so changing tab does not jump.
@@ -74,7 +73,6 @@ struct HomeView: View {
             .padding(.bottom, Spacing.s32)
             // The content takes the scroll view's width, so the 16 pt insets land on the screen edges.
             .containerRelativeFrame(.horizontal, alignment: .leading)
-            .background(alignment: .top) { HomeBackground() }
         }
         .scrollIndicators(.hidden)
         .topScrollEdge()

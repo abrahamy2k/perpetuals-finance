@@ -2,31 +2,41 @@ import DesignSystem
 import SwiftUI
 
 extension View {
-    /// The ground of a screen: the light of the brand at the top, over the canvas.
+    /// The ground of a screen: one field, still, behind everything that scrolls. The four tabs share one, so changing
+    /// tab does not move it.
     func screenField() -> some View {
-        background(alignment: .top) { ScreenField() }
-            .background(Color.bgCanvas.ignoresSafeArea())
+        modifier(ScreenField(isEnding: false, opacity: 1))
+    }
+
+    /// The same ground under how something ends. With Reduce Transparency it is the canvas alone.
+    func endingField(opacity: Double = 1) -> some View {
+        modifier(ScreenField(isEnding: true, opacity: opacity))
     }
 }
 
-/// 360 pt from the top of the screen, quiet under the canvas and gone at its foot.
-private struct ScreenField: View {
+private struct ScreenField: ViewModifier {
+    let isEnding: Bool
+    let opacity: Double
+
+    @State private var frame = CGRect.zero
     @Environment(\.displayPreferences) private var preferences
 
-    var body: some View {
-        Color.clear
-            .frame(height: 360)
-            .overlay {
-                Image("Home/bg2")
-                    .resizable()
-                    .scaledToFill()
+    private var isSolid: Bool { isEnding && preferences.reduceTransparency }
+
+    func body(content: Content) -> some View {
+        content
+            .environment(\.fieldPlace, FieldPlace(frame: frame, isSolid: isSolid))
+            .background {
+                FieldGround(isSolid: isSolid)
+                    .onGeometryChange(for: CGRect.self) {
+                        $0.frame(in: .named(FieldPlace.space))
+                    } action: {
+                        frame = $0
+                    }
+                    // The keyboard too: it comes over the field and never resizes it.
+                    .ignoresSafeArea()
+                    .opacity(opacity)
             }
-            .overlay(Color.bgCanvas.opacity(0.7))
-            .clipped()
-            .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-            .opacity(preferences.increaseContrast ? 0.55 : 1)
-            .ignoresSafeArea()
-            .allowsHitTesting(false)
-            .accessibilityHidden(true)
+            .coordinateSpace(.named(FieldPlace.space))
     }
 }

@@ -20,6 +20,8 @@ extension EnvironmentValues {
     /// Scroll space under the content while a confirmation banner shows: banner height plus 8 pt, else 0.
     /// Applied to scroll content only, so nothing on the screen moves when a banner comes or goes.
     @Entry var bannerSpace: CGFloat = 0
+    /// The field of the screen this is on. Empty in a sheet, which stands on its own material.
+    @Entry var fieldPlace = FieldPlace()
 }
 
 /// Reads the system settings and merges them with what the launch configuration forces on.

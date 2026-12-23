@@ -35,7 +35,6 @@ struct MarketsView: View {
         .titleScrollEdge("Markets", isQuiet: isSearching)
         .bannerScrollSpace()
         .scrollDismissesKeyboard(.immediately)
-        .screenField()
     }
 
     private var search: some View {

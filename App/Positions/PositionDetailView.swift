@@ -71,7 +71,7 @@ struct PositionDetailView: View {
                 Spacer()
             }
             .padding(.horizontal, Spacing.s16)
-            .background(Color.bgCanvas.ignoresSafeArea())
+            .screenField()
         }
     }
 
@@ -86,8 +86,8 @@ struct PositionDetailView: View {
 
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
     private var actionBar: some View {
-        // The action bar: while prices are delayed, an opaque band with the paused line
-        // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
+        // The content ends where the bar starts, so the bar stands on the field and nothing scrolls under it. While
+        // prices are delayed it has the paused line above the actions; disabled actions are hollow and identical.
         VStack(spacing: 0) {
             if isDelayed {
                 Text(WritesPausedLine.underBanner)
@@ -111,15 +111,12 @@ struct PositionDetailView: View {
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
-        .background(Color.bgCanvas)
         // 24 pt scroll edge fade above the bar.
         .background(alignment: .top) {
-            LinearGradient(
-                colors: [Color.bgCanvas.opacity(0), Color.bgCanvas], startPoint: .top, endPoint: .bottom
-            )
-            .frame(height: 24)
-            .offset(y: -24)
-            .allowsHitTesting(false)
+            FieldSlice()
+                .mask { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom) }
+                .frame(height: 24)
+                .offset(y: -24)
         }
         // A confirmation floats 8 pt above this pinned bar; the bar itself never moves.
         .onGeometryChange(for: CGFloat.self, of: \.size.height) {

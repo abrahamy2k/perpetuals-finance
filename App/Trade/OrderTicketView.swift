@@ -145,13 +145,6 @@ struct OrderTicketView: View {
             // reaches the glass.
             .opacity(showsLeverage ? 0 : 1)
             .animation(.easeOut(duration: 0.2), value: showsLeverage)
-            .background(alignment: .top) {
-                LinearGradient(
-                    colors: [Color.bgCanvas.opacity(0), Color.bgRaised], startPoint: .top, endPoint: .center
-                )
-                .ignoresSafeArea(edges: .bottom)
-                .allowsHitTesting(false)
-            }
         }
         .screenField()
         .toolbar(.hidden, for: .navigationBar)

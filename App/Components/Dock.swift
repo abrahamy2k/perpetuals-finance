@@ -42,17 +42,20 @@ struct Dock: View {
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
         .background(alignment: .top) {
-            LinearGradient(
-                stops: [
-                    .init(color: Color.bgCanvas.opacity(0), location: 0),
-                    .init(color: Color.bgCanvas, location: 0.28),
-                    .init(color: Color.bgCanvas, location: 1),
-                ],
-                startPoint: .top,
-                endPoint: .bottom
-            )
-            .ignoresSafeArea(edges: .bottom)
-            .allowsHitTesting(false)
+            // Content fades into the field before it reaches the dock.
+            FieldSlice()
+                .mask {
+                    LinearGradient(
+                        stops: [
+                            .init(color: .clear, location: 0),
+                            .init(color: .black, location: 0.28),
+                            .init(color: .black, location: 1),
+                        ],
+                        startPoint: .top,
+                        endPoint: .bottom
+                    )
+                }
+                .ignoresSafeArea(edges: .bottom)
         }
     }
 }

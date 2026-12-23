@@ -3,7 +3,7 @@ import SwiftUI
 
 extension View {
     /// The top scroll edge of a screen with no navigation bar: content that scrolls under the status bar fades into
-    /// the canvas, so it never prints over the clock. At rest nothing is drawn and the screen keeps its background.
+    /// the field, so it never prints over the clock. At rest nothing is drawn and the screen keeps its background.
     func topScrollEdge() -> some View {
         modifier(TopScrollEdge())
     }
@@ -33,21 +33,12 @@ private struct TopScrollEdge: ViewModifier {
             }
             .overlay(alignment: .top) {
                 // Solid behind the clock, then clear 16 pt under the status bar.
-                LinearGradient(
-                    stops: [
-                        .init(color: Color.bgCanvas, location: 0),
-                        .init(color: Color.bgCanvas, location: 0.6),
-                        .init(color: Color.bgCanvas.opacity(0), location: 1),
-                    ],
-                    startPoint: .top,
-                    endPoint: .bottom
-                )
-                .ignoresSafeArea(edges: .top)
-                .frame(height: 16)
-                .opacity(isScrolled ? 1 : 0)
-                .animation(.easeOut(duration: 0.2), value: isScrolled)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                FieldSlice()
+                    .mask { fade(solidUntil: 0.6) }
+                    .ignoresSafeArea(edges: .top)
+                    .frame(height: 16)
+                    .opacity(isScrolled ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: isScrolled)
             }
     }
 }
@@ -64,14 +55,11 @@ private struct BottomScrollEdge: ViewModifier {
                 hasMore = more
             }
             .overlay(alignment: .bottom) {
-                LinearGradient(
-                    colors: [Color.bgCanvas.opacity(0), Color.bgCanvas], startPoint: .top, endPoint: .bottom
-                )
-                .frame(height: 24)
-                .opacity(hasMore ? 1 : 0)
-                .animation(.easeOut(duration: 0.2), value: hasMore)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
+                FieldSlice()
+                    .mask { LinearGradient(colors: [.clear, .black], startPoint: .top, endPoint: .bottom) }
+                    .frame(height: 24)
+                    .opacity(hasMore ? 1 : 0)
+                    .animation(.easeOut(duration: 0.2), value: hasMore)
             }
     }
 }
@@ -127,16 +115,22 @@ private struct TitleScrollEdge: ViewModifier {
     }
 
     private var band: some View {
-        LinearGradient(
-            stops: [
-                .init(color: Color.bgCanvas, location: 0),
-                .init(color: Color.bgCanvas, location: 0.85),
-                .init(color: Color.bgCanvas.opacity(0), location: 1),
-            ],
-            startPoint: .top,
-            endPoint: .bottom
-        )
-        .ignoresSafeArea(edges: .top)
-        .frame(height: 60)
+        FieldSlice()
+            .mask { fade(solidUntil: 0.85) }
+            .ignoresSafeArea(edges: .top)
+            .frame(height: 60)
     }
+}
+
+/// From solid at the top to nothing at the foot.
+private func fade(solidUntil location: CGFloat) -> LinearGradient {
+    LinearGradient(
+        stops: [
+            .init(color: .black, location: 0),
+            .init(color: .black, location: location),
+            .init(color: .clear, location: 1),
+        ],
+        startPoint: .top,
+        endPoint: .bottom
+    )
 }

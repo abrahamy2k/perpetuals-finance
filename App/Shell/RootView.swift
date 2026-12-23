@@ -67,6 +67,7 @@ struct RootView: View {
                             dockHeight = $0
                         }
                 }
+                .screenField()
                 .navigationDestination(for: TradeRoute.self, destination: destination)
         }
     }
@@ -145,7 +146,6 @@ struct RootView: View {
 
     private var tabContent: some View {
         ZStack {
-            Color.bgCanvas.ignoresSafeArea()
             switch selection {
             case .home:
                 homeView

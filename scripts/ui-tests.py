@@ -38,6 +38,7 @@ GROUPS = {
         "EndingsTests/testALiquidationOnItsOwnScreen",
         "SendFlowTests/testSendTwoHundredFifty",
         "SplashTests/testSplashOnScreen",
+        "FieldTests/testTheFieldStaysWhileContentMoves",
     ],
     "screens": ["EndingsTests", "EventsOverSheetsTests", "OpeningTests", "LivePricesTests", "SplashTests"],
     "trade": ["TradeFlowTests", "AutoCloseChartTests", "PriceChartTests", "LargeTextTests"],
