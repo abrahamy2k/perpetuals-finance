@@ -97,11 +97,13 @@ struct SplashView: View {
                     .buttonStyle(PrimaryButtonStyle())
                     .accessibilityIdentifier("splash.tryAgain")
                 TextLink(title: "Open with example prices", identifier: "splash.examples", action: openExamples)
+                    .multilineTextAlignment(.center)
             }
             .frame(maxWidth: .infinity)
         }
         .padding(Spacing.s16)
-        .background(Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        // Opaque: at large text it lies over the mark.
+        .background(Color.bgCanvas, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
     }
 }
 
