@@ -260,8 +260,7 @@ struct BackButton: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Color.iconPrimary)
                 .frame(width: 36, height: 36)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .background { SecondarySurface(shape: Circle()) }
                 .frame(width: 44, height: 44)
                 .contentShape(Rectangle())
         }

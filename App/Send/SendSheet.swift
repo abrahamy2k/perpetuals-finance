@@ -161,8 +161,7 @@ private struct SendAmountStep: View {
                 .foregroundStyle(model.isMaxSelected ? Color.bgCanvas : Color.textPrimary)
                 .padding(.horizontal, Spacing.s16)
                 .frame(minHeight: 32)
-                .background(Capsule().fill(model.isMaxSelected ? Color.brandAccentSoft : Color.fillSecondary))
-                .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+                .background { ChipSurface(isSelected: model.isMaxSelected, chosen: .brandAccentSoft) }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }

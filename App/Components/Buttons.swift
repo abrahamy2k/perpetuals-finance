@@ -53,10 +53,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             .foregroundStyle(Color.textPrimary)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
-            .background(
-                Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
-            )
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            .background { SecondarySurface(shape: Capsule(), isPressed: configuration.isPressed) }
             .contentShape(Capsule())
     }
 }
@@ -87,8 +84,7 @@ struct SheetCloseButton: View {
                 .font(.system(size: 16, weight: .semibold))
                 .foregroundStyle(Color.iconPrimary)
                 .frame(width: 44, height: 44)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .background { SecondarySurface(shape: Circle()) }
         }
         .buttonStyle(PressStyle())
         .accessibilityLabel("Close")

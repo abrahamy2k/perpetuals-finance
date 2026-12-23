@@ -238,7 +238,7 @@ struct AddMarginSheet: View {
                             .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
                             .padding(.horizontal, Spacing.s16)
                             .frame(minHeight: 36)
-                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                            .background { ChipSurface(isSelected: selected) }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }

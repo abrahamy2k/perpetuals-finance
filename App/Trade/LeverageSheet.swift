@@ -135,8 +135,7 @@ private struct LeverageStepper: View {
                 .font(.system(size: 20, weight: .medium))
                 .foregroundStyle(Color.iconPrimary)
                 .frame(width: 56, height: 56)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .background { SecondarySurface(shape: Circle()) }
         }
         .buttonStyle(PressStyle())
         .disabled(!enabled)
@@ -173,8 +172,7 @@ private struct LeverageChips: View {
                     .textStyle(.labelChip)
                     .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
                     .frame(maxWidth: .infinity, minHeight: 44)
-                    .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-                    .overlay(Capsule().stroke(Color.borderGlass, lineWidth: selected ? 0 : 0.5))
+                    .background { ChipSurface(isSelected: selected) }
             }
             .buttonStyle(PressStyle())
             .accessibilityAddTraits(selected ? .isSelected : [])

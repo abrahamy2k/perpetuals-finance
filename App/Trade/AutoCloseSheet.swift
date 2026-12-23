@@ -235,7 +235,7 @@ struct AutoCloseSheet: View {
                             .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
                             .padding(.horizontal, Spacing.s12)
                             .frame(minWidth: 52, minHeight: 36)
-                            .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                            .background { ChipSurface(isSelected: selected) }
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }

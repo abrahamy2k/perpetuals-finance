@@ -206,7 +206,7 @@ struct CloseSheet: View {
                 .textStyle(.labelChip)
                 .foregroundStyle(selected ? Color.bgCanvas : Color.textPrimary)
                 .frame(maxWidth: .infinity, minHeight: 44)
-                .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
+                .background { ChipSurface(isSelected: selected) }
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())

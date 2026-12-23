@@ -103,8 +103,7 @@ struct MarketsView: View {
                 .foregroundStyle(isOn.wrappedValue ? Color.bgCanvas : Color.textPrimary)
                 .padding(.horizontal, Spacing.s16)
                 .frame(minHeight: 36)
-                .background(Capsule().fill(isOn.wrappedValue ? Color.textPrimary : Color.surfaceTintStrongOpaque))
-                .overlay(Capsule().stroke(Color.borderGlass, lineWidth: isOn.wrappedValue ? 0 : 0.5))
+                .background { ChipSurface(isSelected: isOn.wrappedValue) }
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
         }
