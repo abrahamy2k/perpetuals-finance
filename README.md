@@ -153,7 +153,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The CI workflow has three jobs. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a full run takes up to 30 minutes. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
+The CI workflow has three jobs. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a full run takes about an hour. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
