@@ -32,6 +32,7 @@ struct ReviewSheet: View {
             VStack(spacing: 0) {
                 line("Market", preview.marketSymbol)
                 line("Side", preview.direction == .long ? "Long" : "Short")
+                line("Order type", orderType)
                 line("Margin", NumberFormat.dollars(preview.margin))
                 line("Leverage", NumberFormat.leverage(preview.leverage))
                 line("Size", NumberFormat.dollars(preview.size))
@@ -41,6 +42,12 @@ struct ReviewSheet: View {
                     NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction),
                     tint: preview.assessment.state.tint
                 )
+                if let takeProfit = preview.autoClose.takeProfit {
+                    line("Take profit", NumberFormat.price(takeProfit))
+                }
+                if let stopLoss = preview.autoClose.stopLoss {
+                    line("Stop loss", NumberFormat.price(stopLoss))
+                }
                 line("Fee", NumberFormat.dollars(preview.fee))
             }
             .padding(.horizontal, Spacing.s16)
@@ -85,6 +92,11 @@ struct ReviewSheet: View {
             .buttonStyle(.glassProminent)
             .tint(Color.fillPrimary)
         }
+    }
+
+    private var orderType: String {
+        if case .limit(let price) = preview.kind { return "Limit at \(NumberFormat.price(price))" }
+        return "Market"
     }
 
     private var summary: String {

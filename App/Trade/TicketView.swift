@@ -15,9 +15,15 @@ struct TicketView: View {
         _ticket = State(initialValue: OrderTicket(market: market, direction: .long, leverage: 5))
     }
 
-    private var preview: OrderPreview? {
-        guard let amount = input.value, amount > 0 else { return nil }
-        return OrderPreview(ticket: ticket, amount: amount, rules: DemoData.rules)
+    private var state: TicketState {
+        TicketValidator.evaluate(ticket, available: DemoData.account.available, rules: DemoData.rules)
+    }
+
+    private var preview: OrderPreview? { state.preview }
+
+    private var isValid: Bool {
+        if case .valid = state { return true }
+        return false
     }
 
     var body: some View {
@@ -42,7 +48,7 @@ struct TicketView: View {
             .padding(.bottom, Spacing.s8)
         }
         .sheet(isPresented: $isLeverageOpen) {
-            LeverageSheet(ticket: $ticket, amount: input.value)
+            LeverageSheet(ticket: $ticket)
         }
         .sheet(isPresented: $isAutoCloseOpen) {
             AutoCloseSheet(ticket: $ticket)
@@ -98,7 +104,11 @@ struct TicketView: View {
     }
 
     @ViewBuilder private var underAmount: some View {
-        if let preview {
+        if let issue = state.issues.first {
+            Text(issue.message)
+                .textStyle(.captionDefault)
+                .foregroundStyle(Color.textWarning)
+        } else if let preview {
             let liquidation = NumberFormat.liquidationPrice(preview.liquidationPrice, direction: ticket.direction)
             let state = preview.assessment.state
             let away = NumberFormat.riskPercent(preview.distanceToLiquidation)
@@ -126,7 +136,7 @@ struct TicketView: View {
         }
         .buttonStyle(.glassProminent)
         .tint(Color.fillPrimary)
-        .disabled(preview == nil)
+        .disabled(!isValid)
     }
 }
 

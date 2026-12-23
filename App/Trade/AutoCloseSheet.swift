@@ -40,7 +40,11 @@ struct AutoCloseSheet: View {
             .toolbar { toolbar }
         }
         .presentationDetents([.medium, .large])
-        .onAppear { focus = .takeProfit }
+        .onAppear {
+            takeProfit = ticket.autoClose.takeProfit.map(Self.plain) ?? ""
+            stopLoss = ticket.autoClose.stopLoss.map(Self.plain) ?? ""
+            focus = .takeProfit
+        }
     }
 
     private func field(_ title: String, text: Binding<String>, side: Side) -> some View {
@@ -95,9 +99,12 @@ struct AutoCloseSheet: View {
             entryPrice: ticket.referencePrice,
             leverage: ticket.leverage
         )
-        let text = NumberFormat.price(price).replacingOccurrences(of: "$", with: "")
-            .replacingOccurrences(of: ",", with: "")
+        let text = Self.plain(price)
         if target < 0 { stopLoss = text } else { takeProfit = text }
+    }
+
+    private static func plain(_ price: Decimal) -> String {
+        NumberFormat.price(price).replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
     }
 
     private func decimal(_ text: String) -> Decimal? {

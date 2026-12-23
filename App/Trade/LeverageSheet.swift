@@ -5,7 +5,6 @@ import TradingCore
 /// Leverage: a ruler from 1X to the market's maximum, with the distance to liquidation it leaves.
 struct LeverageSheet: View {
     @Binding var ticket: OrderTicket
-    let amount: Decimal?
     @State private var value: Double = 5
     @Environment(\.dismiss) private var dismiss
 
