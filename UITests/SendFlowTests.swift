@@ -149,6 +149,34 @@ final class SendFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["home.available"].label, "$1,803.95 available")
     }
 
+    /// The largest text before the accessibility sizes: the sheet grows, and its button stays on screen.
+    @MainActor
+    func testSendAtTheLargestUsualText() {
+        let app = launch(extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryXXXL"])
+        openSend(in: app)
+        type("250", in: app)
+        expectOnScreen(app.buttons["Continue"], in: app)
+        app.buttons["Continue"].tap()
+        let field =
+            app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
+        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        field.tap()
+        field.typeText(address + "\n")
+        expectOnScreen(app.buttons["Continue"], in: app)
+        keepScreenshot(named: "send-address-xxxl")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.buttons["send.submit"].waitForExistence(timeout: 5))
+        expectOnScreen(app.buttons["send.submit"], in: app)
+        keepScreenshot(named: "send-review-xxxl")
+    }
+
+    @MainActor
+    private func expectOnScreen(_ button: XCUIElement, in app: XCUIApplication) {
+        XCTAssertTrue(button.waitUntilSettled())
+        XCTAssertTrue(button.isHittable)
+        XCTAssertLessThanOrEqual(button.frame.maxY, app.windows.firstMatch.frame.maxY)
+    }
+
     /// SOL's take profit fills with the sheet open: it is told above it, a tap only dismisses it, and what was typed
     /// stays.
     @MainActor

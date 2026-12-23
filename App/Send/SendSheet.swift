@@ -13,26 +13,33 @@ struct SendSheet: View {
     let showWallet: () -> Void
 
     @State private var addingFunds = false
+    /// What the step needs, title and margins included.
+    @State private var needed: CGFloat = 0
     @Environment(\.dynamicTypeSize) private var typeSize
 
+    /// One height for each step, with room for the lines that come and go in it, and more when larger text needs it.
     private var detent: PresentationDetent {
         if typeSize.isAccessibilitySize { return .large }
-        switch model.step {
-        case .amount: return .height(590)
-        case .address: return .height(model.duplicateNotice == nil ? 500 : 560)
-        // Taller by the notice when the balance falls below the send.
-        case .review: return .height(model.canSend ? 470 : 534)
-        }
+        let usual: CGFloat =
+            switch model.step {
+            case .amount: 590
+            case .address: 500
+            case .review: 470
+            }
+        return .height(max(usual, ceil(needed / 4) * 4))
     }
+
+    /// The title is 44 pt, with 24 under it, and the margins are 16 and 8.
+    private func fit(_ step: CGFloat) { needed = step + 92 }
 
     var body: some View {
         VStack(spacing: Spacing.s24) {
             SheetHeader(
                 title: model.step == .review ? "Review send" : "Send USDC", canClose: !model.isSending, close: close)
             switch model.step {
-            case .amount: SendAmountStep(model: model, addFunds: { addingFunds = true })
-            case .address: SendAddressStep(model: model)
-            case .review: SendReviewStep(model: model, finished: finished)
+            case .amount: SendAmountStep(model: model, addFunds: { addingFunds = true }, fit: fit)
+            case .address: SendAddressStep(model: model, fit: fit)
+            case .review: SendReviewStep(model: model, finished: finished, fit: fit)
             }
         }
         .padding(.horizontal, Spacing.s16)
@@ -55,34 +62,81 @@ struct SendSheet: View {
     }
 }
 
+/// What is read at the top and what is pressed at the bottom. Neither is ever pressed together, and it tells how much
+/// both need. At accessibility sizes the text scrolls above the rest, so none of it is cut.
+private struct SendStep<Top: View, Bottom: View>: View {
+    var alignment = HorizontalAlignment.center
+    let fit: (CGFloat) -> Void
+    @ViewBuilder let top: Top
+    @ViewBuilder let bottom: Bottom
+
+    @State private var topHeight: CGFloat = 0
+    @State private var bottomHeight: CGFloat = 0
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        VStack(alignment: alignment, spacing: Spacing.s16) {
+            if typeSize.isAccessibilitySize {
+                ScrollIfNeeded(enabled: true) { VStack(alignment: alignment, spacing: Spacing.s16) { top } }
+            } else {
+                VStack(alignment: alignment, spacing: Spacing.s16) { top }
+                    .fixedSize(horizontal: false, vertical: true)
+                    .onGeometryChange(for: CGFloat.self) {
+                        $0.size.height
+                    } action: {
+                        topHeight = $0
+                        report()
+                    }
+                Spacer(minLength: 0)
+            }
+            VStack(spacing: Spacing.s16) { bottom }
+                .fixedSize(horizontal: false, vertical: true)
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height
+                } action: {
+                    bottomHeight = $0
+                    report()
+                }
+        }
+    }
+
+    private func report() {
+        guard topHeight > 0, bottomHeight > 0 else { return }
+        fit(topHeight + bottomHeight + 2 * Spacing.s16)
+    }
+}
+
 // MARK: - Amount
 
 private struct SendAmountStep: View {
     let model: SendModel
     let addFunds: () -> Void
+    let fit: (CGFloat) -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(spacing: Spacing.s16) {
-            // At accessibility sizes the text scrolls above Continue and the keypad, so none of it is cut.
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) { VStack(spacing: Spacing.s16) { amount } }
-
-            Group {
-                if model.maximum > 0 {
-                    Button("Continue", action: model.continueFromAmount)
-                        .disabled(!model.amountState.canContinue)
-                } else {
-                    Button("Add funds", action: addFunds)
-                        .accessibilityIdentifier("send.addFunds")
-                }
-            }
-            .buttonStyle(PrimaryButtonStyle())
-            .padding(.top, Spacing.s8)
-
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+        SendStep(fit: fit) {
+            amount
+            if !typeSize.isAccessibilitySize { button }
+        } bottom: {
+            if typeSize.isAccessibilitySize { button }
             Keypad(press: model.press)
         }
+    }
+
+    private var button: some View {
+        Group {
+            if model.maximum > 0 {
+                Button("Continue", action: model.continueFromAmount)
+                    .disabled(!model.amountState.canContinue)
+            } else {
+                Button("Add funds", action: addFunds)
+                    .accessibilityIdentifier("send.addFunds")
+            }
+        }
+        .buttonStyle(PrimaryButtonStyle())
+        .padding(.top, Spacing.s8)
     }
 
     @ViewBuilder private var amount: some View {
@@ -141,15 +195,12 @@ private struct SendAmountStep: View {
 
 private struct SendAddressStep: View {
     @Bindable var model: SendModel
-
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let fit: (CGFloat) -> Void
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s16) {
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
-                VStack(alignment: .leading, spacing: Spacing.s16) { address }
-            }
-            if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+        SendStep(alignment: .leading, fit: fit) {
+            address
+        } bottom: {
             if let notice = model.duplicateNotice {
                 InlineNotice(text: notice, identifier: "send.duplicate")
             }
@@ -185,16 +236,13 @@ private struct SendAddressStep: View {
 private struct SendReviewStep: View {
     let model: SendModel
     let finished: (SendOutcome, SendQuote) -> Void
-
-    @Environment(\.dynamicTypeSize) private var typeSize
+    let fit: (CGFloat) -> Void
 
     var body: some View {
         if let quote = model.quote {
-            VStack(spacing: Spacing.s16) {
-                ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
-                    VStack(spacing: Spacing.s16) { figures(quote) }
-                }
-                if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
+            SendStep(fit: fit) {
+                figures(quote)
+            } bottom: {
                 // The balance fell below this send while it was open: the same line as on the amount.
                 if !model.canSend, !model.isSending, let message = model.amountState.message(available: model.available)
                 {
