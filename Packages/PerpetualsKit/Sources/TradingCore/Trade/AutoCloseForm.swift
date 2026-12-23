@@ -131,13 +131,11 @@ public enum AutoCloseForm {
 }
 
 extension TicketCopy {
-    /// The notice under the line at Caution and Danger: `At 25X, a 3.5% drop closes this position.`
+    /// The notice under the line: `Caution · under 5%`, or at Danger what liquidates it, on a line of its own.
     public static func riskNotice(_ preview: OrderPreview) -> String? {
-        guard preview.assessment.state != .safe else { return nil }
+        guard preview.assessment.state == .danger else { return preview.assessment.rowLabel }
         let move = preview.direction == .long ? "drop" : "rise"
-        let distance = NumberFormat.riskPercent(preview.distanceToLiquidation)
-        let base = "At \(preview.leverage)X, a \(distance) \(move) liquidates this position."
-        return preview.assessment.state == .danger ? base + " It opens in Danger." : base
+        return "Opens in Danger.\nA \(NumberFormat.riskPercent(preview.distanceToLiquidation)) \(move) liquidates it."
     }
 
     /// The Review button: `Open long · $70`, or `Place limit long · $70`.
@@ -150,8 +148,7 @@ extension TicketCopy {
 
     /// The Review risk line.
     public static func riskLine(_ preview: OrderPreview) -> String {
-        "You can lose your full \(NumberFormat.dollars(preview.margin)) margin on this position, quickly. "
-            + "Prices and funding change all the time."
+        "You can lose the full \(NumberFormat.wholeOrCents(preview.margin)), quickly."
     }
 
     /// The result title: `Long SOL opened`, `Limit long placed`, `Long SOL opened after a delay`.

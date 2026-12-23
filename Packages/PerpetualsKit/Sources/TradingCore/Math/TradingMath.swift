@@ -11,10 +11,10 @@ public enum TradingMath {
         margin * Decimal(leverage)
     }
 
-    /// Margin when the size was typed last: `M = S ÷ L`.
+    /// Margin when the size was typed last: `M = S ÷ L`, rounded up to the cent, since a balance moves in cents.
     public static func marginForSize(_ size: Decimal, leverage: Int) -> Decimal {
         guard leverage > 0 else { return 0 }
-        return size / Decimal(leverage)
+        return (size / Decimal(leverage)).rounded(scale: 2, toward: .up)
     }
 
     /// Quantity of the underlying asset: `Q = S ÷ P`.
@@ -37,8 +37,8 @@ public enum TradingMath {
         guard size > 0 else { return 0 }
         let move = margin / size - maintenanceMarginRate
         switch direction {
-        case .long: return entryPrice * (1 - move)
-        case .short: return entryPrice * (1 + move)
+        case .long: return (entryPrice * (1 - move)).settled
+        case .short: return (entryPrice * (1 + move)).settled
         }
     }
 
@@ -46,7 +46,7 @@ public enum TradingMath {
     /// `1/L − mmr`. At 25X with a 0.5 percent maintenance margin this is 3.5 percent.
     public static func moveToLiquidation(leverage: Int, maintenanceMarginRate: Decimal) -> Decimal {
         guard leverage > 0 else { return 0 }
-        return 1 / Decimal(leverage) - maintenanceMarginRate
+        return (1 / Decimal(leverage) - maintenanceMarginRate).settled
     }
 
     /// Unrealised PnL from a quantity: long `Q × (K − P)`, short `Q × (P − K)`.
@@ -149,7 +149,7 @@ public enum TradingMath {
         guard markPrice > 0,
             !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
         else { return 0 }
-        return abs(markPrice - liquidationPrice) / markPrice
+        return (abs(markPrice - liquidationPrice) / markPrice).settled
     }
 
     /// Share of the loss allowance not yet used: `|K − Liq| ÷ |P − Liq|`.
@@ -165,7 +165,7 @@ public enum TradingMath {
         guard allowance > 0,
             !isLiquidated(direction: direction, markPrice: markPrice, liquidationPrice: liquidationPrice)
         else { return 0 }
-        return min(1, abs(markPrice - liquidationPrice) / allowance)
+        return min(1, (abs(markPrice - liquidationPrice) / allowance).settled)
     }
 
     /// Fee on a fill: `f × notional`. The notional is the size on open, quantity times exit price on close.
@@ -221,7 +221,7 @@ public enum TradingMath {
     /// Relative move between the price a review opened with and the current one: `|K − R| ÷ R`.
     public static func priceMove(from reviewedPrice: Decimal, to currentPrice: Decimal) -> Decimal {
         guard reviewedPrice > 0 else { return 0 }
-        return abs(currentPrice - reviewedPrice) / reviewedPrice
+        return (abs(currentPrice - reviewedPrice) / reviewedPrice).settled
     }
 
     /// Worst fill an order accepts, from the accepted price: above it for a long, below it for a short.

@@ -25,7 +25,7 @@ final class SendFlowTests: XCTestCase {
     func testAmountMessages() {
         XCTAssertEqual(
             SendAmountState.aboveAvailable.message(available: available),
-            "You can send up to $1,949.14. The $1.00 network fee comes out of your available balance."
+            "You can send up to $1,949.14, plus a $1.00 network fee."
         )
         XCTAssertEqual(SendAmountState.belowMinimum.message(available: available), "The smallest send is $5.00.")
         XCTAssertNil(SendAmountState.valid.message(available: available))
@@ -55,12 +55,12 @@ final class SendFlowTests: XCTestCase {
     }
 
     func testOutcomesFollowTheTruthRules() {
-        XCTAssertEqual(SendOutcome.sent.title(amount: 250), "$250.00 sent")
+        XCTAssertEqual(SendOutcome.sent.title, "USDC sent")
         XCTAssertTrue(SendOutcome.sent.movesFunds)
         XCTAssertEqual(SendOutcome.allCases.filter(\.movesFunds), [.sent])
         XCTAssertEqual(SendOutcome.allCases.filter(\.canRetry), [.notSent, .rejected])
         for outcome in SendOutcome.allCases {
-            let charged = outcome.body?.contains("Nothing was charged") ?? false
+            let charged = outcome.note?.contains("Nothing was charged") ?? false
             XCTAssertEqual(charged, outcome == .notSent || outcome == .rejected, outcome.rawValue)
         }
     }

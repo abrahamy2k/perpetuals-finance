@@ -14,7 +14,7 @@ extension Decimal {
 
     /// Rounds to a number of decimal places. Halves round away from zero.
     public func rounded(scale: Int) -> Decimal {
-        var value = self
+        var value = settled
         var result = Decimal()
         NSDecimalRound(&result, &value, scale, .plain)
         return result
@@ -33,18 +33,29 @@ extension Decimal {
     /// The result is corrected by one unit of the last place if needed, so it does not
     /// depend on how a platform treats negative values in `NSDecimalRound`.
     public func rounded(scale: Int, toward direction: RoundingDirection) -> Decimal {
-        var value = self
+        let exact = settled
+        var value = exact
         var result = Decimal()
         NSDecimalRound(&result, &value, scale, direction == .up ? .up : .down)
         let unit = Decimal(sign: .plus, exponent: -scale, significand: 1)
         switch direction {
         case .up:
-            while result < self { result += unit }
-            while result - unit >= self { result -= unit }
+            while result < exact { result += unit }
+            while result - unit >= exact { result -= unit }
         case .down:
-            while result > self { result -= unit }
-            while result + unit <= self { result += unit }
+            while result > exact { result -= unit }
+            while result + unit <= exact { result += unit }
         }
+        return result
+    }
+
+    /// A division that is exact on paper can be held a hair under it: a third is cut at its last digit, so 20% may be
+    /// stored as 19.999...%, and rounding that down would show 19.9%. Settling takes the cut away before a value is
+    /// rounded or compared with a threshold. Nothing that is truly under a step is lifted to it.
+    var settled: Decimal {
+        var value = self
+        var result = Decimal()
+        NSDecimalRound(&result, &value, 20, .plain)
         return result
     }
 

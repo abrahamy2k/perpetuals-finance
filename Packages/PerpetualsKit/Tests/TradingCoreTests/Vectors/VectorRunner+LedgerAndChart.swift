@@ -38,7 +38,7 @@ extension VectorRunner {
             expectScaled(estimate.openFee.cents, expected["openFeeShare"], "\(id) openFeeShare")
             expectScaled(estimate.resultAfterFees, expected["result"], "\(id) result")
             expect(NumberFormat.signedDollars(estimate.resultAfterFees), expected["display"].text, "\(id) display")
-            expect(estimate.confirmTitle, expected["button"].text, "\(id) button")
+            expect(estimate.closeTitle, expected["button"].text, "\(id) button")
             expectScaled(estimate.feesOpenAndClose, expected["fees"], "\(id) fees")
             expect(
                 "\(CloseEstimate.feesLabel) \(NumberFormat.dollars(estimate.feesOpenAndClose))",

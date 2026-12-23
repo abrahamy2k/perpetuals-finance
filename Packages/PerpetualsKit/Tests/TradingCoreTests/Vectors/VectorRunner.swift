@@ -186,6 +186,8 @@ final class VectorRunner {
         runAccount()
         runDemoAccount()
         runRewards()
+        runLimitFees()
+        runAutoCloseDrag()
         runTicket()
         runClose()
         runAddMargin()

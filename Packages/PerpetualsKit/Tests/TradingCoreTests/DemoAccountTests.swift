@@ -72,7 +72,7 @@ final class DemoAccountTests: XCTestCase {
         let order = account.place(preview)
         XCTAssertEqual(NumberFormat.dollars(account.available), "$1,880.14")
         XCTAssertEqual(order.title, "Limit long \u{00B7} SOL-USD 5X")
-        XCTAssertEqual(order.detail, "Opens at $180.00 \u{00B7} Margin $70.00")
+        XCTAssertEqual(order.detail, "At $180.00 \u{00B7} Margin $70.00")
         account.cancel(orderID: order.id)
         XCTAssertEqual(account.available, DemoData.account.available)
         XCTAssertTrue(account.orders.isEmpty)

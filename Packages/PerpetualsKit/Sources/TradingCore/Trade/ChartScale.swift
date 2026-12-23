@@ -38,7 +38,7 @@ public struct ChartScale: Hashable, Sendable {
         domainHigh = top
         gridlines = Self.gridlines(low: domainLow, high: domainHigh)
         edgeLabel =
-            inside
+            inside || !NumberFormat.hasLiquidationPrice(liquidation)
             ? nil
             : "Liquidation \(NumberFormat.liquidationPrice(liquidation, direction: direction)) \u{00B7} "
                 + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above")"

@@ -165,11 +165,6 @@ public struct CloseEstimate: Hashable, Sendable {
     public var feesOpenAndClose: Decimal { fee.cents + openFee.cents }
     public static let feesLabel = "Fees, open and close"
 
-    /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
-    public var confirmTitle: String {
-        "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
-    }
-
     /// The action and its share, nothing else: `Close 50%`. The result is in the rows above it.
     public var closeTitle: String { "Close \(PendingCopy.percent(share))" }
 

@@ -1,7 +1,7 @@
 import Foundation
 
 /// Shown while writes are disabled in live mode.
-public let pricesDelayedMessage = "Prices delayed. Trading resumes when prices update."
+public let pricesDelayedMessage = "Prices delayed. Trading is paused."
 
 /// Where a session's prices come from. A session picks one when it starts and never mixes them.
 public enum MarketDataSource: String, Hashable, Sendable {

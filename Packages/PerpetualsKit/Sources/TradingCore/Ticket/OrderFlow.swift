@@ -53,6 +53,8 @@ public enum OrderFlowEvent: Hashable, Sendable {
     case acceptNewPrice
     case confirm
     case filled
+    /// It opened at the price of the answer, with its own figures.
+    case filledAt(OrderPreview)
     case rejected
     case notSent
     /// No answer within 10 seconds.
@@ -95,6 +97,11 @@ public struct OrderFlow: Hashable, Sendable {
         case .unknown(let preview), .stillChecking(let preview):
             return reduceLookup(preview, event) ?? state
         case .rejected(let preview), .notSent(let preview):
+            // Nothing is on its way: a second try is on the figures of now, and the sheet shows them first.
+            if case .priceUpdated(let current) = event {
+                if case .rejected = state { return .rejected(current) }
+                return .notSent(current)
+            }
             return reduceNotPlaced(preview, event) ?? state
         case .completed:
             return state
@@ -137,6 +144,7 @@ public struct OrderFlow: Hashable, Sendable {
     private func reduceSubmitting(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
         switch event {
         case .filled: return .completed(outcome(for: preview, afterDelay: false))
+        case .filledAt(let opened): return .completed(outcome(for: opened, afterDelay: false))
         case .rejected: return .rejected(preview)
         case .notSent: return .notSent(preview)
         case .timedOut: return .unknown(preview)

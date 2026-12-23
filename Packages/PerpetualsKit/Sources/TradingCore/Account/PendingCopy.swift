@@ -2,7 +2,7 @@ import Foundation
 
 /// The words of the pending lifecycle (flows.md §8, v2.5).
 public enum PendingCopy {
-    public static let stillChecking = "Still checking. Do not place it again until this clears."
+    public static let stillChecking = "Still checking. Do not place it again."
     public static let heldRow = "Held while checking"
     /// The order row while its cancel is checked: the order stays until the cancel is confirmed.
     public static let cancelLine = "Checking your cancel"
@@ -80,7 +80,7 @@ public enum PendingCopy {
 
     /// The one bottom banner line for a resolution.
     public static func resolution(_ write: PendingWrite, outcome: PendingOutcome) -> String {
-        let back = "Nothing was charged. \(NumberFormat.dollars(write.held)) back to available."
+        let back = "\(NumberFormat.dollars(write.held)) back to available."
         switch write.kind {
         case .open(let preview): return openResolution(preview, outcome, back: back)
         case .close(_, let share, _): return closeResolution(share, outcome)
@@ -95,11 +95,11 @@ public enum PendingCopy {
         case .send(let quote):
             return pick(
                 outcome, "\(NumberFormat.dollars(quote.amount)) sent after a delay.",
-                "Send not accepted. \(back)", "Send not sent. \(back)")
+                "USDC not sent. \(back)", "USDC not sent. \(back)")
         case .addFunds(let amount):
             return pick(
                 outcome, "\(NumberFormat.dollars(amount)) added after a delay.",
-                "Funds not added. Nothing was added.", "Add funds not sent. Nothing was added.")
+                "Funds not added.", "Funds not added.")
         }
     }
 

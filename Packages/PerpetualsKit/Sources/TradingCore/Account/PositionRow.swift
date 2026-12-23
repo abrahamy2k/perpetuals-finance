@@ -28,10 +28,11 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         pnlText = NumberFormat.signedDollars(pnl)
         returnText = NumberFormat.signedPercent(snapshot.returnOnMargin)
         isGain = pnl == 0 ? nil : pnl > 0
-        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
+        distanceText = NumberFormat.distance(
+            snapshot.risk.distanceToLiquidation, liquidation: snapshot.liquidationPrice)
         liquidationText =
-            "Liquidation at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
-        priceText = "at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+            NumberFormat.liquidationSentence(snapshot.liquidationPrice, direction: position.direction)
+        priceText = NumberFormat.liquidationAt(snapshot.liquidationPrice, direction: position.direction)
         state = snapshot.assessment.state
         stateWord = snapshot.assessment.label
         rowLabel = snapshot.assessment.rowLabel
@@ -44,7 +45,8 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
 
     /// Line two as one string: `4.3% to liquidation at $0.2118 · Caution · under 5%`.
     public var rowLine: String {
-        "\(distanceText) to liquidation \(priceText)" + (rowLabel.map { " \u{00B7} \($0)" } ?? "")
+        "\(distanceText) to liquidation" + (priceText.isEmpty ? "" : " " + priceText)
+            + (rowLabel.map { " \u{00B7} \($0)" } ?? "")
     }
 
     /// The list's summary line: `3 open · Unrealised −$78.39, before fees`.

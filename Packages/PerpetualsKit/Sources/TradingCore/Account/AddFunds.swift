@@ -18,9 +18,9 @@ public enum AddFunds {
         return amount > maximum ? .limitReached(maximum: maximum) : .valid(availableAfter: available + amount)
     }
 
-    /// `Available can be at most $10,000.00. You can add up to $8,049.86.`
+    /// `You can add up to $8,049.86.`
     public static func limitMessage(maximum: Decimal) -> String {
-        "Available can be at most \(NumberFormat.dollars(cap)). You can add up to \(NumberFormat.dollars(maximum))."
+        "You can add up to \(NumberFormat.dollars(maximum))."
     }
 }
 
@@ -34,50 +34,62 @@ extension DemoAccount {
     }
 }
 
-/// The Markets list's filters (M1): Gainers, Losers and 80X, combinable.
+/// The Markets list's search and filters (M1). Gainers and Losers leave each other out; the leverage chip joins either.
 public struct MarketFilter: Hashable, Sendable {
-    public var gainers = false
-    public var losers = false
-    public var maxLeverage80 = false
+    public var gainers = false { didSet { if gainers { losers = false } } }
+    public var losers = false { didSet { if losers { gainers = false } } }
+    public var highLeverage = false
     public var query = ""
 
-    public init(gainers: Bool = false, losers: Bool = false, maxLeverage80: Bool = false, query: String = "") {
+    public init(gainers: Bool = false, losers: Bool = false, highLeverage: Bool = false, query: String = "") {
         self.gainers = gainers
-        self.losers = losers
-        self.maxLeverage80 = maxLeverage80
+        self.losers = losers && !gainers
+        self.highLeverage = highLeverage
         self.query = query
     }
 
-    public var isActive: Bool { gainers || losers || maxLeverage80 || !query.isEmpty }
+    /// The fixed table has several markets at 80X. On the venue's limits the highest maximum belongs to one market,
+    /// so the chip gathers the few that allow 20X or more.
+    public static func leverageChip(_ markets: [LiveMarket]) -> (label: String, from: Int) {
+        markets.filter { $0.maxLeverage >= 80 }.count > 1 ? ("80X", 80) : ("20X+", 20)
+    }
+
+    /// Case and spaces ignored: `sol`, `Solana` and `SOL-USD` all find SOL.
+    private static func folded(_ text: String) -> String {
+        text.lowercased().filter { !$0.isWhitespace }
+    }
+
+    private var trimmed: String { query.trimmingCharacters(in: .whitespacesAndNewlines) }
 
     /// Gainers rise first, losers fall first; otherwise the demo order.
     public func apply(_ markets: [LiveMarket]) -> [LiveMarket] {
-        let text = query.trimmingCharacters(in: .whitespaces).lowercased()
+        let text = Self.folded(query)
+        let from = Self.leverageChip(markets).from
         var result = markets.filter { market in
             let change = market.change24h ?? 0
-            if gainers && !losers && change <= 0 { return false }
-            if losers && !gainers && change >= 0 { return false }
-            if maxLeverage80 && market.maxLeverage != 80 { return false }
-            if !text.isEmpty
-                && !market.listing.baseAsset.lowercased().contains(text)
-                && !market.listing.name.lowercased().contains(text)
-            {
-                return false
-            }
-            return true
+            if gainers && change <= 0 { return false }
+            if losers && change >= 0 { return false }
+            if highLeverage && market.maxLeverage < from { return false }
+            let listing = market.listing
+            return text.isEmpty
+                || ["\(listing.baseAsset)-USD", listing.name].contains { Self.folded($0).contains(text) }
         }
-        if gainers && !losers { result.sort { ($0.change24h ?? 0) > ($1.change24h ?? 0) } }
-        if losers && !gainers { result.sort { ($0.change24h ?? 0) < ($1.change24h ?? 0) } }
+        if gainers { result.sort { ($0.change24h ?? 0) > ($1.change24h ?? 0) } }
+        if losers { result.sort { ($0.change24h ?? 0) < ($1.change24h ?? 0) } }
         return result
     }
 
     /// `No markets match Losers and 80X.`
-    public var emptyMessage: String {
+    public func emptyMessage(_ markets: [LiveMarket]) -> String {
         var names: [String] = []
+        if !trimmed.isEmpty { names.append("\u{201C}\(trimmed)\u{201D}") }
         if gainers { names.append("Gainers") }
         if losers { names.append("Losers") }
-        if maxLeverage80 { names.append("80X") }
-        if !query.isEmpty { names.append("\u{201C}\(query)\u{201D}") }
+        if highLeverage { names.append(Self.leverageChip(markets).label) }
         return "No markets match \(names.joined(separator: " and "))."
+    }
+
+    public var clearTitle: String {
+        !trimmed.isEmpty && !gainers && !losers && !highLeverage ? "Clear search" : "Clear filters"
     }
 }

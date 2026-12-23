@@ -62,15 +62,15 @@ final class LeverageReadingTests: XCTestCase {
         XCTAssertEqual(clamped.sizeText, "Size $0.00")
     }
 
-    func testChipsClampToTheMarket() {
+    func testChipsStopAtTheMarket() {
         XCTAssertEqual(LeverageReading.chips(maximum: 25).map(\.leverage), [1, 2, 5, 10, 25])
-        XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5, 5, 5])
+        XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5])
     }
 
     func testTicketCopy() {
         XCTAssertEqual(
             TicketCopy.message(for: .aboveAvailable(available: DemoData.account.available)),
-            "You have $1,950.14 available. Add funds or lower the amount."
+            "You have $1,950.14 available."
         )
         XCTAssertEqual(TicketCopy.message(for: .belowMinimum(minimumMargin: 10)), "The smallest margin is $10.00.")
         XCTAssertEqual(TicketCopy.subtitle(direction: .long, price: Decimal.exact("187.01")), "Long \u{00B7} $187.01")

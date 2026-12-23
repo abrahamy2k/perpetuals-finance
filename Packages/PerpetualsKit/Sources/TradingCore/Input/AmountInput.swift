@@ -17,6 +17,9 @@ public struct AmountInput: Hashable, Sendable {
     /// Canonical text: digits with a period as the decimal mark. Empty when nothing is typed.
     public private(set) var text: String = ""
 
+    /// Written by a chip, by Max or by the sheet, and not touched yet: the first digit replaces it, Delete edits it.
+    public private(set) var isFilled = false
+
     public init(maxIntegerDigits: Int = 7, maxFractionDigits: Int = 2) {
         self.maxIntegerDigits = maxIntegerDigits
         self.maxFractionDigits = maxFractionDigits
@@ -50,7 +53,9 @@ public struct AmountInput: Hashable, Sendable {
     /// Applies a key. Returns `false` when the key is refused, so the interface can respond.
     @discardableResult
     public mutating func press(_ key: Key) -> Bool {
-        switch key {
+        if isFilled, key != .delete { clear() }
+        isFilled = false
+        return switch key {
         case .digit(let digit): appendDigit(digit)
         case .decimalSeparator: appendSeparator()
         case .delete: deleteLast()
@@ -59,6 +64,13 @@ public struct AmountInput: Hashable, Sendable {
 
     public mutating func clear() {
         text = ""
+        isFilled = false
+    }
+
+    /// An amount the interface writes: the first digit pressed after it starts another.
+    public mutating func fill(_ amount: Decimal, scale: Int = 2) {
+        text = NumberFormat.fixedPlain(amount, scale: scale)
+        isFilled = true
     }
 
     /// Replaces the amount with pasted text, read with the region's separators:
@@ -76,6 +88,7 @@ public struct AmountInput: Hashable, Sendable {
             )
         else { return false }
         text = canonical
+        isFilled = false
         return true
     }
 

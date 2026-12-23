@@ -21,6 +21,7 @@ extension VectorRunner {
         case .belowMinimum(let minimum): IssueKey(type: "belowMinimum", value: minimum.rounded(scale: 8))
         case .leverageOutOfRange(let maximum): IssueKey(type: "leverageOutOfRange", value: Decimal(maximum))
         case .limitPriceMissing: IssueKey(type: "limitPriceMissing", value: nil)
+        case .limitWrongSide(let price, _, _): IssueKey(type: "limitWrongSide", value: price.rounded(scale: 8))
         case .takeProfitWrongSide(let price): IssueKey(type: "takeProfitWrongSide", value: price.rounded(scale: 8))
         case .stopLossWrongSide(let price): IssueKey(type: "stopLossWrongSide", value: price.rounded(scale: 8))
         case .stopLossBeyondLiquidation(let price):
@@ -50,6 +51,16 @@ extension VectorRunner {
         }
         for item in vectors["ticket"]["previews"].array {
             runPreview(item)
+        }
+        for item in vectors["ticket"]["limitStart"].array {
+            let id = item["id"].text
+            visit(id)
+            for side in [Direction.long, .short] {
+                let start = LimitPrice.starting(direction: side, market: decimal(item["currentPrice"]))
+                let expected = item["expected"][side.rawValue]
+                expectScaled(start, expected["value"], "\(id) \(side.rawValue)")
+                expect(NumberFormat.price(start), expected["display"].text, "\(id) \(side.rawValue)")
+            }
         }
         for item in vectors["ticket"]["rememberedLeverage"].array {
             visit(item["id"].text)

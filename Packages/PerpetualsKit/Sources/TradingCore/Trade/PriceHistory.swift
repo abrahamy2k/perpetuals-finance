@@ -9,6 +9,25 @@ public struct PricePoint: Hashable, Sendable {
         self.time = time
         self.price = price
     }
+
+    /// The price as the exact figure a screen formats.
+    public var amount: Decimal {
+        Decimal(string: String(format: "%.8f", price), locale: Locale(identifier: "en_US_POSIX")) ?? 0
+    }
+}
+
+/// The point of a chart that is being read, and the change up to it from where its range starts.
+public struct ChartReading: Hashable, Sendable {
+    public let index: Int
+    public let point: PricePoint
+    public let change: Decimal?
+
+    public init?(index: Int, in points: [PricePoint]) {
+        guard points.indices.contains(index), let start = points.first else { return nil }
+        self.index = index
+        point = points[index]
+        change = start.amount == 0 ? nil : point.amount / start.amount - 1
+    }
 }
 
 /// How far back a price chart looks, in the order of its chips.
@@ -30,6 +49,15 @@ public enum ChartRange: String, CaseIterable, Sendable {
     }
 
     var seconds: TimeInterval { TimeInterval(minutes * 60) }
+
+    /// How much time one point stands for. One minute has none: it shows every price.
+    var candle: TimeInterval? {
+        switch self {
+        case .oneMinute: nil
+        case .fifteenMinutes, .oneHour: 60
+        case .fourHours, .oneDay: 300
+        }
+    }
 }
 
 /// A market's demo prices for its chart: the 24 hours before the visit, one point a minute, then every mark of the
@@ -78,27 +106,31 @@ public struct PriceHistory: Hashable, Sendable {
     /// The points inside a range that ends now. The last point before it opens anchors the left edge. When every point
     /// is older, as after a long time without prices, the last two remain.
     public func points(in range: ChartRange, now: Date) -> [PricePoint] {
+        Self.window(points, range, now: now)
+    }
+
+    private static func window(_ points: [PricePoint], _ range: ChartRange, now: Date) -> [PricePoint] {
         let from = now.addingTimeInterval(-range.seconds)
         guard let inside = points.firstIndex(where: { $0.time >= from }) else { return points.suffix(2) }
         return Array(points[max(0, inside - 1)...])
     }
 
-    /// The points a chart draws: the last real one of each sixtieth of the range, so live marks, which arrive every few
-    /// seconds, never pile up as a spike at the right edge. The first point and the mark always stay.
+    /// The points a chart draws: one a candle, its last price. The newest price is the candle still open: it moves the
+    /// end of the line instead of adding a point beside it, which would draw each new price as a vertical jump.
     public func drawn(in range: ChartRange, now: Date) -> [PricePoint] {
-        let points = points(in: range, now: now)
-        guard points.count > 2, let first = points.first, let mark = points.last else { return points }
-        let step = range.seconds / 60
-        func slot(_ point: PricePoint) -> Double { (point.time.timeIntervalSinceReferenceDate / step).rounded(.down) }
-        var result = [first]
-        for (point, next) in zip(points.dropFirst(), points.dropFirst(2)) where slot(point) != slot(next) {
-            result.append(point)
+        guard let candle = range.candle else { return points(in: range, now: now) }
+        // A close belongs to the candle it ends, so a candle is (start, end].
+        func slot(_ point: PricePoint) -> Double { (point.time.timeIntervalSince1970 / candle).rounded(.up) }
+        var kept: [PricePoint] = []
+        for point in points {
+            if let previous = kept.last, slot(previous) == slot(point) { kept.removeLast() }
+            kept.append(point)
         }
-        // A slot that has just begun would put two points side by side.
-        if result.count > 1, let previous = result.last, mark.time.timeIntervalSince(previous.time) < step / 2 {
-            result.removeLast()
+        // While that candle is less than half as wide as the others, it takes the place of the one before.
+        if kept.count > 2, let last = kept.last, last.time.timeIntervalSince(kept[kept.count - 2].time) < candle / 2 {
+            kept.remove(at: kept.count - 2)
         }
-        return result + [mark]
+        return Self.window(kept, range, now: now)
     }
 
     /// The point nearest in time, for a finger on the chart.
@@ -122,7 +154,5 @@ public struct PriceHistory: Hashable, Sendable {
         return (decimal(low), decimal(high))
     }
 
-    private static func decimal(_ value: Double) -> Decimal {
-        Decimal(string: String(format: "%.8f", value), locale: Locale(identifier: "en_US_POSIX")) ?? 0
-    }
+    private static func decimal(_ value: Double) -> Decimal { PricePoint(time: .distantPast, price: value).amount }
 }
