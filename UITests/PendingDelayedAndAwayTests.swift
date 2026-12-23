@@ -12,7 +12,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(
-            app.staticTexts["You can close this. It stays in Positions as Pending until it clears."]
+            app.staticTexts["No answer yet. It may have opened. Follow it in Positions."]
                 .waitForExistence(timeout: 5))
         app.swipeDown()
         // Leave the ticket and picker, however many screens deep the swipe left the stack.
@@ -54,7 +54,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         let app = launch(["-mark", "DOGE=0.2100"])
         let line = app.descendants(matching: .any)["home.awayLine"]
         XCTAssertTrue(line.waitForExistence(timeout: 5))
-        XCTAssertTrue(line.staticTexts["DOGE liquidated \u{00B7} $0.00 back"].exists)
+        XCTAssertTrue(line.staticTexts["DOGE liquidated \u{00B7} margin lost"].exists)
         XCTAssertTrue(app.staticTexts["Total equity, $2,199.44"].exists)
         keepScreenshot(named: "home-away-liquidated")
     }
@@ -66,8 +66,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         let card = app.descendants(matching: .any)["home.whileAway"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(
-            card.staticTexts["While the app was closed, DOGE long was liquidated at $0.2118. $0.00 back to available."]
-                .exists)
+            card.staticTexts["DOGE long liquidated at $0.2118. Its margin is lost."].exists)
         keepScreenshot(named: "home-while-away-ended")
         // View opens how the position ended and takes the card away.
         XCTAssertEqual(app.buttons["home.whileAway.view"].label, "View position")

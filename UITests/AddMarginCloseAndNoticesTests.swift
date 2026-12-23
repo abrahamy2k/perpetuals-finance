@@ -104,7 +104,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have a SOL long. This opens a second position.")
+        XCTAssertEqual(notice.label, "This opens a second SOL long.")
         keepScreenshot(named: "trade-ticket-second-position")
     }
 
@@ -149,7 +149,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(
             card.label, "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087.")
-        XCTAssertTrue(element(containing: "Danger \u{2192} Caution \u{00B7} under 5%", in: app).exists)
+        XCTAssertTrue(element(containing: "10X \u{2192} 8.8X", in: app).exists)
         XCTAssertFalse(app.staticTexts["addMargin.safeRule"].exists)
         XCTAssertTrue(app.buttons["addMargin.confirm"].isHittable)
         keepScreenshot(named: "position-add-margin-leave-danger")
@@ -227,11 +227,12 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
         app.buttons["result.done"].tap()
-        app.buttons["home.action.trade"].tap()
+        // Done leaves on Positions: the dock opens the next trade.
+        app.buttons["Trade"].firstMatch.tap()
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have 2 SOL longs. This opens another position.")
+        XCTAssertEqual(notice.label, "You have 2 SOL longs. This opens another.")
         keepScreenshot(named: "trade-ticket-third-position")
     }
 
