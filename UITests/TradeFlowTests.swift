@@ -144,6 +144,23 @@ final class TradeFlowTests: XCTestCase {
         keepScreenshot(named: "trade-result-limit")
     }
 
+    /// While the order is being sent its sheet waits: the cross cannot lose it.
+    @MainActor
+    func testReviewWaitsForItsAnswer() {
+        let app = launch()
+        openSOLTicket(in: app)
+        type("70", in: app)
+        app.buttons["ticket.review"].tap()
+        XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
+        let cross = app.buttons["Close"].firstMatch
+        let place = cross.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
+        XCTAssertTrue(cross.isEnabled)
+        app.buttons["review.confirm"].tap()
+        // By its place, with no lookup: the answer comes in 1.2 s.
+        place.tap()
+        XCTAssertTrue(app.staticTexts["Long SOL opened"].waitForExistence(timeout: 10))
+    }
+
     /// A limit on the wrong side of the price would open at once, at the worse price: it cannot be reviewed.
     @MainActor
     func testALimitOnTheWrongSideIsRefused() {

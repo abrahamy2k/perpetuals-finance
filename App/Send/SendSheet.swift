@@ -22,7 +22,8 @@ struct SendSheet: View {
 
     var body: some View {
         VStack(spacing: Spacing.s24) {
-            SheetHeader(title: model.step == .review ? "Review send" : "Send USDC", close: close)
+            SheetHeader(
+                title: model.step == .review ? "Review send" : "Send USDC", canClose: !model.isSending, close: close)
             switch model.step {
             case .amount: SendAmountStep(model: model)
             case .address: SendAddressStep(model: model)

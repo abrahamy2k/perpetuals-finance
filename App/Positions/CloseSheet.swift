@@ -84,7 +84,7 @@ struct CloseSheet: View {
         let position = snapshot.position
         let estimate = snapshot.closeEstimate(share: share, rules: rules)
         VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Close", close: cancel)
+            SheetHeader(title: "Close", canClose: write?.isSubmitting != true, close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
@@ -166,6 +166,7 @@ struct CloseSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+        .interactiveDismissDisabled(write?.isSubmitting == true)
         .onDisappear { write?.detach() }
     }
 

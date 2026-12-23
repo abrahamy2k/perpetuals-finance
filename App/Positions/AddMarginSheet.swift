@@ -52,6 +52,7 @@ struct AddMarginSheet: View {
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
+        .interactiveDismissDisabled(write?.isSubmitting == true)
     }
 
     /// The form leaves in 160 ms, then the result arrives in 200 ms.
@@ -75,7 +76,7 @@ struct AddMarginSheet: View {
 
     private var form: some View {
         VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Add margin", close: cancel)
+            SheetHeader(title: "Add margin", canClose: write?.isSubmitting != true, close: cancel)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {

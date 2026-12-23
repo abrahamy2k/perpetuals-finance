@@ -45,7 +45,7 @@ struct AddFundsSheet: View {
     var body: some View {
         let state = AddFunds.evaluate(input.value, available: available)
         VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Add funds", close: close)
+            SheetHeader(title: "Add funds", canClose: !isAdding, close: close)
             VStack(spacing: Spacing.s4) {
                 Text(input.display)
                     .textStyle(.wideBalance)

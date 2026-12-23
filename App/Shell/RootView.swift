@@ -280,7 +280,13 @@ struct RootView: View {
     }
 
     private func finish(_ outcome: SendOutcome, _ quote: SendQuote) {
-        resultAfterSheet = SendResult(outcome: model.settle(outcome, quote), quote: quote)
+        let ended = SendResult(outcome: model.settle(outcome, quote), quote: quote)
+        // Its sheet was taken away while it was being sent: there is nothing to wait for.
+        guard send != nil else {
+            result = ended
+            return
+        }
+        resultAfterSheet = ended
         send = nil
     }
 
@@ -302,13 +308,6 @@ struct RootView: View {
             send = retry
         }
     }
-}
-
-/// A finished send, shown full screen once the sheet has gone.
-struct SendResult: Identifiable {
-    let outcome: SendOutcome
-    let quote: SendQuote
-    let id = UUID()
 }
 
 /// Small reactions and measures of the root, kept apart so the view type stays short.

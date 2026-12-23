@@ -95,6 +95,8 @@ struct SheetCloseButton: View {
 /// A sheet header: close at the leading edge, the title centred.
 struct SheetHeader: View {
     let title: String
+    /// False while something is being sent: the sheet waits for the answer.
+    var canClose = true
     let close: () -> Void
 
     var body: some View {
@@ -105,7 +107,7 @@ struct SheetHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 56)
             HStack {
-                SheetCloseButton(close: close)
+                SheetCloseButton(close: close).disabled(!canClose)
                 Spacer()
             }
         }

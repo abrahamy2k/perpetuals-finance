@@ -9,6 +9,16 @@ enum OrderAnswer: String, CaseIterable {
     case rejected
     case notSent
     case unknown
+
+    /// How the write ends; `nil` with no answer.
+    var outcome: PendingOutcome? {
+        switch self {
+        case .filled: .filled
+        case .rejected: .rejected
+        case .notSent: .notSent
+        case .unknown: nil
+        }
+    }
 }
 
 /// T4 Review (Figma 1495:2372 and the review states), on the order flow of flows.md §6.
@@ -94,7 +104,11 @@ struct ReviewSheet: View {
                 // Unknown can be closed: the pending write belongs to the account, not to this sheet.
                 .interactiveDismissDisabled(isSubmitting)
                 .task(id: stepKey) { await advance() }
-                .onDisappear { if let pendingID { session?.watching.remove(pendingID) } }
+                .onDisappear {
+                    if let pendingID { session?.watching.remove(pendingID) }
+                    // Taken away while it was being sent: the order was sent all the same.
+                    if case .submitting(let preview, _) = state { session?.finish(.open(preview), answer: venueAnswer) }
+                }
                 .onChange(of: current) { _, new in
                     if let new { state = flow.reduce(state, .priceUpdated(new)) }
                 }
@@ -112,7 +126,7 @@ struct ReviewSheet: View {
             margin: preview.margin, rules: rules
         )
         return VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Review order", close: close)
+            SheetHeader(title: "Review order", canClose: !isSubmitting, close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     ReviewHeader(preview: preview, ticker: market.baseAsset)
@@ -280,7 +294,7 @@ struct ReviewSheet: View {
             try? await Task.sleep(for: Self.answerDelay)
             guard !Task.isCancelled else { return }
             // The price and the balance as they are now.
-            let venue: OrderAnswer = answered ? .filled : answer
+            let venue = venueAnswer
             refused = issue(preview)
             // A limit that was right when it was sent and gets no answer is on its way as it was sent.
             if refusedForLimit, venue == .unknown { refused = nil }
@@ -316,6 +330,9 @@ struct ReviewSheet: View {
 
     /// Nothing is sent while there is one. Once it is sent its own margin leaves available, so it says nothing then.
     private func blocked(_ preview: OrderPreview) -> TicketIssue? { isBusy ? nil : issue(preview) }
+
+    /// A second try always fills, in the demo.
+    private var venueAnswer: OrderAnswer { answered ? .filled : answer }
 
     private static func event(for answer: OrderAnswer) -> OrderFlowEvent {
         switch answer {

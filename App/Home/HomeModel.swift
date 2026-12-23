@@ -202,6 +202,21 @@ final class HomeModel {
         return id
     }
 
+    /// Finishes a write whose sheet was taken away while it was being sent. From the tap it belongs to the account: it
+    /// is held, it ends as it would have, and its banner says how.
+    func finish(_ kind: PendingWrite.Kind, answer: OrderAnswer) {
+        guard let outcome = answer.outcome else {
+            beginPending(kind)
+            return
+        }
+        let id = account.beginPending(kind).id
+        refresh()
+        Task { [weak self] in
+            try? await Task.sleep(for: .milliseconds(1_200))
+            self?.resolve(id, outcome)
+        }
+    }
+
     func resolve(_ id: String, _ outcome: PendingOutcome) {
         guard let resolution = account.resolvePending(id, outcome: outcome, rules: { prices.rules($0) }) else { return }
         resolutions[id] = resolution

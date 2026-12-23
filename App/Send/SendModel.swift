@@ -100,3 +100,10 @@ final class SendModel: Identifiable {
         return outcome
     }
 }
+
+/// A finished send, shown full screen once the sheet has gone.
+struct SendResult: Identifiable {
+    let outcome: SendOutcome
+    let quote: SendQuote
+    let id = UUID()
+}

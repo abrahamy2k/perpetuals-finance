@@ -24,11 +24,16 @@ final class WriteFlow {
     private var answered = false
     private var pendingID: String?
     private var detached = false
+    /// What is on its way, until its answer.
+    private var sending: PendingWrite.Kind?
 
     init(answer: OrderAnswer, session: HomeModel? = nil) {
         self.answer = answer
         self.session = session
     }
+
+    /// The sheet waits for the answer. With none, the write is the account's and the sheet can go.
+    var isSubmitting: Bool { phase == .submitting }
 
     var isBusy: Bool { phase == .submitting || phase == .unknown || phase == .stillChecking }
 
@@ -43,10 +48,14 @@ final class WriteFlow {
         guard !isBusy else { return }
         phase = .submitting
         resolvedText = nil
+        sending = pending
         Task {
             try? await Task.sleep(for: .milliseconds(1200))
-            let next: OrderAnswer = answered ? .filled : answer
+            // The sheet was taken away meanwhile: the account finishes it.
+            guard !detached else { return }
+            let next = venueAnswer
             answered = true
+            sending = nil
             switch next {
             case .filled:
                 done()
@@ -64,9 +73,16 @@ final class WriteFlow {
         }
     }
 
+    /// A second try always fills, in the demo.
+    private var venueAnswer: OrderAnswer { answered ? .filled : answer }
+
     /// The sheet closed: the account owns the write and reports it with a banner.
     func detach() {
         detached = true
+        if let session, let sending {
+            self.sending = nil
+            session.finish(sending, answer: venueAnswer)
+        }
         // An answer that came just before the sheet left, and that nothing has shown yet, is reported here.
         guard let session, let pendingID, session.watching.remove(pendingID) != nil,
             let resolution = session.resolutions[pendingID]
