@@ -10,6 +10,31 @@ final class AutoCloseFormTests: XCTestCase {
         )
     }
 
+    /// A return is asked for by a chip or by a line, and both give one price.
+    func testAChipAndALineGiveTheSamePrice() {
+        let returns = AutoCloseForm.takeProfitChips + AutoCloseForm.stopLossChips
+        for basis in [solBasis(), solBasis(size: nil)] {
+            for target in returns {
+                let step = NSDecimalNumber(decimal: target / AutoCloseDrag.returnStep).intValue
+                XCTAssertEqual(
+                    AutoCloseForm.price(forReturn: target, basis), AutoCloseDrag.price(atStep: step, basis), "\(target)"
+                )
+            }
+        }
+    }
+
+    func testFiguresUnderAPrice() {
+        XCTAssertEqual(
+            AutoCloseForm.figures(at: .exact("205.71"), return: .exact("0.5"), solBasis()),
+            ["+50.00%", "+$35.00 before fees"])
+        XCTAssertEqual(
+            AutoCloseForm.figures(at: .exact("177.66"), return: .exact("-0.25"), solBasis()),
+            ["\u{2212}25.00%", "\u{2212}$17.50 before fees"])
+        // Until the size is known there is only the return.
+        XCTAssertEqual(
+            AutoCloseForm.figures(at: .exact("205.71"), return: .exact("0.5"), solBasis(size: nil)), ["+50.00%"])
+    }
+
     func testPriceForReturn() {
         XCTAssertEqual(NumberFormat.price(AutoCloseForm.price(forReturn: .exact("0.5"), solBasis())), "$205.71")
         XCTAssertEqual(NumberFormat.price(AutoCloseForm.price(forReturn: .exact("-0.25"), solBasis())), "$177.66")

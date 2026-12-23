@@ -209,15 +209,21 @@ final class TradeFlowTests: XCTestCase {
         app.switches["ticket.autoClose"].tap()
         XCTAssertTrue(app.buttons["autoClose.set"].appears(within: 5))
         app.buttons["+50%"].tap()
-        XCTAssertTrue(app.staticTexts["Gain $35.00 before fees"].appears(within: 5))
+        // One price for each side: no field asks for a return, it is read under the price.
+        let take = app.buttons["autoClose.tp.price"]
+        XCTAssertTrue(take.waitForLabel(containing: "$205.71, +50.00%, +$35.00 before fees", timeout: 5), take.label)
+        XCTAssertFalse(app.buttons["autoClose.tp.return"].exists)
+        XCTAssertFalse(app.buttons["autoClose.sl.return"].exists)
         app.buttons["autoClose.sl.price"].tap()
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
-        // The error takes three lines: the fields scroll and the keypad's last row stays whole on screen.
+        // What is wrong takes the place of the figures: nothing moves and the keypad stays whole on screen.
         XCTAssertLessThan(app.buttons["autoClose.key.0"].frame.maxY, app.windows.firstMatch.frame.maxY)
         keepScreenshot(named: "trade-autoclose-error")
         app.buttons["\u{2212}25%"].tap()
-        XCTAssertTrue(app.staticTexts["Lose $17.50 before fees"].appears(within: 5))
+        let stop = app.buttons["autoClose.sl.price"]
+        XCTAssertTrue(
+            stop.waitForLabel(containing: "\u{2212}25.00%, \u{2212}$17.50 before fees", timeout: 5), stop.label)
         keepScreenshot(named: "trade-autoclose-filled")
         app.buttons["autoClose.set"].tap()
         XCTAssertTrue(app.buttons["TP $205.71 \u{00B7} SL $177.66"].appears(within: 5))

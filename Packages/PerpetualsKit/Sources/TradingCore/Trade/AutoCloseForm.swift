@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Auto close sheet: each side takes a price or a return on margin, and
+/// The Auto close sheet: each side takes a price, typed or set by a line, or a return on margin, by a chip, and
 /// the two stay linked. Returns are fractions (+50% is 0.5); the stop loss return is negative.
 public struct AutoCloseBasis: Hashable, Sendable {
     public let direction: Direction
@@ -75,6 +75,12 @@ public enum AutoCloseForm {
     /// The same estimate where there is little room: `+$35.00` or `−$17.50`.
     public static func signedResult(at price: Decimal, _ basis: AutoCloseBasis) -> String? {
         resultValue(at: price, basis).map { NumberFormat.signedDollars($0) }
+    }
+
+    /// What stands under a price: `+35.00%` and `+$52.50 before fees`, the second once the size is known. They are
+    /// apart so a line breaks between them and never after a sign.
+    public static func figures(at price: Decimal, return target: Decimal, _ basis: AutoCloseBasis) -> [String] {
+        [NumberFormat.signedPercent(target)] + (signedResult(at: price, basis).map { ["\($0) before fees"] } ?? [])
     }
 
     /// The PnL before fees at a price, measured from the return base; `nil` until the size is known.

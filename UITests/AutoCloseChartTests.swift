@@ -68,6 +68,7 @@ final class AutoCloseChartTests: XCTestCase {
         XCTAssertTrue(app.buttons["autoClose.key.0"].appears(within: 5))
         XCTAssertFalse(line("tp", in: app).exists)
         XCTAssertTrue(app.buttons["+50%"].exists)
+        XCTAssertFalse(app.buttons["autoClose.tp.return"].exists)
         keepScreenshot(named: "autoclose-typing")
         app.buttons["autoClose.mode"].tap()
         XCTAssertTrue(line("tp", in: app).appears(within: 5))
