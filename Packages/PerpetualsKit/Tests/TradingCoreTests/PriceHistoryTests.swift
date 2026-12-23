@@ -63,6 +63,33 @@ final class PriceHistoryTests: XCTestCase {
         XCTAssertLessThan(history.points.count, 1_441 + 3_000)
     }
 
+    /// Two minutes of marks every three seconds draw as two more points of the hour, not forty at its edge.
+    func testLiveMarksNeverPileUpAtTheEdge() throws {
+        var history = try history("SOL-USD")
+        for step in 1...40 {
+            history.append(mark: .exact(step.isMultiple(of: 2) ? "188.00" : "186.00"), at: now + Double(step * 3))
+        }
+        let later = now + 120
+        for range in ChartRange.allCases {
+            let drawn = history.drawn(in: range, now: later)
+            XCTAssertLessThanOrEqual(drawn.count, 63, range.rawValue)
+            XCTAssertEqual(drawn.first, history.points(in: range, now: later).first)
+            XCTAssertEqual(drawn.last, history.points.last)
+            XCTAssertTrue(drawn.allSatisfy(history.points.contains), "Every drawn point is a real one")
+            for (point, next) in zip(drawn.dropFirst(), drawn.dropFirst(2)).suffix(1) {
+                XCTAssertGreaterThanOrEqual(
+                    next.time.timeIntervalSince(point.time), Double(range.minutes) / 2, range.rawValue)
+            }
+        }
+    }
+
+    func testAFingerReadsTheNearestPoint() throws {
+        let points = try history("SOL-USD").drawn(in: .oneHour, now: now)
+        XCTAssertEqual(PriceHistory.index(nearest: points[10].time + 20, in: points), 10)
+        XCTAssertEqual(PriceHistory.index(nearest: now + 500, in: points), points.count - 1)
+        XCTAssertNil(PriceHistory.index(nearest: now, in: []))
+    }
+
     func testSummaryNamesTheRangeWithItsPrices() throws {
         let history = try history("SOL-USD")
         let day = history.points(in: .oneDay, now: now)

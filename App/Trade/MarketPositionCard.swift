@@ -32,14 +32,18 @@ struct MarketPositionCard: View {
                         result
                     }
                 }
-                Text(row.distanceText + " to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
-                Text(row.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                Text(
+                    "\(Text(row.distanceText).foregroundStyle(Color.textPrimary)) to liquidation \(row.priceText)"
+                )
+                .textStyle(.wideLabel)
+                .foregroundStyle(Color.textSecondaryStrong)
+                .accessibilityLabel("\(row.distanceText) to liquidation. \(row.liquidationText)")
                 if let label = row.rowLabel { stateLine(label) }
             }
             .multilineTextAlignment(.leading)
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .glassCard()
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }

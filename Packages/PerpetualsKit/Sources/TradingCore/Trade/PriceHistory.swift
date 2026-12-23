@@ -83,6 +83,31 @@ public struct PriceHistory: Hashable, Sendable {
         return Array(points[max(0, inside - 1)...])
     }
 
+    /// The points a chart draws: the last real one of each sixtieth of the range, so live marks, which arrive every few
+    /// seconds, never pile up as a spike at the right edge. The first point and the mark always stay.
+    public func drawn(in range: ChartRange, now: Date) -> [PricePoint] {
+        let points = points(in: range, now: now)
+        guard points.count > 2, let first = points.first, let mark = points.last else { return points }
+        let step = range.seconds / 60
+        func slot(_ point: PricePoint) -> Double { (point.time.timeIntervalSinceReferenceDate / step).rounded(.down) }
+        var result = [first]
+        for (point, next) in zip(points.dropFirst(), points.dropFirst(2)) where slot(point) != slot(next) {
+            result.append(point)
+        }
+        // A slot that has just begun would put two points side by side.
+        if result.count > 1, let previous = result.last, mark.time.timeIntervalSince(previous.time) < step / 2 {
+            result.removeLast()
+        }
+        return result + [mark]
+    }
+
+    /// The point nearest in time, for a finger on the chart.
+    public static func index(nearest time: Date, in points: [PricePoint]) -> Int? {
+        points.indices.min {
+            abs(points[$0].time.timeIntervalSince(time)) < abs(points[$1].time.timeIntervalSince(time))
+        }
+    }
+
     /// `SOL-USD price, 1h: from $186.99 to $187.01.`
     public static func summary(symbol: String, range: ChartRange, points: [PricePoint]) -> String {
         guard let first = points.first, let last = points.last else { return "\(symbol) price" }

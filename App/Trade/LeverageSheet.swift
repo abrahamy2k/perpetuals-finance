@@ -173,8 +173,10 @@ struct MeterLine: View {
     @Environment(\.dangerColor) private var dangerColor
     let fraction: Decimal
     let state: RiskState
-    /// The reading before a change, drawn as a hollow 6 pt ring on the same track (Add margin preview).
+    /// The reading before a change, drawn as a hollow 10 pt ring on the same track (Add margin preview).
     var before: (fraction: Decimal, state: RiskState)?
+    /// Where the entry sits on the same track; a thin tick.
+    var entry: Decimal?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -182,7 +184,7 @@ struct MeterLine: View {
         GeometryReader { proxy in
             let width = proxy.size.width
             let mid = proxy.size.height / 2
-            let x = max(2, width * CGFloat(NSDecimalNumber(decimal: fraction).doubleValue))
+            let x = Self.centre(fraction, width: width)
             let danger = state == .danger
             ZStack(alignment: .topLeading) {
                 Rectangle().fill(Color.riskTrack).frame(width: width, height: 1).offset(y: mid - 0.5)
@@ -190,27 +192,30 @@ struct MeterLine: View {
                     Rectangle().fill(Color.riskTick).frame(width: 1, height: 6)
                         .offset(x: width * tick, y: mid - 3)
                 }
-                if state != .safe {
-                    Rectangle()
-                        .fill(danger ? dangerColor : Color.riskTick)
-                        .frame(width: x, height: 2)
-                        .offset(y: mid - 1)
+                if let entry {
+                    Rectangle().fill(Color.riskTick).frame(width: 1, height: 12)
+                        .offset(x: Self.centre(entry, width: width), y: mid - 6)
                 }
+                Rectangle()
+                    .fill(danger ? dangerColor : Color.riskTick)
+                    .frame(width: x, height: 2)
+                    .offset(y: mid - 1)
                 Rectangle()
                     .fill(danger ? dangerColor : Color.textPrimary)
                     .frame(width: 2, height: danger ? 16 : 12)
                     .offset(y: mid - (danger ? 8 : 6))
                 if let before {
-                    let beforeX = max(3, width * CGFloat(NSDecimalNumber(decimal: before.fraction).doubleValue))
                     Circle()
-                        .stroke(Self.color(before.state, danger: dangerColor), lineWidth: 1.5)
-                        .frame(width: 6, height: 6)
-                        .offset(x: beforeX - 3, y: mid - 3)
+                        .strokeBorder(Self.color(before.state, danger: dangerColor), lineWidth: 1.5)
+                        .background(Circle().fill(Color.bgCanvas))
+                        .frame(width: 10, height: 10)
+                        .offset(x: Self.centre(before.fraction, width: width) - 5, y: mid - 5)
                 }
                 Circle()
                     .fill(Color.textPrimary)
-                    .frame(width: 6, height: 6)
-                    .offset(x: x - 3, y: mid - 3)
+                    .frame(width: 10, height: 10)
+                    .background(Circle().fill(Color.bgCanvas).padding(-2))
+                    .offset(x: x - 5, y: mid - 5)
                     .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1), value: x)
             }
         }
@@ -218,6 +223,11 @@ struct MeterLine: View {
         // moment, the dot travelled to the new height by itself. Grouped, the meter moves as one and only `x` animates.
         .geometryGroup()
         .accessibilityHidden(true)
+    }
+
+    /// The centre of a marker: the track starts after the 2 pt liquidation line.
+    private static func centre(_ fraction: Decimal, width: CGFloat) -> CGFloat {
+        2 + (width - 2) * min(CGFloat(NSDecimalNumber(decimal: fraction).doubleValue), 1)
     }
 
     /// The before ring's colour follows its state: Danger in risk colour, Caution grey, Safe white.

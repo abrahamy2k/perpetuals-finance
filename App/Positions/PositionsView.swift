@@ -17,11 +17,17 @@ struct PositionsView: View {
         let snapshots = model.snapshots
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
-                Text("Positions")
-                    .textStyle(.brandSheetTitle)
-                    .foregroundStyle(Color.textPrimary)
-                    .frame(maxWidth: .infinity)
-                    .accessibilityAddTraits(.isHeader)
+                VStack(alignment: .leading, spacing: Spacing.s4) {
+                    Text("Positions")
+                        .textStyle(.wideTitle)
+                        .foregroundStyle(Color.textPrimary)
+                        .accessibilityAddTraits(.isHeader)
+                    if !snapshots.isEmpty {
+                        Text(PositionRow.summary(snapshots))
+                            .textStyle(.wideCaption)
+                            .foregroundStyle(Color.textSecondaryStrong)
+                    }
+                }
                 if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
 
                 // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
@@ -42,7 +48,6 @@ struct PositionsView: View {
                 }
 
                 VStack(alignment: .leading, spacing: Spacing.s12) {
-                    sectionTitle("Open positions")
                     if snapshots.isEmpty {
                         Text("No open positions. Pick a market to open one.")
                             .textStyle(.wideLabel)
@@ -57,23 +62,21 @@ struct PositionsView: View {
                         .buttonStyle(.plain)
                         .accessibilityIdentifier("positions.browse")
                     } else {
-                        Text(PositionRow.summary(snapshots))
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondary)
-                        ForEach(snapshots, id: \.position.id) { snapshot in
-                            let row = PositionRow(snapshot: snapshot, baseAsset: base(snapshot.position.marketSymbol))
-                            Button {
-                                openPosition(row.id)
-                            } label: {
-                                PositionRowView(
-                                    row: row,
-                                    // A pending close or margin takes the third line: "Checking your 50% close".
-                                    entryLine: model.pendingWrite(onPosition: row.id).flatMap(PendingCopy.rowLine)
-                                        ?? (model.sharesMarket(snapshot.position) ? entryLine(snapshot.position) : nil)
-                                )
+                        // The state decides the form: a glass card for Caution and Danger, one quiet group for Safe.
+                        ForEach(snapshots.filter { $0.assessment.state != .safe }, id: \.position.id) { snapshot in
+                            openRow(snapshot).glassCard()
+                        }
+                        let safe = snapshots.filter { $0.assessment.state == .safe }
+                        if !safe.isEmpty {
+                            VStack(spacing: 0) {
+                                ForEach(safe, id: \.position.id) { snapshot in
+                                    if snapshot.position.id != safe.first?.position.id {
+                                        Rectangle().fill(Color.borderSubtle).frame(height: 0.5)
+                                    }
+                                    openRow(snapshot)
+                                }
                             }
-                            .buttonStyle(.plain)
-                            .accessibilityIdentifier("positions.row.\(row.ticker)")
+                            .quietCard()
                         }
                     }
                 }
@@ -137,6 +140,23 @@ struct PositionsView: View {
         .scrollIndicators(.hidden)
         .topScrollEdge()
         .bannerScrollSpace()
+        .glowBackground()
+    }
+
+    private func openRow(_ snapshot: PositionSnapshot) -> some View {
+        let row = PositionRow(snapshot: snapshot, baseAsset: base(snapshot.position.marketSymbol))
+        return Button {
+            openPosition(row.id)
+        } label: {
+            PositionRowView(
+                row: row,
+                // A pending close or margin takes the last line: "Checking your 50% close".
+                entryLine: model.pendingWrite(onPosition: row.id).flatMap(PendingCopy.rowLine)
+                    ?? (model.sharesMarket(snapshot.position) ? entryLine(snapshot.position) : nil)
+            )
+        }
+        .buttonStyle(.plain)
+        .accessibilityIdentifier("positions.row.\(row.ticker)")
     }
 
     /// Two positions in one market and side read apart: `Entry $182.40 · 2h ago`.
@@ -154,91 +174,122 @@ func base(_ symbol: String) -> String {
     String(symbol.prefix { $0 != "-" })
 }
 
-/// A calm text row: market, side and leverage, PnL and return, then the distance and liquidation price.
+/// Row / Position (Figma 1394:2143). Caution and Danger lead with the distance as a figure; Safe is one quiet line.
 /// Caution is a grey word; only Danger takes colour and the triangle.
 struct PositionRowView: View {
     @Environment(\.dangerColor) private var dangerColor
     let row: PositionRow
-    /// A third line when another position shares the market and side.
+    /// A last line when another position shares the market and side, or while a write is checked.
     var entryLine: String?
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            if typeSize.isAccessibilitySize {
-                VStack(alignment: .leading, spacing: Spacing.s4) {
-                    title
-                    pnl
-                    distance
-                    caption
-                }
-            } else {
-                // Row / Position default layout (Figma 1507:2637): two lines below AX1.
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    title
-                    Spacer(minLength: Spacing.s4)
-                    pnl
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.85)
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    distance
-                    caption
-                    Spacer(minLength: 0)
-                }
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-            }
-            if let entryLine {
-                Text(entryLine).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
-            }
+        Group {
+            if row.state == .safe { quiet } else { card }
         }
-        .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }
 
-    private var title: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            Text(row.symbol).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-            Text(row.sideText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
+    private var stacked: Bool { typeSize.isAccessibilitySize }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: Spacing.s8) {
+            split(alignment: .top) {
+                HStack(spacing: Spacing.s8) {
+                    CoinMark(ticker: row.ticker, size: 24)
+                    title(.wideTicker)
+                }
+            }
+            HStack(spacing: Spacing.s12) {
+                Text(row.distanceText).textStyle(.wideFigure).foregroundStyle(Color.textPrimary)
+                VStack(alignment: .leading, spacing: 0) {
+                    Text("to liquidation")
+                    Text(row.priceText)
+                }
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondaryStrong)
+            }
+            if let word = row.rowLabel {
+                HStack(spacing: Spacing.s4) {
+                    if row.state == .danger {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
+                    // The row shows the short label; VoiceOver keeps the full one.
+                    Text(word).textStyle(.wideCaption).accessibilityLabel(row.stateWord ?? word)
+                }
+                .foregroundStyle(row.state == .danger ? dangerColor : Color.textSecondaryStrong)
+            }
+            note
+        }
+        .padding(Spacing.s16)
+    }
+
+    private var quiet: some View {
+        HStack(spacing: Spacing.s12) {
+            CoinMark(ticker: row.ticker, size: 36)
+            split(alignment: .center) {
+                VStack(alignment: .leading, spacing: Spacing.s2) {
+                    title(.wideCardTitle)
+                    Text("\(Text(row.distanceText).foregroundStyle(Color.textPrimary)) to liquidation")
+                        .textStyle(.wideCaption)
+                        .foregroundStyle(Color.textSecondaryStrong)
+                    note
+                }
+            }
+        }
+        .padding(.horizontal, Spacing.s16)
+        .padding(.vertical, 14)
+    }
+
+    /// The result to the right, or under the rest at accessibility sizes.
+    @ViewBuilder
+    private func split(alignment: VerticalAlignment, @ViewBuilder _ leading: () -> some View) -> some View {
+        if stacked {
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                leading()
+                result(.leading)
+            }
+        } else {
+            HStack(alignment: alignment, spacing: Spacing.s8) {
+                leading()
+                Spacer(minLength: Spacing.s4)
+                result(.trailing)
+            }
+            .lineLimit(1)
+            .minimumScaleFactor(0.85)
         }
     }
 
-    private var pnl: some View {
+    @ViewBuilder
+    private func title(_ style: TextStyleToken) -> some View {
+        let words = Group {
+            Text(row.symbol).textStyle(style).foregroundStyle(Color.textPrimary)
+            Text(row.sideText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+        }
+        if stacked {
+            VStack(alignment: .leading, spacing: 0) { words }
+        } else {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) { words }
+        }
+    }
+
+    private func result(_ alignment: HorizontalAlignment) -> some View {
         let color: Color = row.isGain == true ? .textGain : (row.isGain == false ? .textLoss : .textSecondary)
-        return HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+        return VStack(alignment: alignment, spacing: 0) {
             Text(row.pnlText).textStyle(.widePrice)
             Text(row.returnText).textStyle(.wideChange)
         }
         .foregroundStyle(color)
     }
 
-    private var distance: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
-            if row.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill").foregroundStyle(dangerColor)
-                    .font(.system(size: 12, weight: .semibold)).accessibilityHidden(true)
-            }
-            Text(row.distanceText).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-            Text("to liquidation").textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
-        }
-    }
-
-    private var caption: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s4) {
-            // Line two reads "4.3% to liquidation at $0.2118 · Caution · under 5%" (flows.md v2.3).
-            Text(row.priceText).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
-            if let word = row.rowLabel {
-                Text("\u{00B7} " + word)
-                    .textStyle(.wideChange)
-                    .foregroundStyle(row.state == .danger ? dangerColor : Color.textSecondaryStrong)
-                    // The row shows the short label; VoiceOver keeps the full one.
-                    .accessibilityLabel(row.stateWord ?? word)
-            }
+    @ViewBuilder private var note: some View {
+        if let entryLine {
+            Text(entryLine).textStyle(.wideChange).foregroundStyle(Color.textSecondaryStrong)
         }
     }
 }

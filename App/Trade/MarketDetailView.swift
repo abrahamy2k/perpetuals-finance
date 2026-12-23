@@ -21,6 +21,9 @@ struct MarketDetailView: View {
     /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
     var reportClearance: (CGFloat) -> Void = { _ in }
 
+    /// The point under a finger on the chart: the big price shows it.
+    @State private var reading: PricePoint?
+
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
     var body: some View {
@@ -31,12 +34,13 @@ struct MarketDetailView: View {
                     if stale { StaleNote(lastUpdate: lastUpdate) }
                     if let priceHistory {
                         PriceChartSection(
-                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale)
+                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale,
+                            read: { reading = $0 })
                     }
                     if !positions.isEmpty { openPositions }
                     HStack(spacing: Spacing.s4) {
                         Text("Available to trade:").foregroundStyle(Color.textSecondary)
-                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft)
+                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.textPrimary)
                     }
                     .textStyle(.wideLabel)
                     .frame(maxWidth: .infinity)
@@ -64,17 +68,7 @@ struct MarketDetailView: View {
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportClearance($0) }
         }
-        .background(alignment: .top) {
-            Image("Home/bg2")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 360)
-                .overlay(Color.bgCanvas.opacity(0.7))
-                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .glowBackground()
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -105,11 +99,9 @@ struct MarketDetailView: View {
         VStack(spacing: Spacing.s16) {
             ZStack {
                 HStack(spacing: Spacing.s8) {
-                    VStack(spacing: 0) {
-                        Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                        Text(row.name).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                    }
-                    CoinMark(ticker: row.ticker, size: 32)
+                    CoinMark(ticker: row.ticker, size: 24)
+                    Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                        .accessibilityLabel("\(row.ticker), \(row.name)")
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -119,12 +111,13 @@ struct MarketDetailView: View {
                 }
             }
             HStack(alignment: .center, spacing: Spacing.s12) {
-                Text(row.priceText)
+                Text(reading?.priceText ?? row.priceText)
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                ChangeChip(text: row.changeText, isGain: row.isGain)
+                // The change is today's, so it leaves while an earlier price shows.
+                ChangeChip(text: row.changeText, isGain: row.isGain).opacity(reading == nil ? 1 : 0)
             }
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)

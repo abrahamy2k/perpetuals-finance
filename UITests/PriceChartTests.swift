@@ -23,6 +23,23 @@ final class PriceChartTests: XCTestCase {
         expectRange("1d", in: app)
     }
 
+    /// A tap reads one point: the chart says its price and time, then lets go by itself.
+    @MainActor
+    func testATapReadsAPointThenLetsGo() {
+        let app = launch()
+        openMarket("SOL", in: app)
+        let chart = chart(in: app)
+        XCTAssertTrue(chart.waitForExistence(timeout: 5))
+        XCTAssertEqual(chart.value as? String ?? "", "")
+        chart.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
+        let reads = NSPredicate(format: "value BEGINSWITH '$' AND value CONTAINS ' at '")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: reads, object: chart)], timeout: 2.4), .completed)
+        let empty = NSPredicate(format: "value == '' OR value == nil")
+        XCTAssertEqual(
+            XCTWaiter.wait(for: [XCTNSPredicateExpectation(predicate: empty, object: chart)], timeout: 6), .completed)
+    }
+
     /// Prices delayed: the path stops at the last mark, and the chips still work.
     @MainActor
     func testRangesWhilePricesAreDelayed() {

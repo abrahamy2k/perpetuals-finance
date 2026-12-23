@@ -50,6 +50,8 @@ enum Palette {
     static let whiteA24 = Color(hex: 0xFFFFFF, opacity: 0.24)
     static let whiteA14 = Color(hex: 0xFFFFFF, opacity: 0.14)
     static let whiteA08 = Color(hex: 0xFFFFFF, opacity: 0.08)
+    static let whiteA04 = Color(hex: 0xFFFFFF, opacity: 0.04)
+    static let ink925A62 = Color(hex: 0x04121E, opacity: 0.62)
     static let whiteA06 = Color(hex: 0xFFFFFF, opacity: 0.06)
     static let slate700 = Color(hex: 0x25313A)
     static let ink950A28 = Color(hex: 0x020F1A, opacity: 0.28)
@@ -71,6 +73,10 @@ extension Color {
 
 extension Color {
     public static let surfaceGlass = Palette.whiteA08
+    /// Lift under a quiet card.
+    public static let surfaceQuiet = Palette.whiteA04
+    /// Ink of a glass card, over the backdrop.
+    public static let glassCardInk = Palette.ink925A62
     public static let surfaceGlassStrong = Palette.whiteA14
 }
 

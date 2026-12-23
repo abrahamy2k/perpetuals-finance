@@ -22,82 +22,69 @@ struct ChartReferences: Equatable {
     }
 }
 
-/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label (design-system.md §19.3).
-/// No new colour: only the liquidation in Danger takes risk/danger.
+/// The dashed entry and the liquidation line or its edge label. Each label stands on its line. No gridlines and no
+/// prices at the side. No new colour: only the liquidation in Danger takes risk/danger.
 struct ChartReferenceLayer: View {
     @Environment(\.dangerColor) private var dangerColor
     let references: ChartReferences
+    /// While a point is read its label takes the top, so a reference label up there hides.
+    var reading = false
     let y: (Double) -> CGFloat
+
+    private static let labelHeight: CGFloat = 16
 
     var body: some View {
         GeometryReader { proxy in
-            let width = proxy.size.width
-            let plot = max(0, width - PriceChart.labelGutter)
+            let size = proxy.size
+            let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
+            let liquidation = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
+            let color = references.isDanger ? dangerColor : Color.textSecondaryStrong
             ZStack(alignment: .topLeading) {
-                ForEach(references.scale.gridlines, id: \.self) { price in
-                    let line = y(NSDecimalNumber(decimal: price).doubleValue)
-                    Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: width, y: line)]) }
-                        .stroke(Color.borderSubtle, lineWidth: 1)
-                    // In the right gutter, where the price line never reaches.
-                    Text(NumberFormat.price(price))
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.8)
-                        // On a canvas plate, so the series never runs through a price (as on web).
-                        .padding(.horizontal, Spacing.s2)
-                        .background(
-                            Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous)
-                        )
-                        .frame(width: PriceChart.labelGutter - 4, alignment: .trailing)
-                        // Centred on its gridline in the gutter, held inside the chart at the top and bottom.
-                        .offset(x: plot, y: min(max(line - 8, 0), proxy.size.height - 16))
+                label(
+                    "Entry \(NumberFormat.price(references.entry))", color: .textSecondaryStrong,
+                    top: entryTop(entry, liquidation: liquidation, height: size.height))
+                if let edge = references.scale.edgeLabel {
+                    label(
+                        edge, color: .textSecondaryStrong,
+                        top: references.direction == .long ? size.height - Self.labelHeight : 0)
+                } else {
+                    label(
+                        "Liquidation "
+                            + NumberFormat.liquidationPrice(references.liquidation, direction: references.direction),
+                        color: color, top: liquidation - Self.labelHeight)
+                    rule(at: liquidation, width: size.width).stroke(color, lineWidth: 1)
                 }
-                let entry = y(NSDecimalNumber(decimal: references.entry).doubleValue)
-                // Lines stop 8 pt before the price gutter (Figma 1770:12708).
-                Path { $0.addLines([CGPoint(x: 0, y: entry), CGPoint(x: max(0, plot - 8), y: entry)]) }
+                rule(at: entry, width: size.width)
                     .stroke(Color.textMuted, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                label("Entry \(NumberFormat.price(references.entry))", color: .textSecondaryStrong)
-                    .offset(x: 4, y: entryLabelY(entry: entry, height: proxy.size.height))
-                liquidation(plot: max(0, plot - 8), height: proxy.size.height, entryLabel: entry - 18)
             }
         }
         .accessibilityHidden(true)
     }
 
-    /// A reference label on a canvas backing, so no line runs through its words.
-    private func label(_ text: String, color: Color) -> some View {
+    private func rule(at y: CGFloat, width: CGFloat) -> Path {
+        Path { $0.addLines([CGPoint(x: 0, y: y), CGPoint(x: width - PriceChart.endInset, y: y)]) }
+    }
+
+    /// Over its line, or under it when liquidation's label is too close: that one keeps its place.
+    private func entryTop(_ entry: CGFloat, liquidation: CGFloat, height: CGFloat) -> CGFloat {
+        let above = entry - Self.labelHeight
+        let other: CGFloat =
+            if references.scale.edgeLabel == nil {
+                liquidation - Self.labelHeight
+            } else {
+                references.direction == .long ? height - Self.labelHeight : 0
+            }
+        return abs(above - other) < Self.labelHeight + 2 ? entry + 1 : above
+    }
+
+    /// A reference label on a canvas plate, so no line runs through its words.
+    private func label(_ text: String, color: Color, top: CGFloat) -> some View {
         Text(text)
             .textStyle(.wideCaption)
             .foregroundStyle(color)
-            .padding(.horizontal, Spacing.s4)
-            .background(Color.bgCanvas.opacity(0.85), in: RoundedRectangle(cornerRadius: 4, style: .continuous))
-    }
-
-    /// The entry label sits 4 pt above its line, and never within 20 pt of the liquidation edge label.
-    private func entryLabelY(entry: CGFloat, height: CGFloat) -> CGFloat {
-        guard references.scale.edgeLabel != nil else { return entry - 18 }
-        return references.direction == .long ? min(entry - 18, height - 38) : max(entry - 18, 20)
-    }
-
-    @ViewBuilder private func liquidation(plot: CGFloat, height: CGFloat, entryLabel: CGFloat) -> some View {
-        // risk/danger (heat/500, heat/400 under Increase Contrast) only in Danger; grey otherwise.
-        let color = references.isDanger ? dangerColor : Color.textSecondaryStrong
-        if let edge = references.scale.edgeLabel {
-            label(edge, color: .textSecondaryStrong)
-                .offset(x: 4, y: references.direction == .long ? height - 18 : 0)
-        } else {
-            let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
-            Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: plot, y: line)]) }
-                .stroke(color, lineWidth: 1)
-            // Below a long's line (the price sits above it), above a short's.
-            let text =
-                "Liquidation \(NumberFormat.liquidationPrice(references.liquidation, direction: references.direction))"
-            // When it would sit within 20 pt of the entry label, a short's label also goes below its line.
-            let above = line - 18
-            let belowLine = references.direction == .long || abs(above - entryLabel) < 20
-            label(text, color: color)
-                .offset(x: 4, y: belowLine ? line + 3 : above)
-        }
+            .padding(.trailing, Spacing.s4)
+            .background(Color.bgCanvas.opacity(0.9))
+            .offset(y: top)
+            .opacity(reading && top < Self.labelHeight ? 0 : 1)
     }
 }
