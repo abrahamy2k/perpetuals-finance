@@ -34,7 +34,7 @@ struct ReviewHeader: View {
 
     private func amount(_ size: CGFloat, _ lineHeight: CGFloat) -> some View {
         Text(NumberFormat.wholeOrCents(preview.margin))
-            .textStyle(.wideBalance.resized(to: size, lineHeight: lineHeight))
+            .textStyle(TextStyleToken.wideBalance.resized(to: size, lineHeight: lineHeight))
             .foregroundStyle(Color.textPrimary)
     }
 

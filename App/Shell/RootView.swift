@@ -250,7 +250,8 @@ struct RootView: View {
                     back: { path.removeLast() },
                     opened: {
                         // Its own ending is told by its result, and by nothing else.
-                        (opened, model.resultID) = (OpenedOrder(outcome: $0, positionID: $1), $1)
+                        opened = OpenedOrder(outcome: $0, positionID: $1)
+                        model.resultID = $1
                     },
                     reviewClosed: { mayDraw = opened != nil },
                     finished: {
