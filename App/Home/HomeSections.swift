@@ -210,6 +210,9 @@ struct MarketRowView: View {
             }
             .contentTransition(.numericText())
         }
+        // Stacked, each row starts at the margin and keeps its distance from the next.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, typeSize.isAccessibilitySize ? Spacing.s8 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.ticker), up to \(row.leverageText)")
         .accessibilityValue("\(row.priceText), \(row.changeText) in 24 hours")

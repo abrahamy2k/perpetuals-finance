@@ -89,7 +89,7 @@ struct HomeStatusBanner: View {
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 44)
         .background(Color.surfaceNote, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: retry == nil ? .combine : .contain)
         .accessibilityIdentifier("home.status")
     }
 }

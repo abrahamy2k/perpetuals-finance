@@ -135,12 +135,13 @@ extension View {
 private struct Enters: ViewModifier {
     let turn: Int
     @Environment(\.entrance) private var entrance
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
         let isWaiting = entrance == .waiting
         content
             .opacity(isWaiting ? 0 : 1)
-            .offset(y: isWaiting ? Spacing.s8 : 0)
+            .offset(y: isWaiting && !reduceMotion ? Spacing.s8 : 0)
             .animation(
                 .timingCurve(0.165, 0.84, 0.44, 1, duration: 0.36).delay(Double(turn) * 0.05), value: isWaiting)
     }

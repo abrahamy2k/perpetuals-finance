@@ -58,7 +58,10 @@ struct OrderResultView: View {
     private var distance: some View {
         DistanceReading(reading: PositionReading(preview: preview), birth: moment)
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation")
+            .accessibilityLabel(
+                "\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation "
+                    + NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
+            )
             .accessibilityValue(preview.assessment.label ?? "Safe")
             .accessibilityIdentifier("result.toLiquidation")
     }

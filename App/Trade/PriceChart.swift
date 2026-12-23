@@ -158,6 +158,7 @@ struct PriceChartSection: View {
                     .contentShape(Rectangle())
             }
             .buttonStyle(.press)
+            .accessibilityLabel(option.spoken)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("chart.range.\(option.rawValue)")
         }

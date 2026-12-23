@@ -66,7 +66,7 @@ struct PositionDetailView: View {
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
-                    .lineLimit(2)
+                    .fixedSize(horizontal: false, vertical: true)
                     .frame(maxWidth: .infinity)
                     .padding(.top, Spacing.s12)
                     .padding(.bottom, Spacing.s8)
@@ -280,7 +280,8 @@ struct PositionDetailView: View {
                     sheet = .autoClose
                 } label: {
                     Text(position.autoClose.isEmpty ? "Set" : "Edit").textStyle(.brandLink)
-                        .foregroundStyle(Color.brandAccentSoft).frame(minHeight: 44).contentShape(Rectangle())
+                        .foregroundStyle(Color.brandAccentSoft).frame(minWidth: 44, minHeight: 44, alignment: .trailing)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.press)
                 .disabled(model.pendingWrite(onPosition: position.id) != nil)

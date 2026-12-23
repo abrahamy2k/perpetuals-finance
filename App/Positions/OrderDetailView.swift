@@ -40,41 +40,49 @@ struct OrderDetailView: View {
                 BackButton(action: back)
                 Spacer()
             }
-            if let preview {
-                Text(PendingCopy.itemTitle(preview))
-                    .textStyle(.wideTicker)
-                    .foregroundStyle(Color.textPrimary)
-                    .accessibilityAddTraits(.isHeader)
-                    .accessibilityIdentifier("order.title")
-                if let write {
-                    PendingBanner(
-                        text: write.stillChecking ? PendingCopy.stillChecking : PendingCopy.orderBanner(write))
-                } else if checkingCancel {
-                    PendingBanner(text: PendingCopy.cancelLine)
-                }
-                rows(preview)
-            } else {
-                Text(cleared)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(Color.textSecondary)
-                    .accessibilityIdentifier("pending.cleared")
+            ScrollView {
+                VStack(alignment: .leading, spacing: Spacing.s24) { content }
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            Spacer()
-            if let resting {
-                Button("Cancel order") { isAsking = true }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .disabled(checkingCancel)
-                    .accessibilityIdentifier("order.cancel")
-                    .padding(.bottom, Spacing.s8)
-                    .cancelOrderQuestion(resting, isPresented: $isAsking) {
-                        model.cancel(orderID: resting.id)
-                        if !model.isCancelPending(resting.id) { back() }
-                    }
-            }
+            .scrollBounceBehavior(.basedOnSize)
+            if let resting { cancelButton(resting) }
         }
         .padding(.horizontal, Spacing.s16)
         .glowBackground()
         .toolbar(.hidden, for: .navigationBar)
+    }
+
+    @ViewBuilder private var content: some View {
+        if let preview {
+            Text(PendingCopy.itemTitle(preview))
+                .textStyle(.wideTicker)
+                .foregroundStyle(Color.textPrimary)
+                .accessibilityAddTraits(.isHeader)
+                .accessibilityIdentifier("order.title")
+            if let write {
+                PendingBanner(text: write.stillChecking ? PendingCopy.stillChecking : PendingCopy.orderBanner(write))
+            } else if checkingCancel {
+                PendingBanner(text: PendingCopy.cancelLine)
+            }
+            rows(preview)
+        } else {
+            Text(cleared)
+                .textStyle(.wideLabel)
+                .foregroundStyle(Color.textSecondary)
+                .accessibilityIdentifier("pending.cleared")
+        }
+    }
+
+    private func cancelButton(_ resting: LimitOrder) -> some View {
+        Button("Cancel order") { isAsking = true }
+            .buttonStyle(SecondaryButtonStyle())
+            .disabled(checkingCancel)
+            .accessibilityIdentifier("order.cancel")
+            .padding(.bottom, Spacing.s8)
+            .cancelOrderQuestion(resting, isPresented: $isAsking) {
+                model.cancel(orderID: resting.id)
+                if !model.isCancelPending(resting.id) { back() }
+            }
     }
 
     private func rows(_ preview: OrderPreview) -> some View {

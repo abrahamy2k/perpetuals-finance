@@ -27,7 +27,7 @@ struct TicketToolbar: View {
             .accessibilityAddTraits(.isHeader)
             Color.clear.frame(width: 44, height: 44)
         }
-        .frame(height: 44)
+        .frame(minHeight: 44)
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s8)
     }

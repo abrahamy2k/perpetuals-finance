@@ -18,6 +18,7 @@ struct AppRoot: View {
     @State private var splash: SplashView.Stage?
     /// One per try at live prices.
     @State private var attempt = 0
+    @State private var sheetRoom = CGFloat.infinity
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     init(configuration: LaunchConfiguration) {
@@ -35,6 +36,7 @@ struct AppRoot: View {
             if let model {
                 RootView(configuration: configuration, model: model)
                     .environment(\.entrance, entrance)
+                    .environment(\.sheetRoom, sheetRoom)
                     .accessibilityHidden(splash != nil)
             }
             if let splash {
@@ -44,6 +46,16 @@ struct AppRoot: View {
                     .transition(.opacity)
                     .zIndex(1)
             }
+        }
+        .background {
+            // The screen between its safe areas, less the gap a full sheet leaves over it.
+            Color.clear
+                .onGeometryChange(for: CGFloat.self) {
+                    $0.size.height - Spacing.s12
+                } action: {
+                    sheetRoom = $0
+                }
+                .ignoresSafeArea(.keyboard)
         }
         .preferredColorScheme(.dark)
     }
@@ -77,6 +89,7 @@ struct AppRoot: View {
             try? await Task.sleep(for: .seconds(2))
             guard !Task.isCancelled else { return }
             withAnimation(.easeOut(duration: 0.2)) { splash = .slow }
+            AccessibilityNotification.Announcement("Getting live prices").post()
         }
         let started = await feed.start()
         line.cancel()
@@ -90,6 +103,7 @@ struct AppRoot: View {
     private func fail() {
         guard !Task.isCancelled else { return }
         withAnimation(.easeOut(duration: 0.2)) { splash = .failed }
+        AccessibilityNotification.ScreenChanged().post()
     }
 
     private func open(_ prices: PriceSource) {

@@ -30,7 +30,9 @@ struct PositionsView: View {
                         .foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
                     if !snapshots.isEmpty {
-                        Text(PositionRow.summary(snapshots))
+                        // The sign never ends a line without its figure.
+                        Text(PositionRow.summary(snapshots).replacingOccurrences(of: "+$", with: "+\u{2060}$"))
+                            .accessibilityLabel(PositionRow.summary(snapshots))
                             .textStyle(.wideCaption)
                             .foregroundStyle(Color.textSecondaryStrong)
                     }
@@ -179,6 +181,12 @@ struct PositionRowView: View {
 
     private var stacked: Bool { typeSize.isAccessibilitySize }
 
+    /// The price under the distance would break inside its digits beside it at accessibility sizes: it goes below.
+    private var distanceLayout: AnyLayout {
+        stacked
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0)) : AnyLayout(HStackLayout(spacing: Spacing.s12))
+    }
+
     private var card: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             split(alignment: .top) {
@@ -187,7 +195,7 @@ struct PositionRowView: View {
                     title(.wideTicker)
                 }
             }
-            HStack(spacing: Spacing.s12) {
+            distanceLayout {
                 Text(row.distanceText).textStyle(.wideFigure).foregroundStyle(Color.textPrimary)
                 VStack(alignment: .leading, spacing: 0) {
                     Text("to liquidation")
@@ -267,6 +275,8 @@ struct PositionRowView: View {
             Text(row.returnText).textStyle(.wideChange)
         }
         .foregroundStyle(color)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Unrealised PnL \(row.pnlText), \(row.returnText)")
     }
 
     @ViewBuilder private var note: some View {

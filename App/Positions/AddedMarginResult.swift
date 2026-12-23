@@ -19,6 +19,7 @@ struct AddedMarginResult: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     @State private var arrived = false
+    @AccessibilityFocusState private var titleIsFocused: Bool
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The state whose style the after figure takes: the one before until the step, its own from the first frame
@@ -36,6 +37,7 @@ struct AddedMarginResult: View {
                         .textStyle(.wideTitle)
                         .foregroundStyle(Color.textPrimary)
                         .accessibilityAddTraits(.isHeader)
+                        .accessibilityFocused($titleIsFocused)
                         .accessibilityHint(copy.headline + " " + copy.note)
                         .accessibilityIdentifier("addMargin.result")
                         .background(NoticeTitle(isQuiet: !arrived && !reduceMotion))
@@ -62,6 +64,7 @@ struct AddedMarginResult: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         // Cancelled when the sheet closes, so an early Done never steps.
+        .onAppear { titleIsFocused = true }
         .task {
             try? await Task.sleep(for: .milliseconds(620))
             guard !Task.isCancelled else { return }

@@ -124,7 +124,8 @@ struct OrderTicketView: View {
                     .disabled(!model.canReview || stale)
                     .accessibilityIdentifier("ticket.review")
                 }
-                Keypad(press: model.press)
+                Keypad(
+                    typed: model.target == .amount ? model.input.display : model.limitInput.display, press: model.press)
             }
             .padding(.horizontal, Spacing.s16)
             .padding(.top, Spacing.s8)
@@ -233,6 +234,7 @@ struct OrderTicketView: View {
         }
         .buttonStyle(.press)
         .accessibilityLabel("\(model.mode == .margin ? "Margin" : "Size"), \(model.input.display)")
+        .accessibilityAddTraits(model.isLimit && model.target == .amount ? .isSelected : [])
         .accessibilityIdentifier("ticket.amount")
     }
 
@@ -258,43 +260,6 @@ struct OrderTicketView: View {
     }
 }
 
-/// The limit price, typed with the keypad, prefilled with the mark.
-private struct LimitPriceField: View {
-    let model: TicketModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s4) {
-            Text("Limit price").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-            Button {
-                model.target = .limitPrice
-            } label: {
-                Text(model.limitInput.isEmpty ? "$0.00" : model.limitInput.display)
-                    .textStyle(.widePrice)
-                    .foregroundStyle(Color.textPrimary)
-                    .padding(.horizontal, model.prefillSelected ? Spacing.s4 : 0)
-                    .background {
-                        // The prefill reads as selected: the first key replaces it.
-                        if model.prefillSelected {
-                            RoundedRectangle(cornerRadius: Radius.sm).fill(Color.brandAccent.opacity(0.35))
-                        }
-                    }
-                    .frame(maxWidth: .infinity, minHeight: 48, alignment: .leading)
-                    .padding(.horizontal, Spacing.s12)
-                    .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
-                    .overlay {
-                        RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            .stroke(model.target == .limitPrice ? Color.brandAccent : Color.borderGlass, lineWidth: 1)
-                    }
-            }
-            .buttonStyle(.press)
-            .accessibilityLabel("Limit price, \(model.limitInput.display)")
-            .accessibilityIdentifier("ticket.limitPrice")
-            Text(model.limitCaption).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-        }
-        .padding(.bottom, Spacing.s8)
-    }
-}
-
 /// Leverage, Size (with the switch to type size) and Auto close.
 private struct TicketRows: View {
     @Environment(\.dangerColor) private var dangerColor
@@ -311,12 +276,28 @@ private struct TicketRows: View {
         return parts.isEmpty ? nil : parts.joined(separator: " \u{00B7} ")
     }
 
+    private var orderTypeName: some View {
+        Text("Order type").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+    }
+
+    private var orderType: some View {
+        OrderTypeControl(isLimit: model.isLimit, choose: model.choose(limit:))
+    }
+
     var body: some View {
         VStack(spacing: 0) {
-            HStack {
-                Text("Order type").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                Spacer()
-                OrderTypeControl(isLimit: model.isLimit, choose: model.choose(limit:))
+            // Side by side while both fit whole; at the largest sizes the control goes under its name.
+            ViewThatFits(in: .horizontal) {
+                HStack {
+                    orderTypeName
+                    Spacer()
+                    orderType
+                }
+                VStack(alignment: .leading, spacing: Spacing.s8) {
+                    orderTypeName
+                    orderType
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
             .frame(minHeight: 44)
             Button {
@@ -359,6 +340,10 @@ private struct TicketRows: View {
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
                     .buttonStyle(.press)
+                    .accessibilityLabel(
+                        summary.replacingOccurrences(of: "TP", with: "Take profit")
+                            .replacingOccurrences(of: "SL", with: "Stop loss")
+                    )
                     .accessibilityHint("Edit Auto close")
                 }
                 Toggle(

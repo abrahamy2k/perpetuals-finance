@@ -39,6 +39,7 @@ struct ReviewSheet: View {
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
     @Environment(\.pricesStale) private var stale
 
     private let flow = OrderFlow()
@@ -79,17 +80,20 @@ struct ReviewSheet: View {
         }
     }
 
+    /// Too tall for the phone at this text size: the figures scroll and the buttons stay.
+    private var scrolls: Bool { typeSize.isAccessibilitySize || contentHeight > room }
+
     var body: some View {
         if let preview = shown {
             content(preview)
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, Spacing.s16)
                 .padding(.bottom, Spacing.s8)
-                .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+                .fixedSize(horizontal: false, vertical: !scrolls)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
-                    contentHeight = ceil($0 / 4) * 4
+                    if !scrolls { contentHeight = ceil($0 / 4) * 4 }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .contentShape(Rectangle())
@@ -98,7 +102,7 @@ struct ReviewSheet: View {
                         tapped = ScreenTap(place: $0.location, time: ProcessInfo.processInfo.systemUptime)
                     }
                 )
-                .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
+                .presentationDetents([scrolls ? .large : .height(contentHeight)])
                 .sheetMaterial()
                 .presentationCornerRadius(Radius.sheet)
                 // Unknown can be closed: the pending write belongs to the account, not to this sheet.
@@ -125,7 +129,7 @@ struct ReviewSheet: View {
         )
         return VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Review", isSending: isSubmitting, close: close)
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+            ScrollIfNeeded(enabled: scrolls) {
                 VStack(spacing: Spacing.s16) {
                     ReviewHeader(ticker: market.baseAsset, preview: preview)
                     VStack(spacing: Spacing.s12) {

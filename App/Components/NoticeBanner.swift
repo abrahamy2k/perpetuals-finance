@@ -37,6 +37,17 @@ struct NoticeLabel: View {
     }
 }
 
+/// One announcement per notice, also when it goes from over a sheet to the screen under it.
+@MainActor enum NoticeVoice {
+    private static var saidID: Int?
+
+    static func say(_ notice: Notice) {
+        guard notice.id != saidID else { return }
+        saidID = notice.id
+        AccessibilityNotification.Announcement(notice.text).post()
+    }
+}
+
 /// A notice at the foot of a screen. A tap opens the position it tells about, or lets it go when there is none.
 struct NoticeBanner: View {
     let notice: Notice
@@ -70,7 +81,7 @@ struct NoticeBanner: View {
         .accessibilityAction(named: "Dismiss", dismiss)
         .accessibilityIdentifier(notice.positionID == nil ? "banner" : "banner.event")
         // One announcement per notice (flows.md §9 v2.4): this post only; the banner is not a live region.
-        .onAppear { AccessibilityNotification.Announcement(notice.text).post() }
+        .onAppear { NoticeVoice.say(notice) }
         .task {
             guard let hold = notice.holdSeconds else { return }
             try? await Task.sleep(for: .seconds(hold))

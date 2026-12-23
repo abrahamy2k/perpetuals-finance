@@ -12,6 +12,14 @@ struct NoteGround: ViewModifier {
     }
 }
 
+extension View {
+    /// Says a line that appears or changes away from where VoiceOver is.
+    func announces(_ text: String) -> some View {
+        onAppear { AccessibilityNotification.Announcement(text).post() }
+            .onChange(of: text) { _, new in AccessibilityNotification.Announcement(new).post() }
+    }
+}
+
 /// A note in a sheet: why an amount does not go through, or what happened to it.
 struct InlineNote: View {
     let text: String
@@ -26,6 +34,7 @@ struct InlineNote: View {
         .textStyle(.wideCaption)
         .foregroundStyle(Color.textSecondaryStrong)
         .modifier(NoteGround())
+        .announces(text)
         .transition(.opacity)
     }
 }
@@ -71,22 +80,25 @@ struct BusyLabel: View {
 private struct FittedSheet: ViewModifier {
     @State private var height: CGFloat = 480
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
+
+    private var scrolls: Bool { typeSize.isAccessibilitySize || height > room }
 
     func body(content: Content) -> some View {
-        ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+        ScrollIfNeeded(enabled: scrolls) {
             content
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, Spacing.s16)
                 .padding(.bottom, Spacing.s8)
-                .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+                .fixedSize(horizontal: false, vertical: !scrolls)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
-                    height = ceil($0 / 4) * 4
+                    if !scrolls { height = ceil($0 / 4) * 4 }
                 }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(height)])
+        .presentationDetents([scrolls ? .large : .height(height)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }

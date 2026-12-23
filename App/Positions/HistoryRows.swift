@@ -29,12 +29,21 @@ struct LedgerRowView: View {
     /// Neutral on Wallet rows.
     var valueColor = Color.textPrimary
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    /// The value to the right of the event, or under it at accessibility sizes, where the event would break mid word.
+    private var headLayout: AnyLayout {
+        typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
+            : AnyLayout(HStackLayout(alignment: .top, spacing: Spacing.s12))
+    }
+
     var body: some View {
         HStack(spacing: Spacing.s12) {
             // Cash rows lead with the USDC mark, the only collateral.
             CoinMark(ticker: symbol.map(base) ?? "USDC")
             VStack(alignment: .leading, spacing: 0) {
-                HStack(alignment: .top, spacing: Spacing.s12) {
+                headLayout {
                     // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
                     Text(row.title).foregroundStyle(Color.textPrimary)
                         .fixedSize(horizontal: false, vertical: true)
@@ -44,20 +53,29 @@ struct LedgerRowView: View {
                 .textStyle(.wideLabel)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     // One line. The note gives way first, and whole; then the market does. The time is never cut.
-                    ViewThatFits(in: .horizontal) {
-                        if let note = row.note {
-                            HStack(spacing: Spacing.s12) {
-                                detail(now: context.date).fixedSize()
-                                Spacer(minLength: 0)
-                                Text(note).fixedSize()
+                    // At accessibility sizes nothing gives way: it wraps.
+                    if typeSize.isAccessibilitySize {
+                        Text(
+                            [place, time(now: context.date), row.note].compactMap(\.self).joined(
+                                separator: " \u{00B7} ")
+                        )
+                        .fixedSize(horizontal: false, vertical: true)
+                    } else {
+                        ViewThatFits(in: .horizontal) {
+                            if let note = row.note {
+                                HStack(spacing: Spacing.s12) {
+                                    detail(now: context.date).fixedSize()
+                                    Spacer(minLength: 0)
+                                    Text(note).fixedSize()
+                                }
                             }
+                            detail(now: context.date)
                         }
-                        detail(now: context.date)
+                        .lineLimit(1)
                     }
-                    .lineLimit(1)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondaryStrong)
                 }
+                .textStyle(.wideCaption)
+                .foregroundStyle(Color.textSecondaryStrong)
             }
         }
         .accessibilityElement(children: .ignore)

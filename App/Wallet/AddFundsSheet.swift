@@ -27,6 +27,7 @@ struct AddFundsSheet: View {
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
                     .contentTransition(.numericText())
+                    .accessibilityLabel("Amount, \(NumberFormat.wholeOrCents(amount ?? 0))")
                     .accessibilityIdentifier("addFunds.amount")
                 Text(caption(state)).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
                     .accessibilityIdentifier("addFunds.available")

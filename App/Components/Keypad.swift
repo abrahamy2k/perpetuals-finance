@@ -7,6 +7,8 @@ import TradingCore
 struct Keypad: View {
     /// Prefix of the keys' identifiers, so two keypads on screen stay distinct in tests.
     var identifier = "key"
+    /// The figure the keys write, said after each one.
+    let typed: String
     let press: (AmountInput.Key) -> Void
 
     private static let letters = ["", "ABC", "DEF", "GHI", "JKL", "MNO", "PQRS", "TUV", "WXYZ"]
@@ -35,6 +37,7 @@ struct Keypad: View {
             .accessibilityIdentifier("\(identifier).delete")
             .accessibilityShowsLargeContentViewer()
         }
+        .onChange(of: typed) { _, new in AccessibilityNotification.Announcement(new).post() }
     }
 
     private func key(label: String, letters: String, filled: Bool, action: @escaping () -> Void) -> some View {

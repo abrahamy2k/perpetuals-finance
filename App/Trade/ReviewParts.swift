@@ -8,21 +8,38 @@ struct ReviewHeader: View {
     let preview: OrderPreview
 
     var body: some View {
-        HStack {
-            HStack(spacing: Spacing.s12) {
-                CoinMark(ticker: ticker, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                    Text(preview.direction == .long ? "Long" : "Short")
-                        .textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                }
+        // The margin goes under the market when the two do not fit whole on one line.
+        ViewThatFits(in: .horizontal) {
+            HStack {
+                name
+                Spacer()
+                margin
             }
-            Spacer()
-            Text(NumberFormat.wholeOrCents(preview.margin))
-                .textStyle(.wideBalance)
-                .foregroundStyle(Color.textPrimary)
+            VStack(alignment: .leading, spacing: Spacing.s8) {
+                name
+                margin
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private var name: some View {
+        HStack(spacing: Spacing.s12) {
+            CoinMark(ticker: ticker, size: 32)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                Text(preview.direction == .long ? "Long" : "Short")
+                    .textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+            }
+        }
+    }
+
+    private var margin: some View {
+        Text(NumberFormat.wholeOrCents(preview.margin))
+            .textStyle(.wideBalance)
+            .foregroundStyle(Color.textPrimary)
+            .accessibilityLabel("Margin \(NumberFormat.wholeOrCents(preview.margin))")
     }
 }
 

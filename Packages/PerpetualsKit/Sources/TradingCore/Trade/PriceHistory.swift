@@ -50,6 +50,17 @@ public enum ChartRange: String, CaseIterable, Sendable {
 
     var seconds: TimeInterval { TimeInterval(minutes * 60) }
 
+    /// `15 minutes`, for VoiceOver.
+    public var spoken: String {
+        switch self {
+        case .oneMinute: "1 minute"
+        case .fifteenMinutes: "15 minutes"
+        case .oneHour: "1 hour"
+        case .fourHours: "4 hours"
+        case .oneDay: "1 day"
+        }
+    }
+
     /// How much time one point stands for. One minute has none: it shows every price.
     var candle: TimeInterval? {
         switch self {

@@ -26,6 +26,7 @@ struct AddMarginSheet: View {
     @State private var contentHeight: CGFloat = 640
     @State private var resultHeight: CGFloat = 400
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
     @Environment(\.pricesStale) private var stale
 
     private var state: AddMarginState {
@@ -33,6 +34,9 @@ struct AddMarginSheet: View {
             position, amount: input.value ?? 0, available: available, markPrice: markPrice, rules: rules
         )
     }
+
+    /// Too tall for the phone at this text size: the figures scroll and the buttons stay.
+    private var scrolls: Bool { typeSize.isAccessibilitySize || contentHeight > room }
 
     /// One sheet for the form and the result: the content cross fades in place and the system moves the height.
     var body: some View {
@@ -53,7 +57,7 @@ struct AddMarginSheet: View {
     }
 
     private var detents: Set<PresentationDetent> {
-        if typeSize.isAccessibilitySize { return [.large] }
+        if typeSize.isAccessibilitySize || (scrolls && added == nil) { return [.large] }
         return [.height(added == nil ? contentHeight : resultHeight)]
     }
 
@@ -79,7 +83,7 @@ struct AddMarginSheet: View {
     private var form: some View {
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Add margin", isSending: write?.phase == .submitting, close: cancel)
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+            ScrollIfNeeded(enabled: scrolls) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
                         Text(input.display)
@@ -107,7 +111,7 @@ struct AddMarginSheet: View {
             } else {
                 addButton
             }
-            Keypad(identifier: "addMargin.key") { key in
+            Keypad(identifier: "addMargin.key", typed: input.display) { key in
                 guard write?.isBusy != true else { return }
                 input.press(key)
                 chosenChip = nil
@@ -117,11 +121,11 @@ struct AddMarginSheet: View {
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s8)
-        .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+        .fixedSize(horizontal: false, vertical: !scrolls)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
-            contentHeight = ceil($0 / 4) * 4
+            if !scrolls { contentHeight = ceil($0 / 4) * 4 }
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .interactiveDismissDisabled(write?.phase == .submitting)

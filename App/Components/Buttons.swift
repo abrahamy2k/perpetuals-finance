@@ -159,6 +159,7 @@ struct FigureRow: View {
 
     private var valueText: some View {
         Text(value).textStyle(.widePrice).foregroundStyle(tone)
+            .accessibilityLabel(value.hasPrefix("\u{2022}") ? "Hidden" : value)
     }
 }
 

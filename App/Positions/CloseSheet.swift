@@ -20,6 +20,7 @@ struct CloseSheet: View {
     @State private var typed = AmountInput()
     @State private var contentHeight: CGFloat = 520
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
     @Environment(\.pricesStale) private var stale
 
     /// The position as it was when the press on the button began: under a finger the figures stand still.
@@ -62,6 +63,9 @@ struct CloseSheet: View {
         return chipsOff ? leave : nil
     }
 
+    /// Too tall for the phone at this text size: the figures scroll and the buttons stay.
+    private var scrolls: Bool { typeSize.isAccessibilitySize || contentHeight > room }
+
     var body: some View {
         let position = snapshot.position
         let estimate = snapshot.closeEstimate(share: share, rules: snapshot.rules)
@@ -69,7 +73,7 @@ struct CloseSheet: View {
         let net = estimate.resultAfterFees
         VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Close", isSending: write?.phase == .submitting, close: cancel)
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+            ScrollIfNeeded(enabled: scrolls) {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
                         Text(
@@ -78,6 +82,10 @@ struct CloseSheet: View {
                         .textStyle(.wideBalance)
                         .foregroundStyle(Color.textPrimary)
                         .contentTransition(.numericText())
+                        .accessibilityLabel(
+                            "Size to close, "
+                                + (chip == nil && !typed.isEmpty
+                                    ? typed.display : NumberFormat.dollars(position.size * share)))
                         Text(caption(estimate))
                             .textStyle(allowed ? .bodyStrong : .wideCaption)
                             .foregroundStyle(allowed ? Color.textPrimary : Color.textSecondary)
@@ -139,7 +147,7 @@ struct CloseSheet: View {
             .buttonStyle(PrimaryButtonStyle { held = $0 ? latest : nil })
             .disabled(!allowed || stale || write?.isBusy == true)
             .accessibilityIdentifier("close.confirm")
-            Keypad(identifier: "close.key") { key in
+            Keypad(identifier: "close.key", typed: typed.display) { key in
                 guard write?.isBusy != true else { return }
                 clearRejected()
                 if chip != nil {
@@ -152,14 +160,14 @@ struct CloseSheet: View {
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s8)
-        .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+        .fixedSize(horizontal: false, vertical: !scrolls)
         .onGeometryChange(for: CGFloat.self) {
             $0.size.height
         } action: {
-            contentHeight = ceil($0 / 4) * 4
+            if !scrolls { contentHeight = ceil($0 / 4) * 4 }
         }
         .frame(maxHeight: .infinity, alignment: .top)
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
+        .presentationDetents([scrolls ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(write?.phase == .submitting)

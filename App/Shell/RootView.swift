@@ -115,6 +115,11 @@ struct RootView: View {
         content
             .onChange(of: selection, initial: true) { _, tab in tabChanged(tab) }
             .onChange(of: path) { _, new in pathChanged(new) }
+            .onChange(of: model.homeFeed) { _, feed in
+                AccessibilityNotification.Announcement(
+                    feed == .live ? "Prices are live again." : "Prices are delayed. " + WritesPausedLine.screen
+                ).post()
+            }
     }
 
     private func perform(_ action: HomeOverview.ActionKind) {

@@ -28,6 +28,7 @@ struct AutoCloseSheet: View {
     /// The sheet stands on its content, so it grows by a line when a side gets its note.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
     @Environment(\.pricesStale) private var stale
 
     init(
@@ -96,9 +97,12 @@ struct AutoCloseSheet: View {
             .compactMap(\.self).joined(separator: " \u{00B7} ")
     }
 
+    /// Too tall for the phone at this text size: the figures scroll and the buttons stay.
+    private var scrolls: Bool { typeSize.isAccessibilitySize || contentHeight > room }
+
     var body: some View {
         Group {
-            if typeSize.isAccessibilitySize {
+            if scrolls {
                 VStack(spacing: Spacing.s16) {
                     header
                     ScrollView { fields }.scrollBounceBehavior(.basedOnSize)
@@ -122,7 +126,7 @@ struct AutoCloseSheet: View {
             }
         }
         .padding(.horizontal, Spacing.s16)
-        .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
+        .presentationDetents([scrolls ? .large : .height(contentHeight)])
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
     }
@@ -183,7 +187,7 @@ struct AutoCloseSheet: View {
     }
 
     private var keypad: some View {
-        Keypad(identifier: "autoClose.key") { key in
+        Keypad(identifier: "autoClose.key", typed: inputs[active]?.input.display ?? "") { key in
             // Typing into the other figure of a side starts that figure afresh.
             var input = kind == .price ? Self.input(nil) : Self.returnInput
             if let entry = inputs[active], entry.source == kind { input = entry.input }

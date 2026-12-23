@@ -107,7 +107,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         app.buttons["review.confirm"].tap()
         let phrase = app.descendants(matching: .any)["result.toLiquidation"]
         XCTAssertTrue(phrase.waitForExistence(timeout: 10))
-        XCTAssertEqual(phrase.label, "19.5% to liquidation")
+        XCTAssertTrue(phrase.label.hasPrefix("19.5% to liquidation at $"), phrase.label)
         // The result is a full screen cover: capture it once it has finished sliding up and sits at the top.
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "review-opened-grain")

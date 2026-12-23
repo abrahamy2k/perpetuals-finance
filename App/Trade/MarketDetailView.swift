@@ -115,6 +115,7 @@ struct MarketDetailView: View {
             }
             HStack(alignment: .center, spacing: Spacing.s12) {
                 Text(reading?.point.priceText ?? row.priceText)
+                    .accessibilityLabel("Price, \(reading?.point.priceText ?? row.priceText)")
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)

@@ -10,6 +10,7 @@ struct SendSheet: View {
     let finished: (SendOutcome, SendQuote) -> Void
 
     @State private var addingFunds = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     var body: some View {
         VStack(spacing: Spacing.s24) {
@@ -22,7 +23,9 @@ struct SendSheet: View {
             }
         }
         .fittedSheet()
-        .animation(.snappy, value: model.step)
+        .animation(reduceMotion ? nil : .snappy, value: model.step)
+        // Each step is a new page of the sheet: VoiceOver starts it at the top.
+        .onChange(of: model.step) { AccessibilityNotification.ScreenChanged().post() }
         .interactiveDismissDisabled(model.isSending)
         // The balance no longer covers the amount: the first step comes back and says so.
         .onChange(of: model.canSend, initial: true) { _, can in
@@ -90,7 +93,7 @@ private struct SendAmountStep: View {
                 .buttonStyle(PrimaryButtonStyle())
                 .disabled(!model.amountState.canContinue)
 
-            Keypad(press: model.press)
+            Keypad(typed: model.input.display, press: model.press)
         }
     }
 
@@ -163,6 +166,7 @@ private struct SendReviewStep: View {
                     HStack(alignment: .top, spacing: Spacing.s16) {
                         Text("To").foregroundStyle(Color.textSecondaryStrong)
                         Text(quote.address.text)
+                            .speechSpellsOutCharacters()
                             .foregroundStyle(Color.textPrimary)
                             .multilineTextAlignment(.trailing)
                             .fixedSize(horizontal: false, vertical: true)
