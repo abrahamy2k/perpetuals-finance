@@ -87,12 +87,13 @@ public struct FeedStateMachine: Hashable, Sendable {
         case .loading:
             feed.status = .live
             events.append(.live(symbol: symbol))
-        case .stale:
+        case .live where time - (feed.lastMarkAt ?? time) < Self.staleAfter:
+            break
+        // The app may have slept through the silence, so a mark can come before the clock has said Stale.
+        case .stale, .live:
             feed.status = .live
             let gap = StaleGap(staleSince: feed.lastMarkAt ?? time, restoredAt: time, firstRestoredMark: price)
             events.append(.restored(symbol: symbol, gap: gap))
-        case .live:
-            break
         }
         feed.lastMark = price
         feed.lastMarkAt = time
@@ -131,6 +132,17 @@ public struct FeedStateMachine: Hashable, Sendable {
             events.append(.stale(symbol: symbol, since: last))
         }
         return events
+    }
+}
+
+/// Whether an answer that arrives now can fill at the price held.
+public enum PriceFreshness {
+    /// Not while the market is Stale, and not on a price old enough to be: after a sleep the answer can come before
+    /// the clock has said so.
+    public static func canFill(isStale: Bool, lastUpdate: Date?, now: Date) -> Bool {
+        guard !isStale else { return false }
+        guard let lastUpdate else { return true }
+        return now.timeIntervalSince(lastUpdate) * 1_000 < Double(FeedStateMachine.staleAfter)
     }
 }
 

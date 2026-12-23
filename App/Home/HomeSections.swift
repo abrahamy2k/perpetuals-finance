@@ -33,6 +33,11 @@ struct MoversSection: View {
                         if mover.id != movers.first?.id { Spacer(minLength: Spacing.s8) }
                         button(mover)
                     }
+                    // A quiet day can bring fewer than three: they keep the places of the first ones.
+                    ForEach(movers.count..<max(3, movers.count), id: \.self) { _ in
+                        Spacer(minLength: Spacing.s8)
+                        Color.clear.frame(width: 88, height: 1)
+                    }
                 }
                 VStack(alignment: .leading, spacing: Spacing.s16) {
                     ForEach(movers) { button($0) }
@@ -210,6 +215,9 @@ struct MarketRowView: View {
             }
             .contentTransition(.numericText())
         }
+        // Stacked, each row starts at the margin and keeps its distance from the next.
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .padding(.vertical, typeSize.isAccessibilitySize ? Spacing.s8 : 0)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(row.name), \(row.ticker), up to \(row.leverageText)")
         .accessibilityValue("\(row.priceText), \(row.changeText) in 24 hours")

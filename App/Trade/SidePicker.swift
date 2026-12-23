@@ -17,7 +17,7 @@ struct SidePicker: View {
             side("Short", .short)
         }
         .padding(Spacing.s4)
-        .frame(height: 40)
+        .frame(minHeight: 40)
         .background(SegmentPaint.track(preferences), in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Side")
@@ -69,6 +69,8 @@ struct TicketNote: View {
         .foregroundStyle(isDanger ? Color.textPrimary : Color.textSecondaryStrong)
         .modifier(NoteGround())
         .accessibilityElement(children: .combine)
+        // Once, not at each price its figures follow.
+        .onAppear { AccessibilityNotification.Announcement(text).post() }
         .accessibilityIdentifier("ticket.note")
     }
 }
@@ -99,6 +101,7 @@ struct OrderTypeControl: View {
             Text(title)
                 .textStyle(.wideCaption)
                 .foregroundStyle(selected ? Color.textPrimary : Color.textSecondary)
+                .fixedSize()
                 .padding(.horizontal, Spacing.s12)
                 .frame(minHeight: 28)
                 .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))

@@ -1,35 +1,36 @@
 import DesignSystem
 import SwiftUI
 
-/// The licensed backgrounds: bg2 behind the header, bg1 behind the middle of the page,
-/// faded into the canvas, with the scrims that keep text above them at AA contrast. Positions follow
-/// the Figma frame, measured from the top of the scroll content (62 pt below the screen top).
-struct HomeBackground: View {
+extension View {
+    /// Home's light, pinned to the screen: the page and the rewards pass over it and nothing moves it.
+    func homeBackground() -> some View {
+        background(alignment: .top) { HomeHeaderLight() }
+    }
+}
+
+/// The canvas alone under Reduce Transparency, as on the other screens.
+private struct HomeHeaderLight: View {
+    @Environment(\.displayPreferences) private var preferences
+
+    var body: some View {
+        if !preferences.reduceTransparency { HeaderLight().ignoresSafeArea() }
+    }
+}
+
+/// The one light of Home (Figma BG / top): the licensed picture at 25%, faded into the canvas by 621 pt, under the
+/// scrim that runs from the header to the rewards. Measured from the top of the screen.
+private struct HeaderLight: View {
     @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
         ZStack(alignment: .top) {
-            Image("Home/bg2")
-                .resizable()
-                .scaledToFill()
+            Color.clear
                 .frame(height: 650)
+                .overlay { Image("Home/field-top").resizable().scaledToFill() }
                 .clipped()
-                .overlay(Color.bgCanvas.opacity(0.72))
-                .mask { fade(solidUntil: 0.55) }
-                .offset(y: -62)
-
-            Image("Home/bg1")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 305)
-                .clipped()
-                .overlay(Color.bgCanvas.opacity(0.5))
-                .mask { fade(solidUntil: 0.35, fadesIn: true) }
-                .offset(y: 942)
-
             scrim
-                .frame(height: 413)
-                .offset(y: 71)
+                .frame(height: 439)
+                .offset(y: 133)
         }
         .opacity(preferences.increaseContrast ? 0.55 : 1)
         .frame(maxWidth: .infinity, alignment: .top)
@@ -41,35 +42,25 @@ struct HomeBackground: View {
         LinearGradient(
             stops: [
                 .init(color: Color.bgCanvas.opacity(0), location: 0),
-                .init(color: Color.bgCanvas.opacity(0.35), location: 0.25),
-                .init(color: Color.bgCanvas.opacity(0.35), location: 0.75),
+                .init(color: Color.bgCanvas.opacity(0.35), location: 0.116),
+                .init(color: Color.bgCanvas.opacity(0.35), location: 0.884),
                 .init(color: Color.bgCanvas.opacity(0), location: 1),
             ],
             startPoint: .top,
             endPoint: .bottom
         )
     }
-
-    private func fade(solidUntil location: CGFloat, fadesIn: Bool = false) -> LinearGradient {
-        var stops: [Gradient.Stop] = []
-        if fadesIn { stops.append(.init(color: .clear, location: 0)) }
-        stops.append(.init(color: .black, location: fadesIn ? location : 0))
-        stops.append(.init(color: .black, location: fadesIn ? 1 - location : location))
-        stops.append(.init(color: .clear, location: 1))
-        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
-    }
 }
 
-/// The grain field (Figma bg1 1441:8716) behind a full screen such as the trade result: bg1 under a
-/// canvas scrim that keeps text at AA contrast; stronger under Increase Contrast, solid under Reduce Transparency.
+/// The light of Home's header behind a full screen such as the trade result; fainter under Increase Contrast, solid
+/// under Reduce Transparency.
 struct GrainField: View {
     @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
-        // The same field as Home (bg2 and bg1 under the canvas tint), so every full screen matches its tone.
         ZStack(alignment: .top) {
             Color.bgCanvas
-            if !preferences.reduceTransparency { HomeBackground() }
+            if !preferences.reduceTransparency { HeaderLight().offset(y: -62) }
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)

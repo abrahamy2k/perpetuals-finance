@@ -29,7 +29,11 @@ struct AddressField: View {
         }
         // A valid one says nothing to the eye; it is still said to VoiceOver.
         .onChange(of: state) { _, new in
-            if new.address != nil { AccessibilityNotification.Announcement("Valid address").post() }
+            if new.address != nil {
+                AccessibilityNotification.Announcement("Valid address").post()
+            } else if new == .invalid {
+                AccessibilityNotification.Announcement("Not a valid Arbitrum address.").post()
+            }
         }
     }
 

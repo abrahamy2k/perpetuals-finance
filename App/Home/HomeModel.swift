@@ -50,6 +50,7 @@ final class HomeModel {
         live.show(
             LiveFeed.Visit(
                 positions: { [weak self] in self?.account.positions ?? [] },
+                openedAt: { [weak self] in self?.account.openedAt[$0] },
                 liquidated: { [weak self] id, price, at in self?.liquidate(id, price: price, at: at) },
                 draw: { [weak self] in self?.draw($0) }
             ))

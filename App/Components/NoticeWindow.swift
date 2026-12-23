@@ -160,7 +160,7 @@ private struct OverNoticeView: View {
         .accessibilityIdentifier("notice.over")
         .onAppear {
             withAnimation(.easeOut(duration: 0.2)) { isShown = true }
-            AccessibilityNotification.Announcement(notice.text).post()
+            NoticeVoice.say(notice)
         }
         .task {
             guard let hold = notice.holdSeconds else { return }

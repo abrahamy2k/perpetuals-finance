@@ -26,6 +26,7 @@ public actor LiveMarketData: MarketData {
     private let now: @Sendable () -> Int64
     private let sleep: @Sendable (Int) async throws -> Void
     private let openPositions: @Sendable (String) async -> [Position]
+    private let openedAt: @Sendable (String) async -> Int64?
 
     private var listed: [String: LiveMarket] = [:]
     private var feed = FeedStateMachine(symbols: [])
@@ -49,6 +50,7 @@ public actor LiveMarketData: MarketData {
 
     /// - Parameters:
     ///   - openPositions: the simulated open positions of a market, for the gap check on Restored.
+    ///   - openedAt: when the position with an id opened, epoch milliseconds.
     public init(
         client: HyperliquidClient,
         catalogue: [MarketListing] = LiveMarkets.catalogue,
@@ -56,13 +58,15 @@ public actor LiveMarketData: MarketData {
         sleep: @escaping @Sendable (Int) async throws -> Void = {
             try await Task.sleep(nanoseconds: UInt64($0) * 1_000_000_000)
         },
-        openPositions: @escaping @Sendable (String) async -> [Position] = { _ in [] }
+        openPositions: @escaping @Sendable (String) async -> [Position] = { _ in [] },
+        openedAt: @escaping @Sendable (String) async -> Int64? = { _ in nil }
     ) {
         self.client = client
         self.catalogue = catalogue
         self.now = now
         self.sleep = sleep
         self.openPositions = openPositions
+        self.openedAt = openedAt
     }
 
     // MARK: Reading
@@ -276,6 +280,8 @@ public actor LiveMarketData: MarketData {
         guard !positions.isEmpty else {
             return [.restored(symbol: symbol, gap: gap), .price(market, at: time)]
         }
+        var watched: [(Position, Int64?)] = []
+        for position in positions { watched.append((position, await openedAt(position.id))) }
         restoring[symbol] = (market, time)
         restoringSince[symbol] = gap.staleSince
         restoreCount += 1
@@ -285,13 +291,13 @@ public actor LiveMarketData: MarketData {
         let client = client
         let sleep = sleep
         let body = gap.candleRequestBody(coin: market.listing.baseAsset)
-        let fetch = Task {
+        let fetch = Task { [watched] in
             let candles = (try? await client.candles(body)) ?? []
-            self.finishRestore(symbol, token: token, gap: gap, candles: candles, positions: positions)
+            self.finishRestore(symbol, token: token, gap: gap, candles: candles, positions: watched)
         }
-        let limit = Task {
+        let limit = Task { [watched] in
             do { try await sleep(Self.candleWaitSeconds) } catch { return }
-            self.finishRestore(symbol, token: token, gap: gap, candles: [], positions: positions)
+            self.finishRestore(symbol, token: token, gap: gap, candles: [], positions: watched)
         }
         restoreTasks[symbol] = [fetch, limit]
         return []
@@ -299,7 +305,7 @@ public actor LiveMarketData: MarketData {
 
     /// The gap check is done: report Restored and each position's outcome, then the latest price.
     private func finishRestore(
-        _ symbol: String, token: Int, gap: StaleGap, candles: [VenueCandle], positions: [Position]
+        _ symbol: String, token: Int, gap: StaleGap, candles: [VenueCandle], positions: [(Position, Int64?)]
     ) {
         // A late answer from a dropped or earlier restore of the same market changes nothing.
         guard restoreTokens[symbol] == token, let held = restoring.removeValue(forKey: symbol) else { return }
@@ -314,11 +320,12 @@ public actor LiveMarketData: MarketData {
         )
         var events: [MarketDataEvent] = [.restored(symbol: symbol, gap: covered)]
         let rules = listed[symbol]?.rules ?? held.market.rules
-        for position in positions {
+        for (position, opened) in positions {
             let outcome = try? StaleGapCheck.liquidationDuringGap(
                 direction: position.direction,
                 liquidationPrice: position.liquidationPrice(rules: rules),
-                gap: covered
+                gap: covered,
+                openedAt: opened
             )
             events.append(.gapChecked(positionID: position.id, symbol: symbol, outcome: outcome ?? .notLiquidated))
         }

@@ -115,6 +115,11 @@ struct RootView: View {
         content
             .onChange(of: selection, initial: true) { _, tab in tabChanged(tab) }
             .onChange(of: path) { _, new in pathChanged(new) }
+            .onChange(of: model.homeFeed) { _, feed in
+                AccessibilityNotification.Announcement(
+                    feed == .live ? "Prices are live again." : "Prices are delayed. " + WritesPausedLine.screen
+                ).post()
+            }
     }
 
     private func perform(_ action: HomeOverview.ActionKind) {
@@ -147,7 +152,7 @@ struct RootView: View {
                     ranking: model.ranking,
                     recent: model.memory.recent,
                     feed: model.marketsFeed,
-                    lastUpdate: model.lastUpdate,
+                    lastUpdate: model.marketsUpdate,
                     retry: model.retry,
                     open: { path.append(.market($0)) }
                 )
@@ -217,6 +222,11 @@ struct RootView: View {
         }
     }
 
+    /// A second tap while the screen is leaving finds nothing to leave.
+    private func goBack() {
+        if !path.isEmpty { path.removeLast() }
+    }
+
     @ViewBuilder
     private func destination(_ route: TradeRoute) -> some View {
         switch route {
@@ -232,7 +242,7 @@ struct RootView: View {
                     openPosition: { path.append(.position($0)) },
                     stale: model.isStale(market.id),
                     lastUpdate: model.lastUpdate(of: market.id),
-                    back: { path.removeLast() },
+                    back: goBack,
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
                 )
@@ -247,7 +257,7 @@ struct RootView: View {
                     answer: configuration.orderAnswer,
                     session: model,
                     addFunds: { addingFunds = true },
-                    back: { path.removeLast() },
+                    back: goBack,
                     finished: { outcome, id, view in
                         path.removeAll()
                         selection = .positions
@@ -258,10 +268,10 @@ struct RootView: View {
                 .environment(\.pricesStale, model.isStale(market.id))
             }
         case .order(let order):
-            OrderDetailView(model: model, order: order, back: { path.removeLast() })
+            OrderDetailView(model: model, order: order, back: goBack)
         case .position(let id, let addsMargin):
             PositionDetailView(
-                model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer,
+                model: model, positionID: id, back: goBack, answer: configuration.orderAnswer,
                 addsMargin: addsMargin)
         }
     }

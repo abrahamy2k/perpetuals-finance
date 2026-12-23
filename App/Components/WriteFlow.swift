@@ -37,9 +37,10 @@ final class WriteFlow {
 
     /// Runs the write. `done` applies it once the venue confirms it; `pending` is the write the account keeps if
     /// the answer is unknown, and `closeSheet` runs when that pending write fills, or finds nothing left to
-    /// act on, while the sheet is open.
+    /// act on, while the sheet is open. `refusal` is why the answer cannot fill, asked when it comes.
     func submit(
         pending: PendingWrite.Kind? = nil,
+        refusal: @escaping @MainActor () -> String? = { nil },
         closeSheet: @escaping @MainActor () -> Void = {},
         _ done: @escaping @MainActor () -> Void
     ) {
@@ -52,7 +53,12 @@ final class WriteFlow {
             answered = true
             switch next {
             case .filled:
-                done()
+                if let reason = refusal() {
+                    resolvedText = reason
+                    phase = .rejected
+                } else {
+                    done()
+                }
             case .rejected, .notSent:
                 phase = .rejected
             case .unknown:

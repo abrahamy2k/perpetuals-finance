@@ -79,14 +79,20 @@ public enum AddMarginChips {
         _ position: Position, _ mark: Decimal, _ rules: TradingRules, clears: (Decimal, Decimal) -> Bool
     ) -> Decimal? {
         let limit = NSDecimalNumber(decimal: position.size - position.margin).intValue
-        guard limit >= 1 else { return nil }
-        for dollars in 1...limit {
+        func isEnough(_ dollars: Int) -> Bool {
             var moved = position
             moved.margin += Decimal(dollars)
             let risk = moved.snapshot(markPrice: mark, rules: rules).risk
-            if clears(risk.bufferLeft, risk.distanceToLiquidation) { return Decimal(dollars) }
+            return clears(risk.bufferLeft, risk.distanceToLiquidation)
         }
-        return nil
+        guard limit >= 1, isEnough(limit) else { return nil }
+        // More margin never leaves less room, so the first amount that is enough is found by halves.
+        var (short, enough) = (0, limit)
+        while enough - short > 1 {
+            let middle = (short + enough) / 2
+            if isEnough(middle) { enough = middle } else { short = middle }
+        }
+        return Decimal(enough)
     }
 }
 

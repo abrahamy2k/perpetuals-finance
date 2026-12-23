@@ -76,6 +76,9 @@ jobs:
         uses: maxim-lobanov/setup-xcode@v1
         with:
           xcode-version: "26.6"
+      - name: Install the Metal Toolchain
+        # Xcode ships without it, and the glass of the rewards is a Metal shader.
+        run: xcodebuild -downloadComponent MetalToolchain
       - name: Install XcodeGen 2.49.1
         run: |
           curl -fsSL -o xcodegen.zip https://github.com/yonaskolb/XcodeGen/releases/download/2.49.1/xcodegen.zip

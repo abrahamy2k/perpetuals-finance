@@ -76,6 +76,9 @@ struct ChartReferenceLayer: View {
     private func label(_ text: String, color: Color, top: CGFloat, plot: CGFloat) -> some View {
         Text(text)
             .textStyle(.wideCaption)
+            // One line of a known height, or it covers the ranges under the plot. The rows below carry both prices.
+            .lineLimit(1)
+            .dynamicTypeSize(...DynamicTypeSize.xxLarge)
             .foregroundStyle(color)
             .padding(.trailing, Spacing.s4)
             .background(Color.bgCanvas.opacity(0.9))

@@ -71,4 +71,21 @@ final class StaleGapTests: XCTestCase {
         XCTAssertEqual((request["startTime"] as? NSNumber)?.int64Value, 1_000)
         XCTAssertEqual((request["endTime"] as? NSNumber)?.int64Value, 61_000)
     }
+
+    func testThePricesFromBeforeThePositionOpenedDoNotLiquidateIt() throws {
+        let opening = VenueCandle(openTime: 0, closeTime: 59_999, open: 101, high: 101, low: 90, close: 100)
+        let after = candle(60_000, low: "99", high: "101")
+        func outcome(_ candles: [VenueCandle]) throws -> GapOutcome {
+            try StaleGapCheck.liquidationDuringGap(
+                direction: .long, liquidationPrice: 95,
+                gap: StaleGap(staleSince: 50_000, restoredAt: 130_000, firstRestoredMark: 100, candles: candles),
+                openedAt: 40_000)
+        }
+        XCTAssertEqual(try outcome([opening, after]), .notLiquidated)
+        XCTAssertEqual(
+            try outcome([opening, candle(60_000, low: "94", high: "101")]),
+            .liquidated(price: 95, at: 60_000, basis: .candle))
+        let closedUnder = VenueCandle(openTime: 0, closeTime: 59_999, open: 101, high: 101, low: 90, close: 94)
+        XCTAssertEqual(try outcome([closedUnder, after]), .liquidated(price: 95, at: 50_000, basis: .candle))
+    }
 }

@@ -69,7 +69,8 @@ struct HomeView: View {
                 RewardsSection(rewards: overview.rewards, open: openMarket).enters(5)
                 // A list with no market in it takes its title away.
                 if !overview.gainers.isEmpty {
-                    MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket).enters(6)
+                    MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
+                        .enters(6)
                 }
                 if !overview.losers.isEmpty {
                     MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
@@ -79,17 +80,18 @@ struct HomeView: View {
                 banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
                     .enters(7)
-                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets).enters(8)
+                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
+                    .enters(8)
             }
             .padding(.top, Spacing.s40)
             .padding(.bottom, Spacing.s32)
             // The content takes the scroll view's width, so the 16 pt insets land on the screen edges.
             .containerRelativeFrame(.horizontal, alignment: .leading)
-            .background(alignment: .top) { HomeBackground() }
         }
         .scrollIndicators(.hidden)
         .topScrollEdge()
         .bannerScrollSpace()
+        .homeBackground()
     }
 
     private func banner(_ banner: HomeOverview.Banner) -> some View {

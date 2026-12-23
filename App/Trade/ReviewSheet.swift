@@ -39,6 +39,7 @@ struct ReviewSheet: View {
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
+    @Environment(\.sheetRoom) private var room
     @Environment(\.pricesStale) private var stale
 
     private let flow = OrderFlow()
@@ -79,17 +80,20 @@ struct ReviewSheet: View {
         }
     }
 
+    /// Too tall for the phone at this text size: the figures scroll and the buttons stay.
+    private var scrolls: Bool { typeSize.isAccessibilitySize || contentHeight > room }
+
     var body: some View {
         if let preview = shown {
             content(preview)
                 .padding(.horizontal, Spacing.s16)
                 .padding(.top, Spacing.s16)
                 .padding(.bottom, Spacing.s8)
-                .fixedSize(horizontal: false, vertical: !typeSize.isAccessibilitySize)
+                .fixedSize(horizontal: false, vertical: !scrolls)
                 .onGeometryChange(for: CGFloat.self) {
                     $0.size.height
                 } action: {
-                    contentHeight = ceil($0 / 4) * 4
+                    if !scrolls { contentHeight = ceil($0 / 4) * 4 }
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .contentShape(Rectangle())
@@ -98,7 +102,7 @@ struct ReviewSheet: View {
                         tapped = ScreenTap(place: $0.location, time: ProcessInfo.processInfo.systemUptime)
                     }
                 )
-                .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
+                .presentationDetents([scrolls ? .large : .height(contentHeight)])
                 .sheetMaterial()
                 .presentationCornerRadius(Radius.sheet)
                 // Unknown can be closed: the pending write belongs to the account, not to this sheet.
@@ -125,7 +129,7 @@ struct ReviewSheet: View {
         )
         return VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Review", isSending: isSubmitting, close: close)
-            ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
+            ScrollIfNeeded(enabled: scrolls) {
                 VStack(spacing: Spacing.s16) {
                     ReviewHeader(ticker: market.baseAsset, preview: preview)
                     VStack(spacing: Spacing.s12) {
@@ -221,7 +225,9 @@ struct ReviewSheet: View {
         case .rejected:
             "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5%."
         case .notSent:
-            "Not sent. Nothing was charged. Check your connection."
+            stale
+                ? "Not sent. Nothing was charged. Prices are delayed."
+                : "Not sent. Nothing was charged. Check your connection."
         case .unknown:
             "No answer yet. It may have opened. Follow it in Positions."
         case .stillChecking:
@@ -297,8 +303,16 @@ struct ReviewSheet: View {
         guard next == .filled, let mark = session.market(symbol: preview.marketSymbol)?.markPrice else {
             return Self.event(for: next)
         }
-        return preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules).map { .filledAt($0) }
-            ?? .rejected
+        guard session.canFill(preview.marketSymbol) else { return .notSent }
+        if let filled = preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules) {
+            return .filledAt(filled)
+        }
+        // Inside the limit it carries, only an Auto close price can have stopped it.
+        if preview.direction == .long ? mark <= limitPrice : mark >= limitPrice {
+            refused = true
+            refusal = "An Auto close price no longer fits."
+        }
+        return .rejected
     }
 
     /// The sheet goes. An order that was on its way does not go with it: the account finishes it and tells.

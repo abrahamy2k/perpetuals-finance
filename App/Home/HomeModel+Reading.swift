@@ -24,6 +24,11 @@ extension HomeModel {
     /// Writes on a market stop while its price is not live.
     func isStale(_ symbol: String) -> Bool { feed != .live || liveView.stale.contains(symbol) }
 
+    /// Whether the venue's answer can fill now: never at a delayed price.
+    func canFill(_ symbol: String) -> Bool {
+        PriceFreshness.canFill(isStale: isStale(symbol), lastUpdate: liveView.lastUpdate[symbol], now: Date())
+    }
+
     /// What Positions and Wallet say: their figures stand on the markets of the open positions.
     var accountFeed: FeedMode { feedMode(over: account.positions.map(\.marketSymbol)) }
 
@@ -39,6 +44,11 @@ extension HomeModel {
     }
 
     func lastUpdate(of symbol: String) -> Date { liveView.lastUpdate[symbol] ?? lastUpdate }
+
+    /// The oldest reading among the delayed markets, for the line on Markets.
+    var marketsUpdate: Date {
+        markets.map(\.id).filter(isStale).map(lastUpdate(of:)).min() ?? lastUpdate
+    }
 
     /// The oldest reading the account stands on.
     var oldestUpdate: Date { HomeDelayed.usedSymbols(account).map(lastUpdate(of:)).min() ?? lastUpdate }

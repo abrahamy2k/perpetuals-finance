@@ -65,6 +65,8 @@ struct MarketPositionCard: View {
             Text(row.returnText).textStyle(.wideChange)
         }
         .foregroundStyle(resultColor)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Unrealised PnL \(row.pnlText), \(row.returnText)")
     }
 
     /// Caution is a grey word; only Danger takes colour and the triangle. VoiceOver reads the full label.

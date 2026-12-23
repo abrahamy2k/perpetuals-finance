@@ -32,6 +32,7 @@ struct HoldButton<Order: Equatable>: View {
     @State private var isListening = false
     @Environment(\.isEnabled) private var isEnabled
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     private var now: TimeInterval { ProcessInfo.processInfo.systemUptime }
 
@@ -75,6 +76,7 @@ struct HoldButton<Order: Equatable>: View {
         words
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
+            .padding(.vertical, typeSize.isAccessibilitySize ? Spacing.s8 : 0)
             .background { fill }
             .contentShape(Capsule())
             .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
@@ -94,7 +96,8 @@ struct HoldButton<Order: Equatable>: View {
         Text(text)
             .textStyle(.brandButton)
             .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
-            .lineLimit(1)
+            .multilineTextAlignment(.center)
+            .lineLimit(typeSize.isAccessibilitySize ? 3 : 1)
             .minimumScaleFactor(0.7)
             .opacity(isAsking && !isListening ? 0.6 : 1)
             .animation(isListening ? .linear(duration: 0.14) : nil, value: isListening)

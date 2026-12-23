@@ -2,124 +2,45 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The rewards, on clear glass over a field of colour. The field moves slower than the page and the cards, so what
-/// the edges of the glass bend is always changing.
+/// The rewards, on thick clear glass. The light behind the page is pinned to the screen, so the glass bends something
+/// else each time the cards or the page pass over it.
 struct RewardsSection: View {
     let rewards: [HomeOverview.Reward]
     /// Opens a market's detail by its ticker, paid or not.
     let open: (String) -> Void
-
-    @State private var travel: CGFloat = 0
+    @State private var width: CGFloat = 402
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             SectionTitle(title: "Your rewards")
             ScrollView(.horizontal) {
-                GlassEffectContainer(spacing: 0) {
-                    HStack(spacing: Spacing.s12) {
-                        ForEach(rewards) { reward in
-                            Button {
-                                open(reward.ticker)
-                            } label: {
-                                RewardCard(reward: reward)
-                            }
-                            // The glass itself answers the finger.
-                            .buttonStyle(.plain)
-                            // From the core: a paid card reads "Paid" on screen and keeps its market here.
-                            .accessibilityLabel(reward.accessibilityLabel)
-                            .accessibilityHint("Opens \(reward.ticker)-USD")
-                            .accessibilityIdentifier("home.reward.\(reward.ticker)")
+                HStack(spacing: Spacing.s12) {
+                    ForEach(rewards) { reward in
+                        Button {
+                            open(reward.ticker)
+                        } label: {
+                            RewardCard(reward: reward, screenWidth: width)
                         }
+                        .buttonStyle(.press)
+                        // From the core: a paid card reads "Paid" on screen and keeps its market here.
+                        .accessibilityLabel(reward.accessibilityLabel)
+                        .accessibilityHint("Opens \(reward.ticker)-USD")
+                        .accessibilityIdentifier("home.reward.\(reward.ticker)")
                     }
-                    .padding(.horizontal, Spacing.s16)
-                    .padding(.vertical, Spacing.s8)
                 }
+                .padding(.horizontal, Spacing.s16)
+                .padding(.vertical, Spacing.s8)
             }
             .scrollIndicators(.hidden)
             .scrollClipDisabled()
-            .onScrollGeometryChange(for: CGFloat.self) {
-                $0.contentOffset.x
-            } action: {
-                travel = $1
-            }
         }
-        .background { RewardsField(travel: travel) }
-    }
-}
-
-/// The colour behind the rewards: the licensed grain, brighter here than on the rest of the page.
-private struct RewardsField: View {
-    let travel: CGFloat
-    @Environment(\.displayPreferences) private var preferences
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        if !preferences.reduceTransparency {
-            let still = reduceMotion
-            let shift = still ? 0 : -travel * 0.18
-            Color.clear
-                .overlay {
-                    ZStack {
-                        Image("Home/bg1").resizable().scaledToFill().frame(width: 640, height: 434)
-                        // Hard-edged light is what the glass can bend: it breaks where it enters a card.
-                        beam.offset(x: -70, y: 30)
-                        beam.offset(x: 190, y: -10)
-                        beam.offset(x: 420, y: 40)
-                    }
-                    .visualEffect { image, proxy in
-                        let page = proxy.frame(in: .scrollView(axis: .vertical)).midY
-                        return image.offset(x: shift, y: still ? 0 : (320 - page) * 0.14)
-                    }
-                }
-                .frame(height: 270)
-                .clipped()
-                .mask {
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0), .init(color: .black.opacity(0.18), location: 0.16),
-                            // Held back behind the title, so its words keep AA contrast.
-                            .init(color: .black.opacity(0.5), location: 0.34),
-                            .init(color: .black, location: 0.44), .init(color: .black, location: 0.62),
-                            .init(color: .black.opacity(0.18), location: 0.86), .init(color: .clear, location: 1),
-                        ],
-                        startPoint: .top, endPoint: .bottom)
-                }
-                .opacity(preferences.increaseContrast ? 0.4 : 0.9)
-                .allowsHitTesting(false)
-                .accessibilityHidden(true)
-        }
-    }
-
-    /// The narrow end of the light in bg2.
-    private var beam: some View {
-        Image("Home/bg2")
-            .resizable()
-            .frame(width: 210, height: 455)
-            // Feathered, so the edge of the picture never shows.
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0), .init(color: .black, location: 0.2),
-                        .init(color: .black, location: 0.72), .init(color: .clear, location: 0.95),
-                    ],
-                    startPoint: .top, endPoint: .bottom)
-            }
-            .mask {
-                LinearGradient(
-                    stops: [
-                        .init(color: .clear, location: 0), .init(color: .black, location: 0.22),
-                        .init(color: .black, location: 0.7), .init(color: .clear, location: 0.95),
-                    ],
-                    startPoint: .leading, endPoint: .trailing)
-            }
-            .rotationEffect(.degrees(14))
-            .offset(y: -80)
-            .blendMode(.screen)
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
     }
 }
 
 struct RewardCard: View {
     let reward: HomeOverview.Reward
+    let screenWidth: CGFloat
 
     var body: some View {
         HStack(spacing: Spacing.s4) {
@@ -142,17 +63,26 @@ struct RewardCard: View {
         .padding(.trailing, Spacing.s16)
         .padding(.vertical, Spacing.s8)
         .contentShape(shape)
-        .modifier(ClearGlass(shape: shape))
+        .modifier(LensGlass(shape: shape, screenWidth: screenWidth))
     }
 
     private var shape: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.xl, style: .continuous) }
 }
 
-/// Clear Liquid Glass with no tint: nothing is frosted, the edges bend what passes behind. A light ink stands only
-/// under the words, and the rim catches a light that enters at the top left. Solid with Reduce Transparency.
-private struct ClearGlass: ViewModifier {
+/// Thick clear glass (Figma Glass: refraction 95, depth 100, dispersion 100, frost 0). The system glass does not say
+/// how much it bends, so the card draws Home's light itself, through a lens, from where it stands on the screen. A
+/// light ink stands only under the words, and the rim catches a light from each side. Solid with Reduce Transparency.
+private struct LensGlass: ViewModifier {
     let shape: RoundedRectangle
+    let screenWidth: CGFloat
     @Environment(\.displayPreferences) private var preferences
+
+    /// How far past its edge the glass reaches for light, in points.
+    private static let bend: CGFloat = 140
+    /// How far apart red and blue bend.
+    private static let dispersion: CGFloat = 0.3
+    /// How much light the glass gathers, over the light of the page.
+    private static let gain: CGFloat = 2.3
 
     func body(content: Content) -> some View {
         if preferences.reduceTransparency {
@@ -161,18 +91,8 @@ private struct ClearGlass: ViewModifier {
                 .overlay(shape.strokeBorder(Color.borderStrongOpaque, lineWidth: 1))
         } else {
             content
-                .background {
-                    let ink = Color.bgCanvas.opacity(preferences.increaseContrast ? 0.72 : 0.5)
-                    LinearGradient(
-                        stops: [
-                            .init(color: .clear, location: 0.15), .init(color: ink, location: 0.42),
-                            .init(color: ink, location: 0.86), .init(color: .clear, location: 1),
-                        ],
-                        startPoint: .leading, endPoint: .trailing
-                    )
-                    .clipShape(shape)
-                }
-                .glassEffect(.clear.interactive(), in: .rect(cornerRadius: Radius.xl))
+                .background { ink }
+                .background { lens.clipShape(shape) }
                 .overlay {
                     if preferences.increaseContrast {
                         shape.strokeBorder(Color.borderStrong, lineWidth: 1)
@@ -183,13 +103,36 @@ private struct ClearGlass: ViewModifier {
         }
     }
 
+    private var lens: some View {
+        let gain = preferences.increaseContrast ? 1 : Self.gain
+        return Rectangle().fill(Color.bgCanvas).visualEffect { [screenWidth] lens, proxy in
+            let origin = proxy.frame(in: .global).origin
+            return lens.colorEffect(
+                ShaderLibrary.homeLens(
+                    .float2(proxy.size), .float2(origin), .float(screenWidth), .float(Self.bend),
+                    .float(Self.dispersion), .float(gain), .color(.bgCanvas), .image(Image("Home/field-top"))))
+        }
+    }
+
+    private var ink: some View {
+        let ink = Color.bgCanvas.opacity(preferences.increaseContrast ? 0.72 : 0.5)
+        return LinearGradient(
+            stops: [
+                .init(color: .clear, location: 0.15), .init(color: ink, location: 0.42),
+                .init(color: ink, location: 0.86), .init(color: .clear, location: 1),
+            ],
+            startPoint: .leading, endPoint: .trailing
+        )
+        .clipShape(shape)
+    }
+
     private var rim: LinearGradient {
         LinearGradient(
             stops: [
-                .init(color: .white.opacity(0.8), location: 0), .init(color: .white.opacity(0.16), location: 0.35),
-                .init(color: .white.opacity(0.1), location: 0.65), .init(color: .white.opacity(0.45), location: 1),
+                .init(color: .white.opacity(0.8), location: 0), .init(color: .white.opacity(0.12), location: 0.16),
+                .init(color: .white.opacity(0.12), location: 0.84), .init(color: .white.opacity(0.7), location: 1),
             ],
-            startPoint: .topLeading, endPoint: .bottomTrailing)
+            startPoint: .leading, endPoint: .trailing)
     }
 }
 
