@@ -103,6 +103,13 @@ final class OpeningTests: XCTestCase {
     @MainActor
     private func open(_ ticker: String, chip: String?, in app: XCUIApplication, sends: Bool = true) {
         app.buttons["dock.trade"].tap()
+        // The list opens on the recent markets and the movers: any other is searched for.
+        let search = app.textFields["picker.search"]
+        XCTAssertTrue(search.appears(within: 5))
+        if !app.buttons["picker.market.\(ticker)"].exists {
+            search.tap()
+            search.typeText(ticker)
+        }
         XCTAssertTrue(app.buttons["picker.market.\(ticker)"].appears(within: 5))
         app.buttons["picker.market.\(ticker)"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))

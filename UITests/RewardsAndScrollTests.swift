@@ -66,7 +66,7 @@ final class RewardsAndScrollTests: XCTestCase {
         let first = app.buttons["markets.market.BTC"]
         XCTAssertTrue(first.appears(within: 5))
         // The large title starts 8 pt under the status bar; the small one's band ends about 60 pt under it.
-        let edge = app.staticTexts["Markets"].firstMatch.frame.minY - 8 + 52
+        let edge = app.staticTexts["screen.title"].frame.minY - 8 + 52
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'markets.market.'"))
         func isHalfUnder() -> Bool {
             rows.allElementsBoundByIndex.contains { abs($0.frame.midY - edge) < 12 }
@@ -93,7 +93,7 @@ final class RewardsAndScrollTests: XCTestCase {
         let top = balance.frame.minY
         for name in ["Markets", "Positions", "Wallet"] {
             app.buttons[name].tap()
-            let title = app.staticTexts[name].firstMatch
+            let title = app.staticTexts["screen.title"]
             XCTAssertTrue(title.waitUntilSettled(), name)
             XCTAssertEqual(title.frame.minX, 16, accuracy: 1, name)
             XCTAssertEqual(title.frame.minY, top, accuracy: 6, name)

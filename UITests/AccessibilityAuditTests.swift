@@ -138,6 +138,7 @@ final class AccessibilityAuditTests: XCTestCase {
         "Total equity (USDC)",  // Home, 11.38:1
         "Trade JUP",  // Home reward, 8.95:1
         "Ethereum",  // Market picker, 11.67:1
+        "45X",  // Market picker, 16.7:1
         // Review risk paragraph, 16.06:1
         "You can lose the full $70, quickly.",
     ]

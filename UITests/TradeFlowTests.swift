@@ -28,7 +28,7 @@ final class TradeFlowTests: XCTestCase {
 
         app.buttons["leverage.chip.Max"].tap()
         XCTAssertTrue(app.staticTexts["25X"].appears(within: 5))
-        XCTAssertTrue(app.staticTexts["Caution"].appears(within: 5))
+        XCTAssertTrue(app.staticTexts["Caution \u{00B7} under 5%"].appears(within: 5))
         keepScreenshot(named: "trade-6-leverage-25x-caution")
 
         app.buttons["leverage.done"].tap()

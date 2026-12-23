@@ -88,6 +88,8 @@ struct ScreenTitle: View {
             .foregroundStyle(Color.textPrimary)
             .fixedSize(horizontal: false, vertical: true)
             .accessibilityAddTraits(.isHeader)
+            // The small one over the edge has the same words.
+            .accessibilityIdentifier("screen.title")
     }
 }
 
