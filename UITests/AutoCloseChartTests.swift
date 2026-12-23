@@ -44,11 +44,11 @@ final class AutoCloseChartTests: XCTestCase {
         let app = launch()
         openAutoClose("SOL", in: app)
         XCTAssertTrue(line("tp", in: app).waitForExistence(timeout: 5))
-        let set = app.buttons["autoClose.set"].frame
+        XCTAssertFalse(app.buttons["+50%"].exists)
         app.buttons["autoClose.mode"].tap()
         XCTAssertTrue(app.buttons["autoClose.key.0"].waitForExistence(timeout: 5))
         XCTAssertFalse(line("tp", in: app).exists)
-        XCTAssertEqual(app.buttons["autoClose.set"].frame.minY, set.minY, accuracy: 1)
+        XCTAssertTrue(app.buttons["+50%"].exists)
         keepScreenshot(named: "autoclose-typing")
         app.buttons["autoClose.mode"].tap()
         XCTAssertTrue(line("tp", in: app).waitForExistence(timeout: 5))

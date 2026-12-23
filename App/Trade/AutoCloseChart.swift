@@ -24,8 +24,8 @@ struct AutoCloseChart: View {
     /// The line rests on this step.
     let move: (AutoCloseSide, Int) -> Void
 
-    /// As tall as the keypad that takes its place: four keys of 52 and three gaps of 8.
-    private static let height: CGFloat = 232
+    /// A 220 plot and the reason under it: at 5X a step of 5% is about 5 pt.
+    private static let height: CGFloat = 264
     private static let reasonHeight: CGFloat = 36
     /// The part of the plot the finger holds the lines by, at the right.
     static let grips: CGFloat = 72

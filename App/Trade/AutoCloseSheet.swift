@@ -117,7 +117,9 @@ struct AutoCloseSheet: View {
         .presentationCornerRadius(Radius.sheet)
     }
 
-    /// Type brings the keypad, Chart brings the lines back. Both take the same place.
+    private var isTyping: Bool { typing || chart == nil }
+
+    /// Type brings the keypad and its chips, Chart brings the lines back.
     @ViewBuilder private var modeLink: some View {
         if chart != nil {
             TextLink(title: typing ? "Chart" : "Type", identifier: "autoClose.mode") {
@@ -190,7 +192,9 @@ struct AutoCloseSheet: View {
             HStack(alignment: .firstTextBaseline) {
                 Text(title).textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
                 Spacer()
-                Text("Chips set the return on margin").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                if isTyping {
+                    Text("Chips set the return on margin").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                }
             }
             HStack(spacing: Spacing.s12) {
                 field(Field(side: side, source: .price), label: "\(title) price", isError: error != nil)
@@ -219,8 +223,9 @@ struct AutoCloseSheet: View {
             }
             .textStyle(.wideCaption)
             .accessibilityIdentifier("autoClose.\(side == .takeProfit ? "tp" : "sl").note")
+            // The chips come with the keypad. The lines take their room.
             HStack(spacing: Spacing.s8) {
-                ForEach(chips, id: \.self) { target in
+                ForEach(isTyping ? chips : [], id: \.self) { target in
                     let selected = inputs[side]?.source == .returnOnMargin && values.ret == target
                     Button {
                         choose(target, side)
