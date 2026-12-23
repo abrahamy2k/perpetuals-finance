@@ -273,7 +273,8 @@ private struct TicketToolbar: View {
             .accessibilityAddTraits(.isHeader)
             Color.clear.frame(width: 44, height: 44)
         }
-        .frame(height: 44)
+        // It grows with the text, so the price never runs into Long and Short.
+        .frame(minHeight: 44)
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s8)
     }

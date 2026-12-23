@@ -17,7 +17,7 @@ struct SidePicker: View {
             side("Short", .short)
         }
         .padding(Spacing.s4)
-        .frame(height: 40)
+        .frame(minHeight: 40)
         .background(SegmentPaint.track(preferences), in: Capsule())
         .accessibilityElement(children: .contain)
         .accessibilityLabel("Side")
