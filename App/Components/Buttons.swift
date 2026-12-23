@@ -133,6 +133,7 @@ struct FigureRow: View {
                 labelText
                 valueText
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
