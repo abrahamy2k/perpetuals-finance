@@ -10,7 +10,7 @@ final class EventsOverSheetsTests: XCTestCase {
         let app = launch(after: "25")
         openReview(app)
         dismissTheNotice(app, screenshot: "review-liquidation-over")
-        XCTAssertTrue(app.staticTexts["Review order"].exists)
+        XCTAssertTrue(app.staticTexts["Review"].exists)
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
     }

@@ -23,7 +23,7 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "send-4-address-valid")
 
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
         XCTAssertTrue(element(containing: address, in: app).exists)
         XCTAssertTrue(element(containing: "$251.00", in: app).exists)
         keepScreenshot(named: "send-5-review")
@@ -250,7 +250,7 @@ final class SendFlowTests: XCTestCase {
         field.tap()
         field.typeText(address + "\n")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
     }
 
     @MainActor

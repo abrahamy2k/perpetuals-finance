@@ -53,13 +53,13 @@ final class TradeFlowTests: XCTestCase {
         let close = app.buttons["Close"].firstMatch
         let safeClose = close.frame.minY
         app.buttons["leverage.chip.Max"].tap()
-        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        XCTAssertTrue(card.waitForLabel(containing: "Caution, under 5% to liquidation", timeout: 5), card.label)
         sleep(1)
         XCTAssertEqual(ruler.frame.minY, safeRuler, accuracy: 0.5)
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
         // The sheet keeps its height, and its header with it.
         XCTAssertEqual(close.frame.minY, safeClose, accuracy: 0.5)
-        // The card grows by its reason line (28 pt in the layout); the accessibility frame follows its content.
+        // The card grows by its state line (28 pt in the layout); the accessibility frame follows its content.
         XCTAssertGreaterThan(card.frame.height - safeCard, 20)
         // iOS 26 draws a partial-detent sheet as floating glass, inset from the screen edges, which scales its
         // content on screen (0.96 at 402 pt). The layout is measured in the sheet's own points: the ruler's

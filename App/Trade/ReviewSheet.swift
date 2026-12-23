@@ -122,20 +122,20 @@ struct ReviewSheet: View {
     private func content(_ preview: OrderPreview) -> some View {
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         return VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Review order", canClose: !isSubmitting, close: close)
+            SheetHeader(title: "Review", canClose: !isSubmitting, close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
                     ReviewHeader(preview: preview, ticker: market.baseAsset)
                     VStack(spacing: Spacing.s12) {
                         FigureRow(label: "Leverage", value: NumberFormat.leverage(preview.leverage))
                         FigureRow(label: "Size", value: NumberFormat.dollars(preview.size))
-                        FigureRow(label: isLimit ? "Fee at the fill" : "Fee", value: NumberFormat.dollars(preview.fee))
                         FigureRow(
-                            label: isLimit ? "Limit price" : "\(preview.marketSymbol) price",
-                            value: NumberFormat.price(preview.entryPrice)
-                        )
+                            label: isLimit ? "Limit price" : "Price", value: NumberFormat.price(preview.entryPrice))
+                        FigureRow(label: "Fee", value: NumberFormat.dollars(preview.fee))
                     }
-                    ReviewDistanceCard(reading: LeverageReading(preview, maximum: market.maxLeverage))
+                    Rectangle().fill(Color.borderSubtle).frame(height: 1).accessibilityHidden(true)
+                    DistanceCard(reading: PositionReading(LeverageReading(preview, maximum: market.maxLeverage)))
+                        .accessibilityIdentifier("review.card")
                     ReviewAutoCloseRows(autoClose: preview.autoClose)
                     if let note {
                         Text(note)
@@ -148,6 +148,8 @@ struct ReviewSheet: View {
                             )
                             .accessibilityIdentifier("review.note")
                     }
+                    // One thing to say at a time: what happened to the order comes before what it opens.
+                    if note == nil, blocked(preview) == nil { secondPositionNotice }
                     Text(TicketCopy.riskLine(preview))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textPrimary)
@@ -156,7 +158,6 @@ struct ReviewSheet: View {
                 .contentShape(Rectangle())
                 .onTapGesture { pressesElsewhere += 1 }
             }
-            secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
             sendButton(preview)
         }

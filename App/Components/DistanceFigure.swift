@@ -10,6 +10,9 @@ struct DistanceFigure: View {
     enum Size {
         case full
         case display
+        /// The reading in a sheet, and on a screen of its own.
+        case sheet
+        case screen
     }
 
     let text: String
@@ -46,6 +49,8 @@ struct DistanceFigure: View {
         case (.display, .safe): .distanceDisplaySafe
         case (.display, .caution): .distanceDisplayCaution
         case (.display, .danger): .distanceDisplayDanger
+        case (.sheet, _): .distanceSheet
+        case (.screen, _): .distanceScreen
         }
     }
 }

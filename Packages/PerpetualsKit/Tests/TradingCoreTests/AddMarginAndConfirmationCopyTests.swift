@@ -84,4 +84,40 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
             "This opens a second SOL long."
         )
     }
+
+    /// The state under the meter says its cause only when the figure does not. VoiceOver hears the whole of it.
+    func testTheReadingInWords() {
+        func assessment(_ state: RiskState, _ reason: RiskReason?) -> RiskAssessment {
+            RiskAssessment(state: state, reason: reason, byBuffer: state, byDistance: state)
+        }
+        let safe = assessment(.safe, nil)
+        let caution = assessment(.caution, .distanceUnder5)
+        let halfLost = assessment(.caution, .bufferUnder50)
+        let danger = assessment(.danger, .bufferUnder20)
+        let all = [safe, caution, halfLost, assessment(.danger, .distanceUnder2), danger]
+        XCTAssertEqual(
+            all.map(\.meterLabel),
+            [
+                "Safe", "Caution \u{00B7} under 5%", "Caution \u{00B7} over half lost", "Danger",
+                "Danger \u{00B7} over 80% lost",
+            ])
+        XCTAssertEqual(
+            all.map(\.spokenState),
+            [
+                "Safe", "Caution, under 5% to liquidation", "Caution, lost over half of what it can lose", "Danger",
+                "Danger, over 80% lost",
+            ])
+        // On a row of Positions, Danger stays one word.
+        XCTAssertEqual(danger.rowLabel, "Danger")
+        XCTAssertEqual(
+            caution.sentence(distance: .exact("0.043"), liquidation: .exact("0.2118"), direction: .long),
+            "4.3% to liquidation. Liquidation price $0.2118. Caution, under 5% to liquidation.")
+        XCTAssertEqual(
+            safe.sentence(
+                distance: .exact("0.069"), liquidation: .exact("0.2060"), direction: .long, before: "4.3%"),
+            "6.9% to liquidation. Liquidation price $0.2060. Safe. Before, 4.3%.")
+        XCTAssertEqual(
+            safe.sentence(distance: 1, liquidation: 0, direction: .long),
+            "100% to liquidation. No liquidation price. Safe.")
+    }
 }

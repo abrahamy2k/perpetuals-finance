@@ -133,7 +133,7 @@ final class AccessibilityAuditTests: XCTestCase {
         "Trade",  // Home action, 8.74:1
         "Fee",  // Review, 9.74:1
         "SOL-USD",  // Review header, 8.22:1
-        "SOL-USD price",  // Review row, 9.93:1
+        "Price",  // Review row, 9.93:1
         "Total equity (USDC)",  // Home, 11.38:1
         "Trade JUP",  // Home reward, 8.95:1
         "Ethereum",  // Market picker, 11.67:1

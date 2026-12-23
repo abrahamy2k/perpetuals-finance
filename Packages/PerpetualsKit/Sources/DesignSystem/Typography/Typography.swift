@@ -44,6 +44,14 @@ public struct TextStyleToken: Hashable, Sendable {
         self.relativeTo = relativeTo
         self.maximumSize = maximumSize
     }
+
+    /// The same style at another size, for a figure that gives up size before it gives up digits.
+    public func resized(to size: CGFloat, lineHeight: CGFloat) -> TextStyleToken {
+        TextStyleToken(
+            size: size, lineHeight: lineHeight, width: width, weight: weight, trackingPercent: trackingPercent,
+            isUppercase: isUppercase, usesTabularFigures: usesTabularFigures, relativeTo: relativeTo,
+            maximumSize: maximumSize)
+    }
 }
 
 // MARK: - Scale
@@ -214,6 +222,15 @@ extension TextStyleToken {
     )
     public static let distanceDisplayDanger = TextStyleToken(
         size: 40, lineHeight: 44, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    /// The figure of the reading, in a sheet and on the position's own screen. Its state sets the width and the weight.
+    public static let distanceSheet = TextStyleToken(
+        size: 36, lineHeight: 40, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
+    )
+    public static let distanceScreen = TextStyleToken(
+        size: 44, lineHeight: 52, width: 125, weight: 400,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
     /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.

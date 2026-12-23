@@ -19,12 +19,13 @@ struct MeterOpening {
 }
 
 /// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
-/// (0 to 20% of the mark). The fill is the room left: grey, and only Danger takes colour and the taller line.
+/// (0 to 20% of the mark). The fill is the room left: grey, and only Danger takes colour and the taller line. It is
+/// drawn in 20 pt.
 struct MeterLine: View {
     @Environment(\.dangerColor) private var dangerColor
     let fraction: Decimal
     let state: RiskState
-    /// The reading before a change, drawn as a hollow 6 pt ring on the same track (Add margin preview).
+    /// The reading before a change, drawn as a hollow 10 pt ring on the same track (Add margin preview).
     var before: (fraction: Decimal, state: RiskState)?
     /// Where an open position came in.
     var entry: Decimal?
@@ -45,8 +46,8 @@ struct MeterLine: View {
                 fill(x: x, mid: mid).opacity(isEmpty ? 0 : 1)
                 Rectangle()
                     .fill(state == .danger ? dangerColor : Color.textPrimary)
-                    .frame(width: 2, height: state == .danger ? 16 : 12)
-                    .offset(y: mid - (state == .danger ? 8 : 6))
+                    .frame(width: 2, height: state == .danger ? 20 : 14)
+                    .offset(y: mid - (state == .danger ? 10 : 7))
                 if let entry {
                     Rectangle().fill(Color.textSecondary)
                         .frame(width: 1, height: 12)
@@ -54,15 +55,15 @@ struct MeterLine: View {
                         .opacity(opening?.isLanded == false || isEmpty ? 0 : 1)
                 }
                 if let before {
-                    Circle()
-                        .stroke(Self.color(before.state, danger: dangerColor), lineWidth: 1.5)
-                        .frame(width: 6, height: 6)
-                        .offset(x: place(before.fraction, in: width, least: 3) - 3, y: mid - 3)
+                    Self.dot(Color.bgCanvas)
+                        .overlay {
+                            Circle().stroke(before.state == .danger ? dangerColor : Color.textSecondary, lineWidth: 2)
+                                .frame(width: 8, height: 8)
+                        }
+                        .offset(x: place(before.fraction, in: width, least: 3) - 7, y: mid - 7)
                 }
-                Circle()
-                    .fill(Color.textPrimary)
-                    .frame(width: 6, height: 6)
-                    .offset(x: x - 3, y: mid - 3)
+                Self.dot(Color.textPrimary)
+                    .offset(x: x - 7, y: mid - 7)
                     .animation(dotAnimation, value: x)
                     .opacity(isEmpty ? 0 : 1)
             }
@@ -94,20 +95,16 @@ struct MeterLine: View {
     }
 
     @ViewBuilder private func fill(x: CGFloat, mid: CGFloat) -> some View {
-        let height: CGFloat = state == .safe ? 1 : 2
+        let height: CGFloat = 2
         let bar = Rectangle()
-            .fill(state == .danger ? dangerColor : Color.riskTick)
+            .fill(state == .danger ? dangerColor : Color.textSecondary)
             .frame(width: x, height: height)
             .offset(y: mid - height / 2)
         if let opening { bar.animation(opening.travel, value: x) } else { bar }
     }
 
-    /// The before ring's colour follows its state: Danger in risk colour, Caution grey, Safe white.
-    static func color(_ state: RiskState, danger: Color) -> Color {
-        switch state {
-        case .danger: danger
-        case .caution: .textSecondary
-        case .safe: .textPrimary
-        }
+    /// 10 pt with 2 of the canvas around it, so it stands clear of the line.
+    private static func dot(_ color: Color) -> some View {
+        Circle().fill(color).frame(width: 10, height: 10).padding(2).background(Circle().fill(Color.bgCanvas))
     }
 }

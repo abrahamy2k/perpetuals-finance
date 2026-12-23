@@ -7,24 +7,35 @@ struct ReviewHeader: View {
     let preview: OrderPreview
     let ticker: String
 
+    /// The amount gives up size and never digits. Beside the coin it stops at 28; past that it takes its own line.
     var body: some View {
-        let amount = Text(NumberFormat.wholeOrCents(preview.margin))
-            .textStyle(.wideBalance)
-            .foregroundStyle(Color.textPrimary)
-            .amountLine()
-        return ViewThatFits(in: .horizontal) {
-            HStack {
+        ViewThatFits(in: .horizontal) {
+            row(44, 52)
+            row(40, 48)
+            row(36, 44)
+            row(32, 40)
+            row(28, 36)
+            VStack(alignment: .leading, spacing: Spacing.s8) {
                 marketAndSide
-                Spacer()
-                amount
-            }
-            VStack(alignment: .leading, spacing: Spacing.s4) {
-                marketAndSide
-                amount
+                amount(28, 36).amountLine()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
+    }
+
+    private func row(_ size: CGFloat, _ lineHeight: CGFloat) -> some View {
+        HStack(spacing: Spacing.s12) {
+            marketAndSide.fixedSize()
+            Spacer(minLength: 0)
+            amount(size, lineHeight).lineLimit(1).fixedSize()
+        }
+    }
+
+    private func amount(_ size: CGFloat, _ lineHeight: CGFloat) -> some View {
+        Text(NumberFormat.wholeOrCents(preview.margin))
+            .textStyle(.wideBalance.resized(to: size, lineHeight: lineHeight))
+            .foregroundStyle(Color.textPrimary)
     }
 
     private var marketAndSide: some View {
@@ -54,49 +65,6 @@ struct ReviewAutoCloseRows: View {
                 }
             }
         }
-    }
-}
-
-/// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
-struct ReviewDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: LeverageReading
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            if typeSize.isAccessibilitySize {
-                // The Full meter as a stack: the figure, its words, then the state.
-                DistanceLine(text: reading.distanceText, state: reading.state)
-                stateLabel
-            } else {
-                HStack(alignment: .firstTextBaseline) {
-                    stateLabel
-                    Spacer(minLength: Spacing.s8)
-                    DistanceLine(text: reading.distanceText, state: reading.state)
-                }
-            }
-            DistanceMeter(reading: reading).frame(height: 12)
-            if let liquidation = reading.liquidationText {
-                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-            }
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.card")
-    }
-
-    private var stateLabel: some View {
-        HStack(spacing: Spacing.s8) {
-            if reading.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-            }
-            Text(reading.stateWord).textStyle(.bodyStrong)
-        }
-        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
     }
 }
 

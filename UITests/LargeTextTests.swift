@@ -38,6 +38,14 @@ final class LargeTextTests: XCTestCase {
         expectInside(app.buttons["ticket.amount"], app)
         expectInside(app.buttons["ticket.switch"], app)
         keepScreenshot(named: "trade-ticket-ax5")
+        // The card of Leverage takes the height of its words, so none is cut.
+        app.buttons["ticket.leverage"].tap()
+        let leverage = app.descendants(matching: .any)["leverage.card"]
+        XCTAssertTrue(leverage.waitForExistence(timeout: 5))
+        expectInside(leverage, app)
+        keepScreenshot(named: "trade-leverage-ax5")
+        app.buttons["leverage.done"].tap()
+        XCTAssertTrue(app.buttons["ticket.review"].waitUntilSettled())
         app.buttons["ticket.review"].tap()
         let card = app.descendants(matching: .any)["review.card"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))

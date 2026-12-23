@@ -78,8 +78,7 @@ final class MarketsWalletTests: XCTestCase {
         app.buttons["markets.market.SOL"].tap()
         let card = app.buttons["market.position"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
-        XCTAssertTrue(card.label.contains("21.4% to liquidation"), card.label)
-        XCTAssertTrue(card.label.contains("Liquidation at $146.84"), card.label)
+        XCTAssertTrue(card.label.contains("21.4% to liquidation at $146.84"), card.label)
         keepScreenshot(named: "market-detail-open-position")
         card.tap()
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))

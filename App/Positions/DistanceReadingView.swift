@@ -2,97 +2,188 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The distance reading of a position, open or just opened.
+/// The distance of a position, open or as an order or an edit would leave it.
 struct PositionReading {
-    let distanceText: String
-    /// Nothing when the position has no such price, as a long at 1X.
-    let liquidationText: String?
-    let state: RiskState
-    /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
-    let stateWord: String
-    let reasonText: String?
+    private(set) var figure: String
+    /// `$0.2118`; nothing when it has no such price, as a long at 1X.
+    private(set) var liquidation: String?
+    private(set) var state: RiskState
+    let stateLabel: String
+    /// For VoiceOver, the state in full.
+    let spokenState: String
+    let sentence: String
     let meter: MeterPosition
     /// Where the position came in, on the same track.
-    let entry: MeterPosition
+    var entry: MeterPosition?
+    /// Where it was before an edit.
+    var before: (fraction: Decimal, state: RiskState)?
 
     init(snapshot: PositionSnapshot) {
         let position = snapshot.position
-        let gap = abs(position.entryPrice - snapshot.liquidationPrice)
         self.init(
             distance: snapshot.risk.distanceToLiquidation, liquidation: snapshot.liquidationPrice,
-            direction: position.direction, assessment: snapshot.assessment,
-            entryGap: snapshot.markPrice > 0 ? gap / snapshot.markPrice : 0)
+            direction: position.direction, assessment: snapshot.assessment)
+        let gap = abs(position.entryPrice - snapshot.liquidationPrice)
+        entry = MeterPosition(gap: snapshot.markPrice > 0 ? gap / snapshot.markPrice : 0)
     }
 
     init(preview: OrderPreview) {
         self.init(
             distance: preview.distanceToLiquidation, liquidation: preview.liquidationPrice,
-            direction: preview.direction, assessment: preview.assessment, entryGap: preview.distanceToLiquidation)
+            direction: preview.direction, assessment: preview.assessment)
+        entry = MeterPosition(gap: preview.distanceToLiquidation)
+    }
+
+    init(_ reading: LeverageReading) {
+        self.init(
+            distance: reading.distance, liquidation: reading.liquidationPrice, direction: reading.direction,
+            assessment: reading.assessment)
+    }
+
+    /// The position now, or where an edit would leave it, with a hollow marker where it is.
+    init(now: PositionSnapshot, after: PositionSnapshot?) {
+        let shown = after ?? now
+        let was = NumberFormat.distancePercent(
+            now.risk.distanceToLiquidation, liquidation: now.liquidationPrice)
+        self.init(
+            distance: shown.risk.distanceToLiquidation, liquidation: shown.liquidationPrice,
+            direction: now.position.direction, assessment: shown.assessment, was: after == nil ? nil : was)
+        if after != nil {
+            before = (MeterPosition(gap: now.risk.distanceToLiquidation).fraction, now.assessment.state)
+        }
     }
 
     private init(
-        distance: Decimal, liquidation: Decimal, direction: Direction, assessment: RiskAssessment, entryGap: Decimal
+        distance: Decimal,
+        liquidation price: Decimal,
+        direction: Direction,
+        assessment: RiskAssessment,
+        was: String? = nil
     ) {
-        distanceText = NumberFormat.distancePercent(distance, liquidation: liquidation)
-        liquidationText = NumberFormat.liquidationLine(liquidation, direction: direction)
+        figure = NumberFormat.distancePercent(distance, liquidation: price)
+        liquidation = price > 0 ? NumberFormat.liquidationPrice(price, direction: direction) : nil
         state = assessment.state
-        stateWord = assessment.label ?? "Safe"
-        // The threshold is said once: when the label already carries it, the distance reason is dropped.
-        let labelSaysIt = assessment.label?.contains("% to liquidation") ?? false
-        reasonText =
-            switch assessment.reason {
-            case nil: nil
-            case .distanceUnder5?: labelSaysIt ? nil : "Under 5% from liquidation."
-            case .distanceUnder2?: labelSaysIt ? nil : "Under 2% from liquidation."
-            case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
-            case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
-            }
+        stateLabel = assessment.meterLabel
+        spokenState = assessment.spokenState
+        sentence = assessment.sentence(distance: distance, liquidation: price, direction: direction, before: was)
         meter = MeterPosition(gap: distance)
-        entry = MeterPosition(gap: entryGap)
+    }
+
+    /// The most room this reading may take at any distance: the widest figure, and both lines beside it.
+    var widest: PositionReading {
+        var reading = self
+        reading.figure = "88.8%"
+        reading.state = .safe
+        reading.liquidation = liquidation ?? "$0.00"
+        return reading
     }
 }
 
-/// The full reading: the figure at its state's width, the state, the meter and the liquidation price. Position detail
-/// holds it in a card and the result of an order draws it. It is one object in both places, so it can travel.
+/// One reading of the distance, the same on every surface: the figure at its state's width; beside it what it is and
+/// the price it is measured to; the meter; and the state. Where they do not fit side by side, the two lines go under
+/// the figure. Position detail holds it in a card and the result of an order draws it: it is one object in both
+/// places, so it can travel.
 struct DistanceReadingView: View {
-    @Environment(\.dangerColor) private var dangerColor
     let reading: PositionReading
+    var size = DistanceFigure.Size.screen
+    /// The card of the Leverage sheet has no state at Safe.
+    var showsState = true
     var opening: MeterOpening?
-    /// While a position opens the figure waits for the marker, and the words for the figure.
+    /// While a position opens the figure waits for the marker, and the state for the figure.
     var showsFigure = true
     var showsWords = true
     /// The position closed: its line is gone.
     var hasEnded = false
 
+    @Environment(\.dynamicTypeSize) private var typeSize
+
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
-            DistanceLine(text: reading.distanceText, state: reading.state, size: .display, words: .wideLabel)
-                .opacity(showsFigure ? 1 : 0)
-            Group {
-                HStack(spacing: Spacing.s8) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(reading.stateWord).textStyle(.bodyStrong)
-                }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
-                if let reason = reading.reasonText {
-                    Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                }
-            }
-            .opacity(showsWords ? 1 : 0)
+            headline
             MeterLine(
-                fraction: reading.meter.fraction, state: reading.state, entry: reading.entry.fraction,
-                isEmpty: hasEnded, opening: opening
+                fraction: reading.meter.fraction, state: reading.state, before: reading.before,
+                entry: reading.entry?.fraction, isEmpty: hasEnded, opening: opening
             )
             // A tap ends the draw where it is final: a new meter, already there.
             .id(opening == nil)
-            .frame(height: 12)
-            if let liquidation = reading.liquidationText {
-                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+            .frame(height: 20)
+            if showsState {
+                StateLine(state: reading.state, text: reading.stateLabel)
+                    .opacity(showsWords ? 1 : 0)
+                    .id(reading.stateLabel)
+                    .transition(.opacity)
             }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
+    }
+
+    @ViewBuilder private var headline: some View {
+        if typeSize.isAccessibilitySize {
+            stacked
+        } else {
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s12) {
+                    figure.lineLimit(1)
+                    phrase.lineLimit(1)
+                }
+                stacked
+            }
+        }
+    }
+
+    private var stacked: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            figure.amountLine()
+            phrase.amountLine()
+        }
+    }
+
+    private var figure: some View {
+        DistanceFigure(text: reading.figure, state: reading.state, size: size).opacity(showsFigure ? 1 : 0)
+    }
+
+    private var phrase: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            Text("to liquidation")
+            if let liquidation = reading.liquidation { Text("at \(liquidation)") }
+        }
+        .textStyle(.wideCaption)
+        .foregroundStyle(Color.textSecondary)
+    }
+}
+
+/// The state under a meter: the triangle and the heat colour only for Danger, grey otherwise.
+struct StateLine: View {
+    @Environment(\.dangerColor) private var dangerColor
+    let state: RiskState
+    let text: String
+
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 6) {
+            if state == .danger {
+                Image(systemName: "exclamationmark.triangle.fill")
+                    .font(.system(size: 12, weight: .semibold))
+                    .accessibilityHidden(true)
+            }
+            Text(text).textStyle(.wideCaption)
+        }
+        .foregroundStyle(state == .danger ? dangerColor : Color.textSecondary)
+    }
+}
+
+/// The reading in a sheet, on an opaque card: 132 pt with the state, 104 without it, and more where the two lines go
+/// under the figure. VoiceOver hears it as one sentence.
+struct DistanceCard: View {
+    let reading: PositionReading
+    var showsState = true
+
+    var body: some View {
+        DistanceReadingView(reading: reading, size: .sheet, showsState: showsState)
+            .padding(Spacing.s16)
+            .clipped()
+            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(reading.sentence)
     }
 }
 
@@ -114,7 +205,8 @@ struct PositionDistanceCard: View {
             .opacity(isHidden ? 0 : 1)
             .padding(Spacing.s16)
             .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-            .accessibilityElement(children: .combine)
+            .accessibilityElement(children: .ignore)
+            .accessibilityLabel(reading.sentence)
             .accessibilityIdentifier("position.card")
     }
 }

@@ -75,29 +75,18 @@ public struct LeverageReading: Hashable, Sendable {
         }
     }
 
-    /// The reason line, Caution and Danger only.
-    public var reasonText: String? {
-        switch assessment.reason {
-        case nil: nil
-        case .distanceUnder5?: "Under 5% from liquidation."
-        case .distanceUnder2?: "Under 2% from liquidation."
-        case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
-        case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
-        }
-    }
-
     /// `Size $350.00`.
     public var sizeText: String { "Size " + NumberFormat.dollars(size) }
 
     public var meter: MeterPosition { MeterPosition(gap: distance) }
 
-    /// The slider's spoken value: `25X. Liquidation price $180.47, 3.5% below. Caution.`
+    /// The slider's spoken value: `25X. Liquidation price $180.47, 3.5% below. Caution.` Safe is said
+    /// too, though the card does not draw it.
     public var accessibilityValue: String {
-        guard liquidationPrice > 0 else { return "\(leverage)X. No liquidation price." }
+        guard liquidationPrice > 0 else { return "\(leverage)X. No liquidation price. \(stateWord)." }
         let side = direction == .long ? "below" : "above"
         let price = NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
-        let word = state == .safe ? "" : " \(stateWord)."
-        return "\(leverage)X. Liquidation price \(price), \(distanceText) \(side).\(word)"
+        return "\(leverage)X. Liquidation price \(price), \(distanceText) \(side). \(stateWord)."
     }
 
     /// The chips under the ruler: Min, then 2X, 5X and 10X when the market allows more, then Max.

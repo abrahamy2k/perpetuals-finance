@@ -24,6 +24,31 @@ extension RiskAssessment {
     }
 }
 
+extension RiskAssessment {
+    /// The state under the meter. Its cause is there only when the figure beside it does not say it.
+    public var meterLabel: String {
+        if state == .danger, reason == .bufferUnder20 { return "Danger \u{00B7} over 80% lost" }
+        return rowLabel ?? "Safe"
+    }
+
+    /// The state in full, as VoiceOver hears it: `Caution, under 5% to liquidation`.
+    public var spokenState: String {
+        let words = state == .danger ? meterLabel : label ?? "Safe"
+        return words.replacingOccurrences(of: " \u{00B7}", with: ",")
+    }
+
+    /// The whole reading as one sentence: `4.3% to liquidation. Liquidation price $0.2118. Caution, under 5% to
+    /// liquidation.` In Add margin the hollow marker cannot be heard, so it adds `Before, 4.3%.`
+    public func sentence(
+        distance: Decimal, liquidation: Decimal, direction: Direction, before: String? = nil
+    ) -> String {
+        let price = NumberFormat.liquidationPrice(liquidation, direction: direction)
+        return NumberFormat.distancePercent(distance, liquidation: liquidation) + " to liquidation. "
+            + (liquidation > 0 ? "Liquidation price \(price). " : "No liquidation price. ") + spokenState + "."
+            + (before.map { " Before, \($0)." } ?? "")
+    }
+}
+
 /// Add margin chips: the smallest whole dollar amount whose fresh recompute clears the band of
 /// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Reach Safe: buffer > 55% and distance ≥ 5.5%.
 public enum AddMarginChips {

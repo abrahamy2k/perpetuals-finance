@@ -13,9 +13,9 @@ final class LeverageReadingTests: XCTestCase {
         )
         XCTAssertEqual(reading.ticketLine, "19.5% to liquidation at $150.55")
         XCTAssertEqual(reading.stateWord, "Safe")
-        XCTAssertNil(reading.reasonText)
+        XCTAssertEqual(reading.assessment.meterLabel, "Safe")
         XCTAssertEqual(reading.sizeText, "Size $350.00")
-        XCTAssertEqual(reading.accessibilityValue, "5X. Liquidation price $150.55, 19.5% below.")
+        XCTAssertEqual(reading.accessibilityValue, "5X. Liquidation price $150.55, 19.5% below. Safe.")
     }
 
     func testSOLAtMaxIsCaution() throws {
@@ -25,7 +25,7 @@ final class LeverageReadingTests: XCTestCase {
         XCTAssertEqual(reading.distanceText, "3.5%")
         XCTAssertEqual(reading.liquidationText, "Liquidation at $180.47")
         XCTAssertEqual(reading.state, .caution)
-        XCTAssertEqual(reading.reasonText, "Under 5% from liquidation.")
+        XCTAssertEqual(reading.assessment.meterLabel, "Caution \u{00B7} under 5%")
         XCTAssertEqual(reading.sizeText, "Size $1,750.00")
         XCTAssertEqual(reading.accessibilityValue, "25X. Liquidation price $180.47, 3.5% below. Caution.")
     }
@@ -36,7 +36,7 @@ final class LeverageReadingTests: XCTestCase {
         )
         XCTAssertEqual(reading.ticketLine, "0.75% to liquidation at $117,256.65")
         XCTAssertEqual(reading.state, .danger)
-        XCTAssertEqual(reading.reasonText, "Under 2% from liquidation.")
+        XCTAssertEqual(reading.assessment.meterLabel, "Danger")
         XCTAssertEqual(reading.sizeText, "Size $5,600.00")
     }
 

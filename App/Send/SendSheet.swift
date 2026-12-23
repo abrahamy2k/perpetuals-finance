@@ -22,9 +22,9 @@ struct SendSheet: View {
         if typeSize.isAccessibilitySize { return .large }
         let usual: CGFloat =
             switch model.step {
-            case .amount: 590
-            case .address: 500
-            case .review: 470
+            case .amount: 592
+            case .address: 502
+            case .review: 472
             }
         return .height(max(usual, ceil(needed / 4) * 4))
     }
@@ -35,7 +35,7 @@ struct SendSheet: View {
     var body: some View {
         VStack(spacing: Spacing.s24) {
             SheetHeader(
-                title: model.step == .review ? "Review send" : "Send USDC", canClose: !model.isSending, close: close)
+                title: model.step == .review ? "Review" : "Send USDC", canClose: !model.isSending, close: close)
             switch model.step {
             case .amount: SendAmountStep(model: model, addFunds: { addingFunds = true }, fit: fit)
             case .address: SendAddressStep(model: model, fit: fit)

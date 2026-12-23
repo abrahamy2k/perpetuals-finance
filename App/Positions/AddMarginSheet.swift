@@ -302,12 +302,9 @@ struct AddMarginSheet: View {
     }
 }
 
-/// The preview: line 1 the after figure and "to liquidation", never
-/// broken inside the phrase; line 2 the full after label on its own line; the track; the liquidation price.
-/// Below the card, Leverage before and after.
-/// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
+/// The position now, or where the amount would leave it, with a hollow marker where it is. Below the card, Leverage
+/// before and after. The words come from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
-    @Environment(\.dangerColor) private var dangerColor
     /// The position now, shown before any amount is chosen.
     let now: PositionSnapshot
     /// The fresh recompute for a valid amount; nil while nothing valid is typed.
@@ -315,52 +312,11 @@ private struct AfterCard: View {
     /// Safe's rule shows under the card when Reach Safe is chosen.
     var reachSafeChosen = false
 
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."
-    static func spoken(_ distance: String, label: String?, liquidation: String?) -> String {
-        let state: String = label.map { " " + $0.replacingOccurrences(of: " \u{00B7}", with: ",") + "." } ?? ""
-        let price: String =
-            liquidation.map { " " + $0.replacing("Liquidation at", with: "Liquidation price") + "." } ?? ""
-        return distance + " to liquidation." + state + price
-    }
-
     var body: some View {
-        let shown = result?.after ?? now
-        let reading = PositionReading(snapshot: shown)
-        let label = shown.assessment.label
-        let liquidation = reading.liquidationText
-        let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            VStack(alignment: .leading, spacing: Spacing.s8) {
-                DistanceLine(text: reading.distanceText, state: reading.state)
-                    .fixedSize(horizontal: !typeSize.isAccessibilitySize, vertical: false)
-                if let label {
-                    HStack(spacing: Spacing.s8) {
-                        if reading.state == .danger {
-                            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                        }
-                        Text(label).textStyle(.bodyStrong)
-                            .lineLimit(typeSize.isAccessibilitySize ? nil : 1).minimumScaleFactor(0.9)
-                    }
-                    .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondary)
-                }
-                // The hollow marker keeps the position now once an after reading is shown.
-                MeterLine(
-                    fraction: reading.meter.fraction, state: reading.state,
-                    before: result.map { _ in (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
-                )
-                .frame(height: 12)
-                // Its line stays when there is no such price, so the sheet keeps its height.
-                Text(liquidation ?? " ").textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-            }
-            .padding(Spacing.s16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(Self.spoken(reading.distanceText, label: label, liquidation: liquidation))
-            .accessibilityIdentifier("addMargin.card")
-            if let copy {
+            DistanceCard(reading: PositionReading(now: now, after: result?.after))
+                .accessibilityIdentifier("addMargin.card")
+            if let copy = result.map({ AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }) {
                 if let rule = copy.safeRule {
                     Text(rule)
                         .textStyle(.wideCaption)

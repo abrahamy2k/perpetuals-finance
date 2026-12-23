@@ -108,7 +108,7 @@ struct OpenedResultView: View {
         .padding(.horizontal, Spacing.s16)
         .opacity(isReceiptGone && (exit == .done || reduceMotion) ? 0 : 1)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(reading.distanceText) to liquidation, \(reading.stateWord)")
+        .accessibilityLabel("\(reading.figure) to liquidation, \(reading.spokenState)")
         .accessibilityIdentifier("result.toLiquidation")
     }
 

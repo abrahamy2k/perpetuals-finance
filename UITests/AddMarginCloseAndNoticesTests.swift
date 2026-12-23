@@ -19,7 +19,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         // Near the corner of the 44 pt target, off the text.
         view.coordinate(withNormalizedOffset: CGVector(dx: 0.1, dy: 0.15)).tap()
         XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
-        XCTAssertTrue(element(containing: "Caution \u{00B7} under 5% to liquidation", in: app).exists)
+        XCTAssertTrue(element(containing: "Caution, under 5% to liquidation", in: app).exists)
         keepScreenshot(named: "positions-detail-caution-label")
     }
 
@@ -150,7 +150,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         let card = app.descendants(matching: .any)["addMargin.card"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(
-            card.label, "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087.")
+            card.label,
+            "2.9% to liquidation. Liquidation price $0.2087. Caution, under 5% to liquidation. Before, 1.5%.")
         XCTAssertTrue(element(containing: "Danger \u{2192} Caution \u{00B7} under 5%", in: app).exists)
         XCTAssertFalse(app.staticTexts["addMargin.safeRule"].exists)
         XCTAssertTrue(app.buttons["addMargin.confirm"].isHittable)
