@@ -78,7 +78,7 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
         let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
         let preview = OrderPreview(
             ticket: OrderTicket(market: sol, direction: .long, leverage: 25), amount: 70, rules: DemoData.rules)
-        XCTAssertEqual(TicketCopy.riskNotice(preview), "At 25X, a 3.5% drop liquidates this position.")
+        XCTAssertEqual(TicketCopy.riskNotice(preview), "Caution \u{00B7} under 5%")
         XCTAssertEqual(
             TicketCopy.secondPosition(base: "SOL", direction: .long),
             "This opens a second SOL long."

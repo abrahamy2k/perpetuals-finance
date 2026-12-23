@@ -280,9 +280,8 @@ struct AddMarginSheet: View {
         switch write?.phase {
         case .rejected?: write?.resolvedText ?? "Not added. Nothing was charged."
         case .unknown?:
-            "We could not confirm this change. It may have gone through. Checking your position. "
-                + "You can close this. The position shows Pending until it clears."
-        case .stillChecking?: PendingCopy.stillChecking
+            "No answer yet. It may have been added. You can leave this screen."
+        case .stillChecking?: PendingCopy.marginStillChecking
         default: nil
         }
     }
@@ -332,18 +331,18 @@ private struct AfterCard: View {
     @Environment(\.dynamicTypeSize) private var typeSize
 
     /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."
-    static func spoken(_ distance: String, label: String?, liquidation: String) -> String {
-        let state: String = label.map { $0.replacingOccurrences(of: " \u{00B7}", with: ",") + ". " } ?? ""
-        let price: String = liquidation.replacingOccurrences(of: "Liquidation at", with: "Liquidation price")
-        return distance + " to liquidation. " + state + price + "."
+    static func spoken(_ distance: String, label: String?, liquidation: String?) -> String {
+        let state: String = label.map { " " + $0.replacingOccurrences(of: " \u{00B7}", with: ",") + "." } ?? ""
+        let price: String =
+            liquidation.map { " " + $0.replacing("Liquidation at", with: "Liquidation price") + "." } ?? ""
+        return distance + " to liquidation." + state + price
     }
 
     var body: some View {
         let shown = result?.after ?? now
         let reading = PositionReading(snapshot: shown)
         let label = shown.assessment.label
-        let liquidation =
-            "Liquidation at " + NumberFormat.liquidationPrice(shown.liquidationPrice, direction: now.position.direction)
+        let liquidation = reading.liquidationText
         let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
@@ -365,7 +364,8 @@ private struct AfterCard: View {
                     before: result.map { _ in (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
                 )
                 .frame(height: 12)
-                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+                // Its line stays when there is no such price, so the sheet keeps its height.
+                Text(liquidation ?? " ").textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
             }
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)

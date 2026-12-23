@@ -138,7 +138,7 @@ final class AccessibilityAuditTests: XCTestCase {
         "Trade JUP",  // Home reward, 8.95:1
         "Ethereum",  // Market picker, 11.67:1
         // Review risk paragraph, 16.06:1
-        "You can lose your full $70.00 margin on this position, quickly. Prices and funding change all the time.",
+        "You can lose the full $70, quickly.",
     ]
 
     static func isReviewedContrast(_ line: String) -> Bool {

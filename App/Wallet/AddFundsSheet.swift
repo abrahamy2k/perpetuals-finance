@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// W2 Add funds (Figma 1528:4454): presets or the keypad, simulated USDC credited instantly.
+/// Add funds (Figma 1528:4454): presets or the keypad, simulated USDC credited instantly.
 /// States: Default, Adding, Added, Limit reached, Failed.
 struct AddFundsSheet: View {
     let available: Decimal
@@ -38,7 +38,7 @@ struct AddFundsSheet: View {
         self.add = add
         self.close = close
         self.viewWallet = viewWallet
-        // No preset is selected: the primary waits for a chosen amount (flows.md §5 H).
+        // No preset is selected: the primary waits for a chosen amount.
         _input = State(initialValue: AmountInput())
     }
 
@@ -63,7 +63,7 @@ struct AddFundsSheet: View {
                     .accessibilityIdentifier("addFunds.amount")
                 switch state {
                 case .valid(let after):
-                    Text("Available after: \(NumberFormat.dollars(after))")
+                    Text("\(NumberFormat.dollars(after)) available after")
                         .textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
                 case .limitReached(let maximum):
                     Text(AddFunds.limitMessage(maximum: maximum))
@@ -98,17 +98,14 @@ struct AddFundsSheet: View {
                 Spacer(minLength: 0)
             }
             if isUnknown {
-                Text(
-                    "We could not confirm this. The funds may have been added. Checking your balance. "
-                        + "You can close this. It stays in Wallet as Pending until it clears."
-                )
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textPrimary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityIdentifier("addFunds.unknown")
+                Text("No answer yet. It may have been added. Follow it in Wallet.")
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textPrimary)
+                    .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityIdentifier("addFunds.unknown")
             }
             if failed {
-                Text("Not added. Nothing was charged. Try again.")
+                Text("Not added. Nothing was charged.")
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textPrimary)
                     .accessibilityIdentifier("addFunds.failed")

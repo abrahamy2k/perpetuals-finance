@@ -1,7 +1,7 @@
 import Foundation
 
 extension RiskAssessment {
-    /// The state label with its threshold (flows.md §3): `Caution · under 5% to liquidation`
+    /// The state label with its threshold: `Caution · under 5% to liquidation`
     /// or `Caution · lost over half of what it can lose`. Danger reads `Danger`; Safe has no label (`nil`).
     public var label: String? {
         switch state {
@@ -13,7 +13,7 @@ extension RiskAssessment {
         }
     }
 
-    /// The short label for position rows (flows.md v2.3), which already say "to liquidation" on the same line:
+    /// The short label for position rows, which already say "to liquidation" on the same line:
     /// `Caution · under 5%` or `Caution · over half lost`. VoiceOver keeps the full `label`.
     public var rowLabel: String? {
         switch state {
@@ -24,7 +24,7 @@ extension RiskAssessment {
     }
 }
 
-/// Add margin chips (flows.md §7): the smallest whole dollar amount whose fresh recompute clears the band of
+/// Add margin chips: the smallest whole dollar amount whose fresh recompute clears the band of
 /// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Reach Safe: buffer > 55% and distance ≥ 5.5%.
 public enum AddMarginChips {
     public static let reachSafe = "Reach Safe"
@@ -110,13 +110,18 @@ extension TicketCopy {
 
     /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same.`
     public static func marginAdded(amount: Decimal, liquidation: Decimal, direction: Direction) -> String {
-        "\(NumberFormat.dollars(amount)) added. Liquidation now "
-            + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)). "
-            + "PnL in dollars stays the same."
+        added(amount, liquidation: liquidation, direction: direction) + " PnL in dollars stays the same."
+    }
+
+    /// `$27.00 added. Liquidation now $0.2087.`, or `$27.00 added.` when there is no such price any more.
+    static func added(_ amount: Decimal, liquidation: Decimal, direction: Direction) -> String {
+        let text = "\(NumberFormat.dollars(amount)) added."
+        guard liquidation > 0 else { return text }
+        return text + " Liquidation now \(NumberFormat.liquidationPrice(liquidation, direction: direction))."
     }
 }
 
-/// Confirmation banners after a write that closes its sheet (flows.md §6 and §8).
+/// Confirmation banners after a write that closes its sheet.
 public enum ConfirmationBanner: Hashable, Sendable {
     case closedPart(share: Decimal, returned: Decimal)
     case fundsAdded(amount: Decimal)
@@ -124,7 +129,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
     case autoCloseSet
     case autoCloseRemoved
     case marginAdded(String)
-    /// A pending write resolved (flows.md §6 v2.5): filled confirms; rejected and not sent are outcomes.
+    /// A pending write resolved: filled confirms; rejected and not sent are outcomes.
     case pendingResolved(String, isConfirmation: Bool)
 
     /// Outcome banners (rejected, not sent) take the info glyph and hold 6 s; confirmations hold 4 s.
@@ -153,7 +158,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
     }
 }
 
-/// The Add margin preview text (flows.md §5 F and §7, v2.4): the card's two lines, then the Leverage and State
+/// The Add margin preview text: the card's two lines, then the Leverage and State
 /// rows, then Safe's rule under the card when Reach Safe is chosen.
 public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 1, `2.9% to liquidation`, never broken inside the phrase.
@@ -161,7 +166,7 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 2, the after label on its own line, short because line 1 says "to liquidation"; `nil` at Safe.
     public let stateLine: String?
     /// `Liquidation at $0.2087`.
-    public let liquidationLine: String
+    public let liquidationLine: String?
     /// `10X → 8.8X`.
     public let leverageRow: String
     /// `Danger → Caution · under 5%`: row labels, so Caution keeps its threshold; Safe is the plain word.
@@ -174,11 +179,9 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
 
     public init(_ result: AddMarginResult, reachSafeChosen: Bool) {
         let after = result.after
-        distanceLine = NumberFormat.riskPercent(after.risk.distanceToLiquidation) + " to liquidation"
+        distanceLine = NumberFormat.distancePercent(after.risk.distanceToLiquidation) + " to liquidation"
         stateLine = after.assessment.rowLabel
-        liquidationLine =
-            "Liquidation at "
-            + NumberFormat.liquidationPrice(after.liquidationPrice, direction: result.position.direction)
+        liquidationLine = NumberFormat.liquidationLine(after.liquidationPrice, direction: result.position.direction)
         leverageRow =
             NumberFormat.effectiveLeverage(result.before.effectiveLeverage) + " \u{2192} "
             + NumberFormat.effectiveLeverage(after.effectiveLeverage)
@@ -205,12 +208,11 @@ public struct AddMarginResultCopy: Hashable, Sendable {
     public let stateRow: String
 
     public init(amount: Decimal, before: PositionSnapshot, after: PositionSnapshot) {
-        beforeFigure = NumberFormat.riskPercent(before.risk.distanceToLiquidation)
-        afterFigure = NumberFormat.riskPercent(after.risk.distanceToLiquidation)
+        beforeFigure = NumberFormat.distancePercent(before.risk.distanceToLiquidation)
+        afterFigure = NumberFormat.distancePercent(after.risk.distanceToLiquidation)
         changeLine = "\(beforeFigure) \u{2192} \(afterFigure) to liquidation"
-        headline =
-            "\(NumberFormat.dollars(amount)) added. Liquidation now "
-            + "\(NumberFormat.liquidationPrice(after.liquidationPrice, direction: after.position.direction))."
+        headline = TicketCopy.added(
+            amount, liquidation: after.liquidationPrice, direction: after.position.direction)
         note =
             "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(after.position.margin)) of margin."
         marginRow =

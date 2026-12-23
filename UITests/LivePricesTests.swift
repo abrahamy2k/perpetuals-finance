@@ -93,7 +93,8 @@ final class LivePricesTests: XCTestCase {
         let summary = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "while prices were delayed")).firstMatch
         XCTAssertTrue(summary.waitForExistence(timeout: 40))
-        XCTAssertTrue(app.buttons["closed.browse"].exists)
+        XCTAssertTrue(app.buttons["closed.done"].exists)
+        XCTAssertFalse(app.buttons["Browse markets"].exists)
         keepScreenshot(named: "position-liquidated-while-delayed")
     }
 

@@ -72,8 +72,9 @@ struct CloseSheet: View {
                 FigureRow(label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
                 FigureRow(
                     label: "Liquidation price",
-                    value: NumberFormat.liquidationPrice(
-                        estimate.liquidationPrice, direction: snapshot.position.direction) + ", unchanged"
+                    value: (estimate.liquidationPrice > 0 ? "Still " : "")
+                        + NumberFormat.liquidationPrice(
+                            estimate.liquidationPrice, direction: snapshot.position.direction)
                 )
             }
         }
@@ -139,9 +140,9 @@ struct CloseSheet: View {
             if share > 0 && !allowed {
                 Text(
                     overSize
-                        ? "This position's size is \(NumberFormat.dollars(snapshot.position.size))."
+                        ? "You can close up to \(NumberFormat.dollars(snapshot.position.size))."
                         : "Leave at least \(NumberFormat.dollars(rules.minimumMargin)) of margin, "
-                            + "or close it all."
+                            + "or close 100%."
                 )
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textPrimary)
@@ -186,11 +187,10 @@ struct CloseSheet: View {
         switch write?.phase {
         case .rejected?:
             return write?.resolvedText
-                ?? "Not closed. Your position is unchanged. \(base) moved more than 0.5% before it filled."
+                ?? "Not closed. \(base) moved more than 0.5%."
         case .unknown?:
-            return "We could not confirm this close. It may have gone through. Checking your position. "
-                + "You can close this. The position shows Pending until it clears."
-        case .stillChecking?: return PendingCopy.stillChecking
+            return "No answer yet. It may have closed. You can leave this screen."
+        case .stillChecking?: return PendingCopy.closeStillChecking
         default: return nil
         }
     }

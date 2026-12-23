@@ -67,10 +67,10 @@ struct LedgerRowView: View {
         HStack(alignment: .top, spacing: Spacing.s8) {
             mark
             VStack(alignment: .leading, spacing: Spacing.s2) {
-                // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
+                // The event word comes first and is never truncated; it wraps if needed.
                 Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                     .fixedSize(horizontal: false, vertical: true)
-                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
+                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut.
                 TimelineView(.periodic(from: .now, by: 60)) { context in
                     HStack(spacing: 0) {
                         // The market name truncates first; the leverage and the time always stay whole.
@@ -86,17 +86,16 @@ struct LedgerRowView: View {
                     .foregroundStyle(Color.textSecondary)
                 }
             }
-            // The text takes all the room up to 8 pt from the value, so "ETH-USD 10X · 1d ago" stays whole at 402 pt.
-            .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.leading, Spacing.s4)
+            // The market is read first: when both do not fit, the note on the right gives way. The value never does.
             .layoutPriority(1)
+            Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: Spacing.s2) {
-                Text(row.value).textStyle(.widePrice).foregroundStyle(valueColor)
+                Text(row.value).textStyle(.widePrice).foregroundStyle(valueColor).fixedSize()
                 if let note = row.note {
-                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary).lineLimit(1)
                 }
             }
-            .fixedSize()
         }
         .accessibilityElement(children: .combine)
     }

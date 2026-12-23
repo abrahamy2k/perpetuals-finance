@@ -51,8 +51,9 @@ final class StaleSheetsTests: XCTestCase {
         expectReadOnly(set, app, screenshot: "stale-auto-close")
     }
 
+    /// A send does not depend on prices: late ones do not stop it.
     @MainActor
-    func testSendTurnsReadOnly() {
+    func testSendWorksWhilePricesAreDelayed() {
         let app = launch(["-stale-after", "10"])
         app.buttons["home.action.send"].tap()
         for digit in "250" { app.buttons[String(digit)].tap() }
@@ -65,7 +66,13 @@ final class StaleSheetsTests: XCTestCase {
         app.buttons["Continue"].tap()
         let submit = app.buttons["send.submit"]
         XCTAssertTrue(submit.waitForExistence(timeout: 5))
-        expectReadOnly(submit, app, screenshot: "stale-send")
+        XCTAssertFalse(submit.waitForNonExistence(timeout: 12))
+        XCTAssertTrue(submit.isEnabled)
+        XCTAssertFalse(app.descendants(matching: .any)["feed.writesPaused"].exists)
+        submit.tap()
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        app.buttons["Done"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["feed.stale"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -79,7 +86,7 @@ final class StaleSheetsTests: XCTestCase {
         XCTAssertTrue(app.buttons["Accept new price"].waitForExistence(timeout: 15))
         XCTAssertTrue(
             app.descendants(matching: .any)
-                .matching(NSPredicate(format: "label CONTAINS %@", "liquidation price is now $151.34")).firstMatch
+                .matching(NSPredicate(format: "label CONTAINS %@", "Liquidation now at $151.34")).firstMatch
                 .exists
         )
         keepScreenshot(named: "trade-review-price-moved")

@@ -114,11 +114,13 @@ final class CopyFiguresTests: XCTestCase {
         XCTAssertEqual(input.display, "$70")
     }
 
-    /// "SOL moved to $187.34 while you were reviewing. Your liquidation price is now $150.81." Short: $223.87.
+    /// "SOL moved to $187.34. Liquidation now at $150.81." Short: $223.87.
     func testPriceMovedDuringReview() throws {
         let moved = try solPreview(price: "187.34")
         XCTAssertEqual(NumberFormat.price(moved.entryPrice), "$187.34")
-        XCTAssertEqual(liquidation(moved), "$150.81")
+        XCTAssertEqual(
+            TicketCopy.priceMoved(moved, ticker: "SOL"), "SOL moved to $187.34. Liquidation now at $150.81.")
+        XCTAssertEqual(TicketCopy.riskLine(moved), "You can lose the full $70, quickly.")
         XCTAssertEqual(liquidation(try solPreview(.short, price: "187.34")), "$223.87")
     }
 

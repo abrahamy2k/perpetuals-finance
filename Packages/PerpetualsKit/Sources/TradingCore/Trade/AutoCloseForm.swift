@@ -120,13 +120,12 @@ public enum AutoCloseForm {
 }
 
 extension TicketCopy {
-    /// The notice under the line at Caution and Danger: `At 25X, a 3.5% drop closes this position.`
+    /// The notice under the line: `Caution · under 5%`, or `Opens in Danger. A 1.2% drop liquidates it.`
     public static func riskNotice(_ preview: OrderPreview) -> String? {
-        guard preview.assessment.state != .safe else { return nil }
+        guard preview.assessment.state == .danger else { return preview.assessment.rowLabel }
         let move = preview.direction == .long ? "drop" : "rise"
-        let distance = NumberFormat.riskPercent(preview.distanceToLiquidation)
-        let base = "At \(preview.leverage)X, a \(distance) \(move) liquidates this position."
-        return preview.assessment.state == .danger ? base + " It opens in Danger." : base
+        let distance = NumberFormat.distancePercent(preview.distanceToLiquidation)
+        return "Opens in Danger. A \(distance) \(move) liquidates it."
     }
 
     /// The Review button: `Open long · $70`, or `Place limit long · $70`.
@@ -151,10 +150,17 @@ extension TicketCopy {
 
     private static func lowercased(_ text: String) -> String { text.prefix(1).lowercased() + text.dropFirst() }
 
-    /// The Review risk line.
+    /// `You can lose the full $70, quickly.`, the amount as the headline shows it.
     public static func riskLine(_ preview: OrderPreview) -> String {
-        "You can lose your full \(NumberFormat.dollars(preview.margin)) margin on this position, quickly. "
-            + "Prices and funding change all the time."
+        "You can lose the full \(NumberFormat.wholeOrCents(preview.margin)), quickly."
+    }
+
+    /// `ETH moved to $1,480.00. Liquidation now at $1,359.19.`
+    public static func priceMoved(_ current: OrderPreview, ticker: String) -> String {
+        let moved = "\(ticker) moved to \(NumberFormat.price(current.entryPrice))."
+        guard current.liquidationPrice > 0 else { return moved }
+        let liquidation = NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction)
+        return moved + " Liquidation now at \(liquidation)."
     }
 
     /// The result title: `Long SOL opened`, `Limit long placed`, `Long SOL opened after a delay`.

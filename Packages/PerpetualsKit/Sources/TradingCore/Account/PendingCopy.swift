@@ -2,7 +2,7 @@ import Foundation
 
 /// The words of the pending lifecycle (flows.md §8, v2.5).
 public enum PendingCopy {
-    public static let stillChecking = "Still checking. Do not place it again until this clears."
+    public static let stillChecking = "Still checking. Do not place it again."
     public static let heldRow = "Held while checking"
     /// The order row while its cancel is checked: the order stays until the cancel is confirmed.
     public static let cancelLine = "Checking your cancel"
@@ -39,16 +39,22 @@ public enum PendingCopy {
         }
     }
 
-    /// The status banner on P2 while a close or margin write is checked.
+    /// What a position says while its close or its margin is checked, and when that takes over a minute.
     public static func positionBanner(_ write: PendingWrite) -> String? {
+        let what: String
         switch write.kind {
-        case .close: "Checking your close. Changes to this position are paused until it clears."
-        case .addMargin: "Checking your added margin. Changes to this position are paused until it clears."
-        default: nil
+        case .close: what = "your close"
+        case .addMargin: what = "your margin"
+        default: return nil
         }
+        return "\(write.stillChecking ? "Still checking" : "Checking") \(what). Changes are paused."
     }
 
-    /// P2 for an order not confirmed yet: `Checking this order. It may have opened. $70.18 is held until it clears.`
+    /// The same, inside the sheet that sent it.
+    public static let closeStillChecking = "Still checking your close. Changes are paused."
+    public static let marginStillChecking = "Still checking your margin. Changes are paused."
+
+    /// An order not confirmed yet: `Checking this order. It may have opened. $70.18 is held until it clears.`
     public static func orderBanner(_ write: PendingWrite) -> String {
         "Checking this order. It may have opened. \(NumberFormat.dollars(write.held)) is held until it clears."
     }

@@ -80,9 +80,7 @@ final class PendingWritesTests: XCTestCase {
             .close(positionID: "demo-sol-long", share: .exact("0.5"), markPrice: .exact("187.01")))
         XCTAssertEqual(close.held, 0)
         XCTAssertEqual(PendingCopy.rowLine(close), "Checking your 50% close")
-        XCTAssertEqual(
-            PendingCopy.positionBanner(close),
-            "Checking your close. Changes to this position are paused until it clears.")
+        XCTAssertEqual(PendingCopy.positionBanner(close), "Checking your close. Changes are paused.")
         XCTAssertEqual(
             account.resolvePending(close.id, outcome: .rejected)?.bannerText, "Not closed. Your position is unchanged.")
     }

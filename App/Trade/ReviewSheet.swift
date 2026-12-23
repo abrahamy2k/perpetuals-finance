@@ -59,7 +59,7 @@ struct ReviewSheet: View {
         secondPosition: String? = nil,
         answer: OrderAnswer,
         session: HomeModel? = nil,
-        completed: @escaping (OrderOutcome) -> Void,
+        completed: @escaping (OrderOutcome, String?) -> Void,
         close: @escaping () -> Void
     ) {
         self.session = session
@@ -158,11 +158,6 @@ struct ReviewSheet: View {
             secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
             sendButton(preview)
-            if case .unknown = state {
-                checkingLine
-            } else if case .stillChecking = state {
-                checkingLine
-            }
         }
     }
 
@@ -206,12 +201,6 @@ struct ReviewSheet: View {
         }
     }
 
-    private var checkingLine: some View {
-        Text("You can close this. It stays in Positions as Pending until it clears.")
-            .textStyle(.wideCaption)
-            .foregroundStyle(Color.textSecondary)
-    }
-
     /// What sends an order that opens in Danger is held, not tapped. Accepting new figures sends nothing: it is a tap.
     private func isHeld(_ preview: OrderPreview) -> Bool {
         guard preview.assessment.state == .danger else { return false }
@@ -236,9 +225,7 @@ struct ReviewSheet: View {
     private var note: String? {
         switch state {
         case .priceMoved(_, let current):
-            "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice)) while you were reviewing. "
-                + "Your liquidation price is now "
-                + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
+            TicketCopy.priceMoved(current, ticker: market.baseAsset)
         case .rejected where refusedForLimit:
             refusedIssue.flatMap(TicketCopy.limitNotPlaced)
         case .rejected where refusedIssue != nil || pendingID != nil:
@@ -246,11 +233,11 @@ struct ReviewSheet: View {
         case .rejected:
             "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5%."
         case .notSent:
-            "Order not sent. Nothing was charged. Check your connection."
+            "Not sent. Nothing was charged. Check your connection."
         case .unknown:
-            "We could not confirm this order. It may have opened. Checking your positions."
+            "No answer yet. It may have opened. Follow it in Positions."
         case .stillChecking:
-            "Still checking. Do not place it again until this clears."
+            PendingCopy.stillChecking
         default:
             nil
         }

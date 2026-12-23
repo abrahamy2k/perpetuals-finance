@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P2 Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
+/// Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
 /// display figure on its card, PnL before fees, the chart, the position's figures, Auto close, recent
 /// activity, then Add margin and Close.
 struct PositionDetailView: View {
@@ -10,8 +10,6 @@ struct PositionDetailView: View {
     let positionID: String
     let back: () -> Void
     var answer = OrderAnswer.filled
-    /// After a liquidation, Browse markets opens the Markets tab (as on web).
-    var browseMarkets: () -> Void = {}
     /// The Wallet, for funds added from here whose answer did not come.
     var showWallet: () -> Void = {}
 
@@ -70,11 +68,11 @@ struct PositionDetailView: View {
 
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
     private var actionBar: some View {
-        // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
+        // The action bar: while prices are delayed, an opaque band with the paused line
         // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
         VStack(spacing: 0) {
             if isDelayed {
-                Text("Prices delayed. Trading resumes when prices update.")
+                Text(WritesPausedLine.underBanner)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
@@ -94,7 +92,7 @@ struct PositionDetailView: View {
                     .accessibilityIdentifier("position.close")
             }
             .disabled(paused)
-            .accessibilityHint(isDelayed ? "Prices delayed. Trading resumes when prices update." : "")
+            .accessibilityHint(isDelayed ? WritesPausedLine.underBanner : "")
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
@@ -108,7 +106,7 @@ struct PositionDetailView: View {
             .offset(y: -24)
             .allowsHitTesting(false)
         }
-        // A confirmation floats 8 pt above this pinned bar; the bar itself never moves (v2.4).
+        // A confirmation floats 8 pt above this pinned bar; the bar itself never moves.
         .onGeometryChange(for: CGFloat.self, of: \.size.height) {
             model.bannerClearances["position.\(positionID)"] = $0
         }
@@ -130,12 +128,16 @@ struct PositionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(snapshot)
-                    if isDelayed { StaleNote(lastUpdate: lastUpdate) }
-                    // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
+                    if isDelayed {
+                        FeedStatus(
+                            feed: model.prices.feed(of: position.marketSymbol), lastUpdate: lastUpdate,
+                            retry: model.prices.retry)
+                    }
+                    // A pending close or margin pauses this position's writes.
                     if let pending = model.pendingWrite(onPosition: position.id),
                         let text = PendingCopy.positionBanner(pending)
                     {
-                        PendingBanner(text: pending.stillChecking ? PendingCopy.stillChecking : text)
+                        PendingBanner(text: text)
                     }
                     PositionDistanceCard(
                         reading: reading, isHidden: model.landing?.isTravelling(to: positionID) == true,
@@ -150,7 +152,7 @@ struct PositionDetailView: View {
                         retry: { model.prices.openChart(position.marketSymbol) })
                     figures(snapshot, market: market)
                     autoClose(position)
-                    recent(position)
+                    if !model.account.activity(positionID: position.id).isEmpty { recent(position) }
                 }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.bottom, Spacing.s24)
@@ -311,7 +313,7 @@ struct PositionDetailView: View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
+            // Only this position's events, by position id, newest first.
             ForEach(model.account.activity(positionID: position.id)) { HistoryRowView(entry: $0) }
         }
     }
@@ -319,20 +321,11 @@ struct PositionDetailView: View {
 
 /// How a position that was closed on this screen ends.
 extension PositionDetailView {
-    /// As on web: Done goes back; after a liquidation Browse markets opens Markets.
+    /// Done alone, however it ended: nobody is sent to the next trade.
     private var closedFooter: some View {
-        HStack(spacing: Spacing.s12) {
-            let isLiquidated = model.account.closed[positionID]?.kind == .liquidated
-            Button("Done", action: Haptics.acting(back))
-                .buttonStyle(SecondaryButtonStyle())
-                .frame(maxWidth: isLiquidated ? 140 : .infinity)
-                .accessibilityIdentifier("closed.done")
-            if isLiquidated {
-                Button("Browse markets", action: browseMarkets)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("closed.browse")
-            }
-        }
+        Button("Done", action: Haptics.acting(back))
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("closed.done")
     }
 
     /// The line of the distance fades as the sheet leaves, then the rest, and the summary takes its place.

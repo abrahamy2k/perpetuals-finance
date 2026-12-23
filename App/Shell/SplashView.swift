@@ -85,8 +85,8 @@ struct SplashView: View {
                     .foregroundStyle(Color.textPrimary)
                     .accessibilityAddTraits(.isHeader)
                 Text(
-                    "You can try again, or open the demo with example prices from \(SavedPrices.day), "
-                        + "moved by a script. Open the app again to come back to live prices."
+                    "The example prices are from \(SavedPrices.day), moved by a script. "
+                        + "Open the app again for live prices."
                 )
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondaryStrong)
