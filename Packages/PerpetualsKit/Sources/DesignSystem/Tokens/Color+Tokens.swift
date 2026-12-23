@@ -90,6 +90,8 @@ extension Color {
     public static let glassTint = Palette.ink950A28
     public static let glassWash = Palette.whiteA06
     public static let glassRim = Palette.whiteA14
+    /// Light caught on the sides of a content card.
+    public static let glassEdge = Palette.whiteA64
     /// Circle behind the Home actions (iOS Fills/Secondary).
     public static let fillSecondary = Palette.greyA16
     /// Opaque surface that replaces glass when Reduce Transparency is on.
