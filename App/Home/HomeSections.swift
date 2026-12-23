@@ -33,6 +33,11 @@ struct MoversSection: View {
                         if mover.id != movers.first?.id { Spacer(minLength: Spacing.s8) }
                         button(mover)
                     }
+                    // A quiet day can bring fewer than three: they keep the places of the first ones.
+                    ForEach(movers.count..<max(3, movers.count), id: \.self) { _ in
+                        Spacer(minLength: Spacing.s8)
+                        Color.clear.frame(width: 88, height: 1)
+                    }
                 }
                 VStack(alignment: .leading, spacing: Spacing.s16) {
                     ForEach(movers) { button($0) }
