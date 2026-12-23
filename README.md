@@ -154,9 +154,8 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The workflow has four jobs. The first three run on every push and pull request. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles, runs the UI tests on the Simulator and then records the films if there is time; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other three jobs to pass.
-* **Lint:** SwiftLint, from an image pinned by digest.
-* **Every UI test in one group:** no test is left out of the groups of `scripts/ui-tests.py`.
+The workflow has three jobs. The first two run on every push, and on a pull request only when it comes from a fork, so no commit is checked twice. The macOS job starts only by hand, because a macOS runner costs about ten times a Linux one: no push and no pull request starts it. *Run workflow* asks for one of three passes: `build` compiles the app and every test in a few minutes and lists all the errors it finds; `full` compiles, runs the UI tests on the Simulator and then records the films if there is time; `film` records the shots of `FilmTests` and runs nothing else. It waits for the other two jobs to pass.
+* **Lint:** SwiftLint, from an image pinned by digest, and a check that no UI test is left out of the groups of `scripts/ui-tests.py`.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
   * the SHA-256 of the vectors and fixtures copies, against `Tests/TradingCoreTests/SHA256SUMS`;
