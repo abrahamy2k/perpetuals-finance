@@ -104,7 +104,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 │       │   └── Live/             Client and session tests on scripted fake sockets
 │       └── DesignSystemTests/    Apple platforms only
 ├── Resources/Info.plist          The launch screen; Xcode generates the rest
-├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there), copied into the asset catalog; retired ones in archive/
+├── Resources/CoinIcons/          Market coin marks (MIT, see LICENSE and SOURCES.md there), copied into the asset catalog
 ├── Resources/UIIcons/            LICENSE and SOURCES.md of the interface icons (Tabler, MIT) in the asset catalog
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── scripts/check-danger-colour.sh  Checks that Danger has one colour
@@ -276,7 +276,7 @@ The 22 markets are real tickers. On the fixed table each market's maximum levera
 * **The Archivo typeface:** SIL Open Font License 1.1, with its licence beside the font files.
 * **The coin marks in `Resources/CoinIcons/`:** MIT, with their licence and sources beside them.
 * **The interface icons:** [Tabler Icons](https://tabler.io/icons), MIT, with their licence and sources in `Resources/UIIcons/`.
-* **The images bg1, bg2, render-eth, reward-xrp and reward-jup, the app icon and the splash:** not covered by the repository licence. They may not be reused.
+* **The images bg2, render-eth, reward-xrp and reward-jup, the app icon and the splash:** not covered by the repository licence. They may not be reused.
 
 ## Typography and third-party assets
 

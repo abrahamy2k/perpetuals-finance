@@ -33,7 +33,7 @@ struct HoldButton: View {
     var body: some View {
         Text(text)
             .textStyle(.brandButton)
-            .foregroundStyle(order == nil ? Color.textMuted : Color.textPrimary)
+            .foregroundStyle(order == nil ? Color.textSecondary : Color.textPrimary)
             .opacity(askingOpacity)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)

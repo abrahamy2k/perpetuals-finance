@@ -73,13 +73,13 @@ Path is inside the tarball's `package/` folder. SHA-256 is of the SVG file in th
 
 Five markets were replaced: POLS by DOT (already listed, now a top gainer), MINA by SKY, RARI by RENDER,
 FUN by PUMP, and HIVE kept. RENDER uses the package's `RNDR` art, the Render token's earlier ticker.
-`pols.svg`, `mina.svg`, `rari.svg` and `fun.svg` are no longer used; they are kept, unchanged, in `archive/` with the same licence.
+`pols.svg`, `mina.svg`, `rari.svg` and `fun.svg` were removed.
 
 ## Market changes, 20 Dec 2026 (later the same day)
 
 From here on, a market with no openly licensed coin mark is replaced by another real ticker, never shown
 as a letter monogram. SKY and PUMP had no mark and are removed: SUI and NEAR join the top gainers, TIA the top
-losers, and DOT returns to its earlier figure. No SKY or PUMP file was ever added, so nothing is archived for them.
+losers, and DOT returns to its earlier figure. No SKY or PUMP file was ever added.
 `sui.svg`, `near.svg` and `tia.svg` were extracted from the same tarball (SHA-1 checked again, `d3f74774…`) with
 the same method; re-extracting `RNDR.svg.js` that way reproduces the `rndr.svg` hash above.
 
@@ -93,13 +93,7 @@ same tarball by the same method; rendered on the dark surface it is Circle's USD
 The venue does not list RAY and HIVE and has delisted OM, so all three were replaced: AVAX takes RAY's slot, LDO takes HIVE's
 and LINK takes OM's. `avax.svg`, `link.svg` and `ldo.svg` come from the same tarball by the same method (SHA-1 and integrity
 checked again; re-extracting BTC, DOGE, SUI, NEAR, RNDR, RAY, HIVE and OM that way reproduces their files byte for byte).
-`ray.svg`, `hive.svg` and `om.svg` are no longer used; they are kept, unchanged, in `archive/` with the same licence:
-
-| Ticker | File | Origin in the package | SHA-256 |
-|---|---|---|---|
-| RAY | `archive/ray.svg` | `dist/svgs/tokens/branded/RAY.svg.js` | `30750adca81764c355e1a87c86b78f8fffc0ce1c9772d33779df47290d9ebc77` |
-| HIVE | `archive/hive.svg` | `dist/svgs/tokens/branded/HIVE.svg.js` | `23561f38c9b0adf5d1c86be44a94ce1ab3c11c62aeb1061ca5178ab497f7324a` |
-| OM | `archive/om.svg` | `dist/svgs/tokens/branded/OM.svg.js` | `0006ba66daef350953f354127949d655a302aa0b8e935820790ccf6f2f943387` |
+`ray.svg`, `hive.svg` and `om.svg` were removed.
 
 ## Identity checks (rendered and compared by eye)
 
