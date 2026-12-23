@@ -19,7 +19,8 @@ struct OrderTicketView: View {
     /// Review has left the screen: an opening may be drawn.
     let reviewClosed: () -> Void
     /// A limit order placed, and whether to view it rather than return Home.
-    let finished: (Bool) -> Void
+    /// A limit was placed and its receipt has been read.
+    let finished: () -> Void
 
     @State private var showsLeverage = false
     @State private var showsAutoClose = false
@@ -40,7 +41,7 @@ struct OrderTicketView: View {
         back: @escaping () -> Void,
         opened: @escaping (OrderOutcome, String) -> Void,
         reviewClosed: @escaping () -> Void,
-        finished: @escaping (Bool) -> Void
+        finished: @escaping () -> Void
     ) {
         _model = State(
             initialValue: TicketModel(
@@ -203,11 +204,7 @@ struct OrderTicketView: View {
                 outcome: item.outcome,
                 done: {
                     outcome = nil
-                    finished(false)
-                },
-                view: {
-                    outcome = nil
-                    finished(true)
+                    finished()
                 }
             )
         }

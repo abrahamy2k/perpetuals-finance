@@ -105,7 +105,7 @@ struct RootView: View {
     private func withBanners(_ content: some View) -> some View {
         content
             // A confirmation floats at the bottom, 8 pt above the dock (or a pinned bar), over the content: it covers
-            // no heading and moves nothing (flows.md §6 v2.4). Status banners stay at the top of their screens.
+            // no heading and moves nothing. Status banners stay at the top of their screens.
             .overlay(alignment: .bottom) { banners }
             // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
             .environment(\.dangerColor, overlayDanger)
@@ -158,7 +158,8 @@ struct RootView: View {
             case .positions:
                 PositionsView(
                     model: model, openPosition: { path.append(.position($0)) },
-                    openPending: { path.append(.pending($0)) }, isOnTop: path.isEmpty,
+                    openPending: { path.append(.pending($0)) }, openOrder: { path.append(.order($0)) },
+                    isOnTop: path.isEmpty,
                     browseMarkets: { selection = .markets }
                 )
             case .wallet:
@@ -208,7 +209,7 @@ struct RootView: View {
         case .market(let ticker)?: model.bannerClearances["market.\(ticker)"] ?? 0
         case .ticket?: model.bannerClearances["ticket"] ?? 0
         case .position(let id)?: model.bannerClearances["position.\(id)"] ?? 0
-        case .pending?: 0
+        case .pending?, .order?: 0
         }
     }
 
@@ -227,9 +228,9 @@ struct RootView: View {
                     openPosition: { path.append(.position($0)) },
                     stale: model.prices.isDelayed(market.id),
                     lastUpdate: model.prices.lastUpdate(of: market.id),
-                    back: { path.removeLast() },
                     feed: model.prices.feed(of: market.id),
                     retryFeed: model.prices.retry,
+                    back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
                 )
@@ -247,22 +248,21 @@ struct RootView: View {
                     back: { path.removeLast() },
                     opened: { opened = OpenedOrder(outcome: $0, positionID: $1) },
                     reviewClosed: { mayDraw = opened != nil },
-                    finished: { view in
+                    finished: {
+                        // A placed limit has opened nothing: Done goes to where it waits.
+                        model.showsOrders = true
                         path.removeAll()
-                        // A placed limit has opened nothing: Done goes home, View order to where it waits.
-                        selection = view ? .positions : .home
+                        selection = .positions
                     }
                 )
             }
+        case .order(let id):
+            RestingOrderView(model: model, orderID: id, back: { path.removeLast() })
         case .pending(let id):
             PendingOrderView(model: model, pendingID: id, back: { path.removeLast() })
         case .position(let id):
             PositionDetailView(
                 model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer,
-                browseMarkets: {
-                    path.removeAll()
-                    selection = .markets
-                },
                 showWallet: showWallet
             )
         }
@@ -334,7 +334,7 @@ extension RootView {
         switch path.last {
         case .market(let ticker)?, .ticket(let ticker, _)?: model.market(ticker)?.id
         case .position(let id)?: model.account.positions.first { $0.id == id }?.marketSymbol
-        case .pending?, nil: nil
+        case .pending?, .order?, nil: nil
         }
     }
 

@@ -114,7 +114,7 @@ final class PositionsFlowTests: XCTestCase {
     }
 
     @MainActor
-    func testLimitResultViewsTheOrder() {
+    func testAPlacedLimitWaitsInPositions() {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
@@ -125,12 +125,19 @@ final class PositionsFlowTests: XCTestCase {
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["result.view"].label, "View order")
-        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        XCTAssertFalse(app.buttons["result.view"].exists)
+        app.buttons["result.done"].tap()
         let cancel = app.buttons["positions.order.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-with-orders")
+        // Its row opens it, on the screen of an order being checked, and Back returns to the list.
+        app.buttons["positions.order"].tap()
+        XCTAssertTrue(app.buttons["order.cancel"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "$180.00", in: app).exists)
+        keepScreenshot(named: "positions-order-detail")
+        app.buttons["Back"].firstMatch.tap()
+        XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         cancel.tap()
         XCTAssertTrue(app.alerts["Cancel this order?"].waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-cancel-dialog")

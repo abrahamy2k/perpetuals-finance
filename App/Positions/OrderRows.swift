@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Row / Pending (design-system.md §18.4): two text lines, no glyph, no meter, no colour.
+/// Row / Pending: two text lines, no glyph, no meter, no colour.
 struct PendingRowView: View {
     let write: PendingWrite
 
@@ -56,6 +56,7 @@ struct OrderRowView: View {
     let order: LimitOrder
     /// Set while a cancel of this order is being checked: the order stays until it is confirmed.
     var checkingCancel = false
+    let open: () -> Void
     let cancel: () -> Void
 
     @State private var confirming = false
@@ -68,22 +69,37 @@ struct OrderRowView: View {
             ? AnyLayout(VStackLayout(alignment: .leading, spacing: 0))
             : AnyLayout(HStackLayout(spacing: Spacing.s12))
         layout {
-            HStack(spacing: Spacing.s12) {
-                CoinMark(ticker: base(order.marketSymbol))
-                VStack(alignment: .leading, spacing: Spacing.s2) {
-                    Text(order.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                    Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondary)
+            Button(action: open) {
+                HStack(spacing: Spacing.s12) {
+                    CoinMark(ticker: base(order.marketSymbol))
+                    VStack(alignment: .leading, spacing: Spacing.s2) {
+                        Text(order.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
+                        Text(checkingCancel ? PendingCopy.cancelLine : order.detail)
+                            .textStyle(.wideCaption)
+                            .foregroundStyle(Color.textSecondary)
+                    }
+                    .multilineTextAlignment(.leading)
                 }
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
                 .accessibilityElement(children: .combine)
             }
+            .buttonStyle(PressStyle())
+            .accessibilityHint("Opens the order")
+            .accessibilityIdentifier("positions.order")
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
             TextLink(title: "Cancel", identifier: "positions.order.cancel") { confirming = true }
                 .disabled(checkingCancel)
                 .accessibilityLabel("Cancel \(order.title)")
         }
-        .alert("Cancel this order?", isPresented: $confirming) {
+        .asksToCancel(order, isPresented: $confirming, cancel: cancel)
+    }
+}
+
+extension View {
+    /// The question before an order is cancelled.
+    func asksToCancel(_ order: LimitOrder, isPresented: Binding<Bool>, cancel: @escaping () -> Void) -> some View {
+        alert("Cancel this order?", isPresented: isPresented) {
             Button("Cancel order", role: .destructive, action: cancel)
             Button("Keep", role: .cancel) {}
         } message: {

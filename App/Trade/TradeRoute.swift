@@ -5,6 +5,8 @@ enum TradeRoute: Hashable {
     case market(String)
     case ticket(String, Direction)
     case position(String)
-    /// P2 Pending order, by the write's client order ID.
+    /// A limit that waits for its price.
+    case order(String)
+    /// An order not confirmed yet, by the write's client order ID.
     case pending(String)
 }

@@ -2,13 +2,15 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P1 Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first,
+/// Positions (Figma 1507:2637, 1589:7374 With orders): open positions riskiest first,
 /// pending limit orders with Cancel, then history.
 struct PositionsView: View {
     let model: HomeModel
     let openPosition: (String) -> Void
-    /// Opens P2 Pending order for an order whose outcome is being checked.
+    /// Opens an order whose outcome is being checked.
     var openPending: (String) -> Void = { _ in }
+    /// Opens a limit that waits for its price.
+    var openOrder: (String) -> Void = { _ in }
     /// No other screen lies over it.
     var isOnTop = true
     /// Opens the Markets tab, from the empty list.
@@ -29,9 +31,17 @@ struct PositionsView: View {
         ScrollViewReader { reader in
             list(snapshots)
                 .onChange(of: model.landing?.positionID, initial: true) { _, _ in arrive(reader) }
+                .onChange(of: model.showsOrders, initial: true) { _, shows in
+                    guard shows else { return }
+                    model.showsOrders = false
+                    // Once the list is laid out, so the orders have a place to scroll to.
+                    Task { reader.scrollTo(Self.ordersID, anchor: .top) }
+                }
                 .task(id: isOnTop && model.ending != nil) { if isOnTop { await letGo() } }
         }
     }
+
+    private static let ordersID = "orders"
 
     /// The position closed just now: its row is still in its place, answers nothing, and then leaves.
     private var leaving: [PositionSnapshot] {
@@ -62,9 +72,11 @@ struct PositionsView: View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s24) {
                 titleBlock(model.snapshots)
-                if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                if model.feed != .live {
+                    FeedStatus(feed: model.feed, lastUpdate: model.lastUpdate, retry: model.prices.retry)
+                }
 
-                // Pending items first while any order is checked (flows.md §6 v2.5); a header only for two or more.
+                // Pending items first while any order is checked; a header only for two or more.
                 let orders = model.account.pending.filter(\.isOrder)
                 if !orders.isEmpty { pendingOrders(orders) }
 
@@ -89,11 +101,11 @@ struct PositionsView: View {
 
                 if !model.account.orders.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
-                        sectionTitle("Orders")
+                        sectionTitle("Orders").id(Self.ordersID)
                         ForEach(model.account.orders) { order in
-                            OrderRowView(order: order, checkingCancel: model.isCancelPending(order.id)) {
-                                model.cancel(orderID: order.id)
-                            }
+                            OrderRowView(
+                                order: order, checkingCancel: model.isCancelPending(order.id),
+                                open: { openOrder(order.id) }, cancel: { model.cancel(orderID: order.id) })
                         }
                     }
                 }
@@ -101,7 +113,7 @@ struct PositionsView: View {
                 VStack(alignment: .leading, spacing: Spacing.s12) {
                     sectionTitle("History")
                     if model.history.isEmpty {
-                        Text("Nothing yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
+                        Text("No activity yet.").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
                             .accessibilityIdentifier("positions.historyEmpty")
                     }
                     ForEach(model.history.filter { !isResult($0) }) { entry in

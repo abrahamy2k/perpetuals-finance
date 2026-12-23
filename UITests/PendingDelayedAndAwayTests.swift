@@ -37,7 +37,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
     @MainActor
     func testHomeDelayed() {
         let app = launch(["-feed", "stale"])
-        XCTAssertTrue(app.descendants(matching: .any)["home.status"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["feed.stale"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.descendants(matching: .any)["home.lastUpdated"].exists)
         let line = app.buttons["home.safetyLine"]
         XCTAssertTrue(line.exists)
@@ -75,10 +75,11 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
         app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["positions.order"].waitForExistence(timeout: 5))
         let banner = app.buttons["banner.event"]
         XCTAssertTrue(banner.waitForExistence(timeout: 40))
         XCTAssertEqual(banner.label, "SOL limit long filled at $180.00.")
-        keepScreenshot(named: "home-limit-filled")
+        keepScreenshot(named: "positions-limit-filled")
         banner.tap()
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
     }

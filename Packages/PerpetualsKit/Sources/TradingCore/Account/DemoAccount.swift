@@ -27,9 +27,9 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
         "Limit \(direction.rawValue) \u{00B7} \(marketSymbol) \(leverage)X"
     }
 
-    /// `Opens at $180.00 · Margin $70.00`.
+    /// `At $180.00 · Margin $70.00`.
     public var detail: String {
-        "Opens at \(NumberFormat.price(limitPrice)) \u{00B7} Margin \(NumberFormat.dollars(margin))"
+        "At \(NumberFormat.price(limitPrice)) \u{00B7} Margin \(NumberFormat.dollars(margin))"
     }
 }
 

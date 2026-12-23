@@ -6,7 +6,6 @@ import TradingCore
 struct OrderResultView: View {
     let outcome: OrderOutcome
     let done: () -> Void
-    let view: () -> Void
 
     private var preview: OrderPreview { outcome.preview }
 
@@ -46,9 +45,11 @@ struct OrderResultView: View {
                         // A label and value row like the rows above it, as on web.
                         FigureRow(
                             label: "Distance to liquidation",
-                            value: NumberFormat.riskPercent(preview.distanceToLiquidation)
+                            value: NumberFormat.distancePercent(preview.distanceToLiquidation)
                         )
-                        .accessibilityLabel("\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation")
+                        .accessibilityLabel(
+                            "\(NumberFormat.distancePercent(preview.distanceToLiquidation)) to liquidation"
+                        )
                         .accessibilityIdentifier("result.toLiquidation")
                     }
                     .padding(.top, Spacing.s24)
@@ -59,19 +60,13 @@ struct OrderResultView: View {
             }
             .scrollBounceBehavior(.basedOnSize)
             .defaultScrollAnchor(.center)
-            HStack(spacing: Spacing.s12) {
-                Button("Done", action: Haptics.acting(done))
-                    .buttonStyle(SecondaryButtonStyle())
-                    .frame(maxWidth: 140)
-                    .accessibilityIdentifier("result.done")
-                Button("View order", action: view)
-                    .buttonStyle(PrimaryButtonStyle())
-                    .accessibilityIdentifier("result.view")
-            }
-            .padding(.horizontal, Spacing.s16)
-            .padding(.bottom, Spacing.s8)
+            Button("Done", action: Haptics.acting(done))
+                .buttonStyle(SecondaryButtonStyle())
+                .accessibilityIdentifier("result.done")
+                .padding(.horizontal, Spacing.s16)
+                .padding(.bottom, Spacing.s8)
         }
-        // On the grain field, as every full screen (design-system.md §18.7).
+        // On the grain field, as every full screen.
         .background { GrainField().ignoresSafeArea() }
     }
 }
