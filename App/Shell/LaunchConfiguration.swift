@@ -1,11 +1,27 @@
 import Foundation
 import TradingCore
 
+/// Where a visit's prices come from.
+enum PriceSource: String {
+    /// The venue's public prices.
+    case live
+    /// The venue's saved answer, moved by a script.
+    case example
+    /// The fixed table of the scripted states.
+    case table
+    /// Live prices that do not answer, to show the choice.
+    case failed
+}
+
 /// What the app opens to, read from launch arguments so previews, UI tests and the case's scenarios
-/// can open a fixed state. With no arguments Home opens on the standard account and prices move.
+/// can open a fixed state. With no arguments the app opens on live prices.
 struct LaunchConfiguration {
     /// Scripted Home state. Set means prices hold still, so the state stays exactly as designed.
     var scenario: HomeOverview.Scenario?
+    /// `-prices live|example|table|failed`. Live by default; a scripted state or price is on the table.
+    var prices = PriceSource.table
+    /// The splash plays on a normal opening. A fixed state opens on its screen, or with `-splash`.
+    var showsSplash = false
     /// Forces the Increase Contrast treatment on top of the system setting.
     var increaseContrast = false
     /// Forces the Reduce Transparency treatment on top of the system setting.
@@ -15,9 +31,8 @@ struct LaunchConfiguration {
     /// How the simulated venue answers the next confirmed order. Filled by default.
     var orderAnswer = OrderAnswer.filled
     /// The first Add funds fails, to show the Failed state.
-    var addFundsFails = false
     /// `-add-funds-unknown`: Add funds gets no answer and becomes a Pending item in Wallet.
-    var addFundsUnknown = false
+    var addFundsAnswer = OrderAnswer.filled
     /// `-resolve filled|rejected|notSent|stuck` and `-resolve-after N` (2 to 120 s, default 12): how an unknown
     /// write resolves in the demo (flows.md §6 v2.5). Stuck never resolves and reads Still checking at 20 s.
     var resolveOutcome: PendingOutcome? = .filled
@@ -46,12 +61,13 @@ struct LaunchConfiguration {
         if let index = arguments.lastIndex(of: "-home-state"), arguments.indices.contains(index + 1) {
             scenario = HomeOverview.Scenario(rawValue: arguments[index + 1])
         }
+        showsSplash = scenario == nil || arguments.contains("-splash")
         increaseContrast = arguments.contains("-increase-contrast")
         reduceTransparency = arguments.contains("-reduce-transparency")
         if let index = arguments.firstIndex(of: "-send-outcome"), arguments.indices.contains(index + 1) {
             sendOutcome = SendOutcome(rawValue: arguments[index + 1]) ?? .sent
         }
-        addFundsFails = arguments.contains("-add-funds-fails")
+        readPrices(arguments)
         readPending(arguments)
         if let index = arguments.firstIndex(of: "-feed"), arguments.indices.contains(index + 1) {
             feed = FeedMode(rawValue: arguments[index + 1]) ?? .live
@@ -86,9 +102,18 @@ struct LaunchConfiguration {
         }
     }
 
+    private mutating func readPrices(_ arguments: [String]) {
+        let scripted = ["-feed", "-stale-after", "-fixture-move", "-mark", "-while-away"]
+        prices = scenario != nil || arguments.contains(where: scripted.contains) ? .table : .live
+        if let index = arguments.firstIndex(of: "-prices"), arguments.indices.contains(index + 1) {
+            prices = PriceSource(rawValue: arguments[index + 1]) ?? prices
+        }
+    }
+
     /// The pending write fixtures (flows.md §6 v2.5).
     private mutating func readPending(_ arguments: [String]) {
-        addFundsUnknown = arguments.contains("-add-funds-unknown")
+        if arguments.contains("-add-funds-fails") { addFundsAnswer = .rejected }
+        if arguments.contains("-add-funds-unknown") { addFundsAnswer = .unknown }
         whileAway = arguments.contains("-while-away")
         if let index = arguments.firstIndex(of: "-resolve"), arguments.indices.contains(index + 1) {
             let value = arguments[index + 1]

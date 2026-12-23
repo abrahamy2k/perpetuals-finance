@@ -66,10 +66,14 @@ public enum AutoCloseForm {
         return (basis.direction == .long ? move : -move) * basis.returnLeverage
     }
 
-    /// `Gain $35.00 before fees` or `Lose $17.50 before fees` at a price, once the size is known.
+    /// `+$35.00 before fees` or `−$17.50 before fees` at a price, once the size is known.
     public static func result(at price: Decimal, _ basis: AutoCloseBasis) -> String? {
-        guard let pnl = resultValue(at: price, basis) else { return nil }
-        return (pnl < 0 ? "Lose " : "Gain ") + NumberFormat.dollars(abs(pnl)) + " before fees"
+        resultValue(at: price, basis).map { NumberFormat.signedDollars($0) + " before fees" }
+    }
+
+    /// A return as chips and notes show it, with cents of a percent only when there are any: `+50%`, `−9.34%`.
+    public static func returnText(_ value: Decimal) -> String {
+        NumberFormat.signedPercent(value).replacingOccurrences(of: ".00%", with: "%")
     }
 
     /// The PnL before fees at a price, measured from the return base; `nil` until the size is known.
@@ -98,37 +102,40 @@ public enum AutoCloseForm {
         )
     }
 
-    /// The message for an Auto close issue (flows.md §8). `at` is the typed price. A limit ticket is
-    /// checked against its limit price, so the message names that price instead of the current one.
-    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis, at price: Decimal) -> String? {
+    /// The message under a field: where its price has to be. A limit ticket is checked against its limit price, so
+    /// the message names that price instead of the current one.
+    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis) -> String? {
         let long = basis.direction == .long
-        let side = long ? "long" : "short"
         let reference =
             (basis.isLimit ? "the limit price, " : "the current price, ") + NumberFormat.price(basis.referencePrice)
         switch issue {
         case .stopLossBeyondLiquidation(let liquidation):
-            let liq = NumberFormat.liquidationPrice(liquidation, direction: basis.direction)
-            let side = long ? "above" : "below"
-            return "This position is liquidated at \(liq), before this stop loss. Set it \(side) \(liq)."
+            let price = NumberFormat.liquidationPrice(liquidation, direction: basis.direction)
+            return "Set it \(long ? "above" : "below") \(price), where it is liquidated."
         case .stopLossWrongSide:
-            return "A stop loss on a \(side) must be \(long ? "below" : "above") \(reference). "
-                + "At \(NumberFormat.price(price)) it would close at once."
+            return "Set it \(long ? "below" : "above") \(reference)."
         case .takeProfitWrongSide:
-            return "A take profit on a \(side) must be \(long ? "above" : "below") \(reference)."
+            return "Set it \(long ? "above" : "below") \(reference)."
         default:
             return nil
         }
     }
+
+    /// The same away from the fields, on the ticket: it names which of the two is wrong.
+    public static func notice(for issue: TicketIssue, _ basis: AutoCloseBasis) -> String? {
+        let side = if case .takeProfitWrongSide = issue { "take profit" } else { "stop loss" }
+        return message(for: issue, basis)?
+            .replacingOccurrences(of: "Set it", with: "Set the \(side)")
+            .replacingOccurrences(of: "where it is", with: "where the position is")
+    }
 }
 
 extension TicketCopy {
-    /// The notice under the line at Caution and Danger: `At 25X, a 3.5% drop closes this position.`
+    /// The notice under the line: `Caution · under 5%`, or at Danger what liquidates it, on a line of its own.
     public static func riskNotice(_ preview: OrderPreview) -> String? {
-        guard preview.assessment.state != .safe else { return nil }
+        guard preview.assessment.state == .danger else { return preview.assessment.rowLabel }
         let move = preview.direction == .long ? "drop" : "rise"
-        let distance = NumberFormat.riskPercent(preview.distanceToLiquidation)
-        let base = "At \(preview.leverage)X, a \(distance) \(move) liquidates this position."
-        return preview.assessment.state == .danger ? base + " It opens in Danger." : base
+        return "Opens in Danger.\nA \(NumberFormat.riskPercent(preview.distanceToLiquidation)) \(move) liquidates it."
     }
 
     /// The Review button: `Open long · $70`, or `Place limit long · $70`.
@@ -141,8 +148,7 @@ extension TicketCopy {
 
     /// The Review risk line.
     public static func riskLine(_ preview: OrderPreview) -> String {
-        "You can lose your full \(NumberFormat.dollars(preview.margin)) margin on this position, quickly. "
-            + "Prices and funding change all the time."
+        "You can lose the full \(NumberFormat.wholeOrCents(preview.margin)), quickly."
     }
 
     /// The result title: `Long SOL opened`, `Limit long placed`, `Long SOL opened after a delay`.

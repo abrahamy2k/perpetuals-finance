@@ -38,8 +38,8 @@ public enum SendAmountState: Hashable, Sendable {
         case .belowMinimum:
             "The smallest send is \(NumberFormat.dollars(SendRules.minimumSend))."
         case .aboveAvailable:
-            "You can send up to \(NumberFormat.dollars(SendRules.maximum(available: available))). "
-                + "The \(NumberFormat.dollars(SendRules.networkFee)) network fee comes out of your available balance."
+            "You can send up to \(NumberFormat.dollars(SendRules.maximum(available: available))), "
+                + "plus a \(NumberFormat.dollars(SendRules.networkFee)) network fee."
         }
     }
 }
@@ -48,12 +48,15 @@ public enum SendAmountState: Hashable, Sendable {
 public struct ArbitrumAddress: Hashable, Sendable {
     public let text: String
 
-    /// Reads typed or pasted text. Surrounding spaces and line breaks are ignored. `nil` when it is not an address.
+    /// Reads typed or pasted text. Spaces and line breaks are ignored, wherever a paste left them. `nil`
+    /// when it is not an address, or is the zero one, which nobody holds.
     public init?(_ raw: String) {
-        let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmed = raw.filter { !$0.isWhitespace }
         guard trimmed.count == 42, trimmed.hasPrefix("0x") || trimmed.hasPrefix("0X") else { return nil }
         let digits = trimmed.dropFirst(2)
-        guard digits.allSatisfy(\.isHexDigit) else { return nil }
+        guard digits.allSatisfy({ $0.isASCII && $0.isHexDigit }), digits.contains(where: { $0 != "0" }) else {
+            return nil
+        }
         text = "0x" + digits
     }
 
@@ -117,21 +120,20 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
     case rejected
     case unknown
 
-    /// The result title: `$250.00 sent` when it went through.
-    public func title(amount: Decimal) -> String {
+    public var title: String {
         switch self {
-        case .sent: NumberFormat.dollars(amount) + " sent"
+        case .sent: "USDC sent"
         case .notSent, .rejected: "Not sent"
-        case .unknown: "We could not confirm this send"
+        case .unknown: "No answer yet"
         }
     }
 
-    public var body: String? {
+    public var note: String? {
         switch self {
         case .sent: nil
-        case .notSent: "Nothing was charged. Check your connection."
-        case .rejected: "Nothing was charged. The network did not accept this send. Try again."
-        case .unknown: "It may have gone through. Checking your balance; this continues in Wallet."
+        case .notSent: "Nothing was charged.\nCheck your connection."
+        case .rejected: "The network did not accept it.\nNothing was charged."
+        case .unknown: "It may have been sent. Follow it in Wallet."
         }
     }
 

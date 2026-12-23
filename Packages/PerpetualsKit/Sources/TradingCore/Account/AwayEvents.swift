@@ -39,29 +39,31 @@ public struct AwayEvent: Identifiable, Hashable, Sendable {
     private var base: String { marketSymbol.replacingOccurrences(of: "-USD", with: "") }
     private var back: String { "\(NumberFormat.dollars(returned)) back to available." }
 
-    /// The bottom event banner: `DOGE long was liquidated at $0.2118. $0.00 back to available.`
+    /// The bottom event banner: `DOGE long liquidated at $0.2118. Its margin is lost.`
     public var bannerText: String {
         switch kind {
         case .liquidated:
-            "\(base) \(direction.rawValue) was liquidated at "
-                + "\(NumberFormat.liquidationPrice(price, direction: direction)). \(back)"
+            "\(base) \(direction.rawValue) liquidated at "
+                + "\(NumberFormat.liquidationPrice(price, direction: direction)). Its margin is lost."
         case .takeProfit: "\(base) take profit filled at \(NumberFormat.price(price)). \(back)"
         case .stopLoss: "\(base) stop loss filled at \(NumberFormat.price(price)). \(back)"
         }
     }
 
-    /// The Home line text before its View link: `DOGE liquidated · $0.00 back`.
+    /// The Home line text before its View link: `DOGE liquidated · margin lost`.
     public var homeLineText: String {
         let back = "\(NumberFormat.dollars(returned)) back"
         switch kind {
-        case .liquidated: return "\(base) liquidated \u{00B7} \(back)"
+        case .liquidated: return "\(base) liquidated \u{00B7} margin lost"
         case .takeProfit: return "\(base) take profit filled \u{00B7} \(back)"
         case .stopLoss: return "\(base) stop loss filled \u{00B7} \(back)"
         }
     }
 
-    /// The While you were away card, when the app was closed.
-    public var whileAwayText: String { "While the app was closed, " + bannerText }
+    /// The While you were away card, when the app was closed: the event, or how many there were.
+    public static func whileAwayText(_ events: [AwayEvent]) -> String {
+        events.count > 1 ? "\(events.count) positions closed while you were away." : events.first?.bannerText ?? ""
+    }
 
     public func isUnseen(now: Date) -> Bool {
         now.timeIntervalSince(at) < Self.homeLineLifetime
@@ -124,10 +126,8 @@ public enum HomeDelayed {
 }
 
 extension TicketCopy {
-    /// After a side switch with Auto close set (T1 notice): `Auto close cleared. Set it again for this short.`
-    public static func autoCloseCleared(direction: Direction) -> String {
-        "Auto close cleared. Set it again for this \(direction.rawValue)."
-    }
+    /// After a side switch with Auto close set (T1 notice): `Auto close cleared.`
+    public static let autoCloseCleared = "Auto close cleared."
 }
 
 /// Switching side on the ticket (flows.md §5 B, v2.5): amount, leverage and order type stay; Auto close is cleared
@@ -137,7 +137,7 @@ public enum TicketSide {
         var next = ticket
         next.direction = side
         next.autoClose = .none
-        return (next, ticket.autoClose.isEmpty ? nil : TicketCopy.autoCloseCleared(direction: side))
+        return (next, ticket.autoClose.isEmpty ? nil : TicketCopy.autoCloseCleared)
     }
 }
 

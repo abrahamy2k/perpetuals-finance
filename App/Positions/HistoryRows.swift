@@ -30,46 +30,57 @@ struct LedgerRowView: View {
     var valueColor = Color.textPrimary
 
     var body: some View {
-        HStack(alignment: .top, spacing: Spacing.s8) {
-            if let symbol {
-                CoinMark(ticker: base(symbol))
-            } else {
-                // Cash rows lead with the USDC mark, the only collateral.
-                CoinMark(ticker: "USDC")
-            }
-            VStack(alignment: .leading, spacing: Spacing.s2) {
-                // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
-                Text(row.title).textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
-                    .fixedSize(horizontal: false, vertical: true)
-                // "{market} {leverage} · {time}": the market part truncates first, the time is never cut (v2.3).
+        HStack(spacing: Spacing.s12) {
+            // Cash rows lead with the USDC mark, the only collateral.
+            CoinMark(ticker: symbol.map(base) ?? "USDC")
+            VStack(alignment: .leading, spacing: 0) {
+                HStack(alignment: .top, spacing: Spacing.s12) {
+                    // The event word comes first and is never truncated; it wraps if needed (flows.md §7).
+                    Text(row.title).foregroundStyle(Color.textPrimary)
+                        .fixedSize(horizontal: false, vertical: true)
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                    Text(row.value).monospacedDigit().foregroundStyle(valueColor).fixedSize()
+                }
+                .textStyle(.wideLabel)
                 TimelineView(.periodic(from: .now, by: 60)) { context in
-                    HStack(spacing: 0) {
-                        // The market name truncates first; the leverage and the time always stay whole.
-                        Text(placeParts.name).lineLimit(1).truncationMode(.tail)
-                        if let leverage = placeParts.leverage {
-                            Text(" " + leverage).lineLimit(1).fixedSize().layoutPriority(1)
+                    // One line. The note gives way first, and whole; then the market does. The time is never cut.
+                    ViewThatFits(in: .horizontal) {
+                        if let note = row.note {
+                            HStack(spacing: Spacing.s12) {
+                                detail(now: context.date).fixedSize()
+                                Spacer(minLength: 0)
+                                Text(note).fixedSize()
+                            }
                         }
-                        if let time = time(now: context.date) {
-                            Text(" \u{00B7} " + time).lineLimit(1).fixedSize().layoutPriority(1)
-                        }
+                        detail(now: context.date)
                     }
+                    .lineLimit(1)
                     .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
+                    .foregroundStyle(Color.textSecondaryStrong)
                 }
             }
-            // The text takes all the room up to 8 pt from the value, so "ETH-USD 10X · 1d ago" stays whole at 402 pt.
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, Spacing.s4)
-            .layoutPriority(1)
-            VStack(alignment: .trailing, spacing: Spacing.s2) {
-                Text(row.value).textStyle(.widePrice).foregroundStyle(valueColor)
-                if let note = row.note {
-                    Text(note).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                }
-            }
-            .fixedSize()
         }
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel(spoken)
+        .accessibilityAddTraits(.isStaticText)
+    }
+
+    private func detail(now: Date) -> some View {
+        HStack(spacing: 0) {
+            // The market name truncates first; the leverage and the time always stay whole.
+            Text(placeParts.name).truncationMode(.tail)
+            if let leverage = placeParts.leverage {
+                Text(" " + leverage).fixedSize().layoutPriority(1)
+            }
+            if let time = time(now: now) {
+                Text(" \u{00B7} " + time).fixedSize().layoutPriority(1)
+            }
+        }
+    }
+
+    private var spoken: String {
+        [row.title, place, time(now: .now), row.value, row.note].compactMap(\.self).filter { !$0.isEmpty }
+            .joined(separator: ", ")
     }
 
     private var place: String {

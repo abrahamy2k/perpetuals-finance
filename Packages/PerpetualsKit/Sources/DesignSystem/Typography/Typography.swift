@@ -135,6 +135,15 @@ extension TextStyleToken {
         size: 44, lineHeight: 52, width: 125, weight: 480,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
+    /// The title of a tab at its top left, and the distance on a Positions card.
+    public static let wideTitle = TextStyleToken(
+        size: 28, lineHeight: 34, width: 125, weight: 550, trackingPercent: -1.5,
+        relativeTo: .title, maximumSize: 52
+    )
+    public static let wideFigure = TextStyleToken(
+        size: 28, lineHeight: 32, width: 125, weight: 480, trackingPercent: -1,
+        usesTabularFigures: true, relativeTo: .title, maximumSize: 52
+    )
     public static let wideLabel = TextStyleToken(
         size: 14, lineHeight: 18, width: 125, weight: 450, trackingPercent: 0.15 / 14 * 100,
         relativeTo: .subheadline, maximumSize: 34
@@ -193,23 +202,36 @@ extension TextStyleToken {
         size: 20, lineHeight: 24, width: 88, weight: 680,
         usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
     )
+    /// Distance/Sheet: the figure of a reading in a sheet, 36 on 40, in the same three width steps.
+    public static let distanceSheetSafe = TextStyleToken(
+        size: 36, lineHeight: 40, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
+    public static let distanceSheetCaution = TextStyleToken(
+        size: 36, lineHeight: 40, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
+    public static let distanceSheetDanger = TextStyleToken(
+        size: 36, lineHeight: 40, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
     /// Distance/Display: the position's figure on P2, in the same three width steps.
     public static let distanceDisplaySafe = TextStyleToken(
-        size: 40, lineHeight: 44, width: 125, weight: 400,
+        size: 44, lineHeight: 52, width: 125, weight: 400,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
     public static let distanceDisplayCaution = TextStyleToken(
-        size: 40, lineHeight: 44, width: 106, weight: 520,
+        size: 44, lineHeight: 52, width: 106, weight: 520,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
     public static let distanceDisplayDanger = TextStyleToken(
-        size: 40, lineHeight: 44, width: 88, weight: 680,
+        size: 44, lineHeight: 52, width: 88, weight: 680,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64
     )
     /// Keypad digit and its letters. The keypad keeps its size under Dynamic Type, as the system keyboard does.
     public static let keypadDigit = TextStyleToken(
-        size: 28, lineHeight: 32, width: 100, weight: 400,
-        usesTabularFigures: true, relativeTo: .title2, maximumSize: 28
+        size: 24, lineHeight: 28, width: 100, weight: 400,
+        usesTabularFigures: true, relativeTo: .title2, maximumSize: 24
     )
     public static let keypadLetters = TextStyleToken(
         size: 10, lineHeight: 12, width: 100, weight: 600, trackingPercent: 15,
@@ -217,11 +239,11 @@ extension TextStyleToken {
     )
     /// Buttons: normal width, because what you press is not wide.
     public static let brandButton = TextStyleToken(
-        size: 17, lineHeight: 22, width: 100, weight: 600,
+        size: 17, lineHeight: 22, width: 100, weight: 700,
         relativeTo: .headline, maximumSize: 34
     )
     public static let brandSheetTitle = TextStyleToken(
-        size: 17, lineHeight: 22, width: 100, weight: 600,
+        size: 17, lineHeight: 22, width: 112, weight: 600,
         relativeTo: .headline, maximumSize: 34
     )
     public static let brandLink = TextStyleToken(

@@ -67,6 +67,8 @@ public struct PositionSnapshot: Hashable, Sendable {
     public let largestLoss: Decimal
     /// Gap between entry and liquidation as a fraction of the mark: the entry tick on the full meter.
     public let entryGap: Decimal
+    /// The rules of its market.
+    public let rules: TradingRules
 
     public init(position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
         let direction = position.direction
@@ -87,6 +89,7 @@ public struct PositionSnapshot: Hashable, Sendable {
         )
         self.position = position
         self.markPrice = markPrice
+        self.rules = rules
         self.quantity = position.quantity
         self.liquidationPrice = liquidationPrice
         self.unrealisedPnL = pnl
@@ -107,7 +110,9 @@ public struct PositionSnapshot: Hashable, Sendable {
     ///
     /// - Parameter share: fraction of the position to close, from 0 to 1. Values outside are clamped.
     public func closeEstimate(share: Decimal, rules: TradingRules) -> CloseEstimate {
-        let share = min(max(share, 0), 1)
+        // The margin moves in whole cents, so everything else is of the share those cents really are.
+        let closed = CloseEstimate.marginClosed(position.margin, share: share)
+        let share = position.margin > 0 ? closed / position.margin : 1
         let keep = 1 - share
         let gross = unrealisedPnL * share
         // The closed notional from the size, multiplying before dividing so exact results stay exact:
@@ -121,9 +126,9 @@ public struct PositionSnapshot: Hashable, Sendable {
             grossPnL: gross,
             fee: fee,
             netPnL: net,
-            returnedToAvailable: position.margin * share + net,
+            returnedToAvailable: closed + net,
             remaining: CloseEstimate.Remaining(
-                margin: position.margin * keep, size: position.size * keep, quantity: quantity * keep
+                margin: position.margin - closed, size: position.size * keep, quantity: quantity * keep
             ),
             liquidationPrice: liquidationPrice,
             openFee: TradingMath.fee(notional: position.size * share, rate: rules.feeRate)
@@ -146,6 +151,13 @@ public struct CloseEstimate: Hashable, Sendable {
         }
     }
 
+    /// The margin that a share takes out: whole cents, half up, and one at least.
+    static func marginClosed(_ margin: Decimal, share: Decimal) -> Decimal {
+        if share >= 1 { return margin }
+        return share <= 0 ? 0 : max(.exact("0.01"), (margin * share).cents)
+    }
+
+    /// The share that the closed margin really is: size, result and fee are of this one.
     public let share: Decimal
     /// What a close puts back in available, each leg in cents (flows.md §7 v2.6 cash ledger): the closed margin,
     /// plus the gross result, minus the close fee. `+$134.77` for XRP ($100.00 + $35.29 − $0.52).
@@ -165,10 +177,8 @@ public struct CloseEstimate: Hashable, Sendable {
     public var feesOpenAndClose: Decimal { fee.cents + openFee.cents }
     public static let feesLabel = "Fees, open and close"
 
-    /// The Close sheet's button: `Close 50% · about +$4.24 after fees`, on the one result after fees.
-    public var confirmTitle: String {
-        "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
-    }
+    /// The action and its share, nothing else: `Close 50%`. The result is in the rows above it.
+    public var closeTitle: String { "Close \(PendingCopy.percent(share))" }
 
     /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.
     public var feeCents: Decimal { fee.cents }
@@ -211,6 +221,6 @@ public struct CloseEstimate: Hashable, Sendable {
 
     /// A partial close must leave at least the minimum margin; closing everything is always allowed.
     public static func canClose(margin: Decimal, share: Decimal, rules: TradingRules) -> Bool {
-        share >= 1 || margin * (1 - share) >= rules.minimumMargin
+        share >= 1 || margin - marginClosed(margin, share: share) >= rules.minimumMargin
     }
 }

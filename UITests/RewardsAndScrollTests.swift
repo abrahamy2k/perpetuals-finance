@@ -28,6 +28,9 @@ final class RewardsAndScrollTests: XCTestCase {
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
         app.buttons["result.done"].tap()
+        // Done goes to the new row; the card on Home is paid.
+        XCTAssertTrue(app.buttons["positions.row.XRP"].waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
 
         XCTAssertTrue(app.staticTexts["Total equity, $2,296.57"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["home.available"].label, "$1,884.96 available")
@@ -51,6 +54,22 @@ final class RewardsAndScrollTests: XCTestCase {
         XCTAssertTrue(app.buttons["positions.row.XRP"].waitForExistence(timeout: 5))
         XCTAssertTrue(rewardRow(in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-reward-history")
+    }
+
+    /// The glass over its field of colour, at rest, scrolled across to the DOT card and with the page moved.
+    @MainActor
+    func testRewardsCarouselMoves() {
+        let app = launch()
+        let first = app.buttons["home.reward.XRP"]
+        XCTAssertTrue(first.waitUntilSettled())
+        keepScreenshot(named: "rewards-start")
+        first.swipeLeft()
+        let last = app.buttons["home.reward.DOT"]
+        XCTAssertTrue(last.waitUntilSettled())
+        XCTAssertLessThanOrEqual(last.frame.maxX, app.frame.maxX)
+        keepScreenshot(named: "rewards-end")
+        app.swipeUp(velocity: .slow)
+        keepScreenshot(named: "rewards-page-moved")
     }
 
     /// Content that has scrolled under the status bar fades out behind the clock.

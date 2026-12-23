@@ -41,32 +41,8 @@ public struct ClosedSummary: Hashable, Sendable {
     public let returned: Decimal
     public let price: Decimal
     public let margin: Decimal
-
-    /// `Closed by take profit`, `Closed by stop loss`, `Liquidated` or `Closed`.
-    public var title: String {
-        switch kind {
-        case .closed: "Closed"
-        case .liquidated: "Liquidated"
-        case .takeProfit: "Closed by take profit"
-        case .stopLoss: "Closed by stop loss"
-        }
-    }
-
-    /// The summary line under the title (flows.md §8).
-    public var body: String {
-        let side = direction == .long ? "long" : "short"
-        let base = marketSymbol.replacingOccurrences(of: "-USD", with: "")
-        switch kind {
-        case .liquidated:
-            let at = NumberFormat.liquidationPrice(price, direction: direction)
-            return "\(base) \(side) was liquidated at \(at). "
-                + "You lost the \(NumberFormat.dollars(margin)) margin on this position. "
-                + "Your other funds were not affected."
-        default:
-            let back = NumberFormat.dollars(returned)
-            return "Result \(NumberFormat.signedDollars(result)) after fees. \(back) back to available."
-        }
-    }
+    /// A liquidation found once prices were back.
+    public var whileDelayed = false
 }
 
 /// Relative times for history rows, compact (flows.md v2.3): `Just now`, `12 min ago`, `2h ago`, `1d ago`, `3d ago`.

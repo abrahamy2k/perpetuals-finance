@@ -2,15 +2,11 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Registers Archivo once per process, for the app and for previews.
-enum BundledFonts {
-    static let registered = Archivo.register()
-}
-
 struct RootView: View {
     let configuration: LaunchConfiguration
 
-    @State private var model: HomeModel
+    @Bindable var model: HomeModel
+
     @State private var selection = AppTab.home
     @State private var send: SendModel?
     @State private var result: SendResult?
@@ -21,29 +17,13 @@ struct RootView: View {
     @State private var addingFunds = false
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
+    @State private var presenter = NoticePresenter()
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
-    init(configuration: LaunchConfiguration) {
-        _ = BundledFonts.registered
-        self.configuration = configuration
-        let model = HomeModel(
-            scenario: configuration.scenario,
-            holdsPrices: configuration.scenario != nil,
-            feed: configuration.feed,
-            marks: configuration.marks,
-            whileAway: configuration.whileAway
-        )
-        model.resolveOutcome = configuration.resolveOutcome
-        model.resolveAfter = configuration.resolveAfter
-        model.writeAnswer = configuration.orderAnswer
-        _model = State(initialValue: model)
-    }
-
     var body: some View {
         tracked(withBanners(screens))
-            .preferredColorScheme(.dark)
-            .task { await model.follow() }
+            .task(id: model.feed) { await model.follow() }
             .task {
                 if let seconds = configuration.staleAfter {
                     try? await Task.sleep(for: .seconds(seconds))
@@ -90,6 +70,8 @@ struct RootView: View {
             .sheet(isPresented: $picking, onDismiss: openPicked) {
                 MarketPickerSheet(
                     markets: model.allMarkets,
+                    ranking: model.ranking,
+                    recent: model.memory.recent,
                     close: { picking = false },
                     pick: { ticker in
                         pickedAfterSheet = ticker
@@ -98,7 +80,7 @@ struct RootView: View {
                 )
             }
             .sheet(item: $send, onDismiss: showResult) { send in
-                SendSheet(model: send, close: { self.send = nil }, finished: finish)
+                SendSheet(model: send, session: model, close: { self.send = nil }, finished: finish)
             }
             .fullScreenCover(item: $result) { result in
                 SendResultView(
@@ -106,22 +88,12 @@ struct RootView: View {
                     quote: result.quote,
                     available: model.account.available,
                     done: { self.result = nil },
-                    primary: { primary(for: result) }
+                    retry: { sendAgain(result.quote) },
+                    viewWallet: showWallet
                 )
             }
-            .sheet(isPresented: $addingFunds) {
-                AddFundsSheet(
-                    available: model.account.available,
-                    fails: configuration.addFundsFails,
-                    add: { amount in
-                        if model.addFunds(amount) { addingFunds = false }
-                    },
-                    close: { addingFunds = false },
-                    viewWallet: showWallet,
-                    unknown: configuration.addFundsUnknown,
-                    pending: { model.beginPending(.addFunds(amount: $0)) }
-                )
-            }
+            .addFundsSheet(isPresented: $addingFunds, session: model)
+            .onChange(of: model.walletRequests) { showWallet() }
     }
 
     private func withBanners(_ content: some View) -> some View {
@@ -131,9 +103,11 @@ struct RootView: View {
             .overlay(alignment: .bottom) { banners }
             // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
             .environment(\.dangerColor, overlayDanger)
-            .animation(.snappy, value: model.banner)
-            .animation(.snappy, value: model.eventBanner)
-            .environment(\.pricesStale, model.isStale)
+            .animation(.easeOut(duration: 0.2), value: model.notices.current)
+            .animation(.easeOut(duration: 0.2), value: presenter.isCovered)
+            .task(id: model.notices.current) {
+                await presenter.follow(model.notices.current, danger: overlayDanger) { model.dismissNotice($0) }
+            }
             .environment(\.bannerSpace, bannerSpaceHeight)
     }
 
@@ -146,7 +120,7 @@ struct RootView: View {
     private func perform(_ action: HomeOverview.ActionKind) {
         switch action {
         case .send:
-            send = makeSend()
+            send = makeSend(outcome: configuration.sendOutcome)
         case .trade:
             picking = true
         case .addFunds:
@@ -170,7 +144,9 @@ struct RootView: View {
             case .markets:
                 MarketsView(
                     markets: model.allMarkets,
-                    feed: model.feed,
+                    ranking: model.ranking,
+                    recent: model.memory.recent,
+                    feed: model.marketsFeed,
                     lastUpdate: model.lastUpdate,
                     retry: model.retry,
                     open: { path.append(.market($0)) }
@@ -178,11 +154,14 @@ struct RootView: View {
             case .positions:
                 PositionsView(
                     model: model, openPosition: { path.append(.position($0)) },
-                    openPending: { path.append(.pending($0)) },
+                    openPending: { path.append(.order(.pending($0))) },
+                    openOrder: { path.append(.order(.resting($0))) },
                     browseMarkets: { selection = .markets }
                 )
             case .wallet:
-                WalletView(model: model, addFunds: { addingFunds = true }, send: { perform(.send) })
+                WalletView(
+                    model: model, addFunds: { addingFunds = true }, send: { perform(.send) },
+                    isHidden: $model.isBalanceHidden)
             }
         }
     }
@@ -190,36 +169,40 @@ struct RootView: View {
     private var homeView: some View {
         HomeView(
             overview: model.overview, perform: perform,
-            openPosition: { path.append(.position($0)) },
-            slot: model.homeSlot, feed: model.feed, isDelayed: model.isDelayed,
-            lastUpdate: model.lastUpdate, retry: model.retry,
+            openPosition: { id, addsMargin in
+                path.append(.position(id, addsMargin: addsMargin && model.pendingWrite(onPosition: id) == nil))
+            },
+            slot: model.homeSlot, feed: model.homeFeed, isDelayed: model.isDelayed,
+            lastUpdate: model.oldestUpdate, retry: model.retry,
             viewAway: { viewAway($0) },
             whileAway: model.whileAway, viewWhileAway: viewWhileAway,
-            openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets }
+            openMarket: { path.append(.market($0)) }, viewAllMarkets: { selection = .markets },
+            isBalanceHidden: $model.isBalanceHidden
         )
     }
 
+    /// It rises 8 pt as it fades in over 200 ms, and only fades as it leaves, over 160.
+    private var bannerTransition: AnyTransition {
+        .asymmetric(
+            insertion: reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)),
+            removal: .opacity.animation(.easeIn(duration: 0.16)))
+    }
+
     @ViewBuilder private var banners: some View {
-        if let event = model.eventBanner {
-            EventBannerView(
-                event: event,
-                open: {
-                    model.markSeen(event.id)
-                    path.append(.position(event.id))
+        if let notice = model.notices.current, !presenter.isCovered {
+            NoticeBanner(
+                notice: notice,
+                open: { id in
+                    model.markSeen(id)
+                    path.append(.position(id))
                 },
-                dismiss: model.dismissEvent
+                dismiss: { model.dismissNotice(notice.id) }
             )
-            .id(event.id)
+            // A new identity per notice, so a replacing one is announced again.
+            .id(notice.id)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
             .padding(.bottom, bannerBottom)
-            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
-        } else if let banner = model.banner {
-            ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
-                // A new identity per confirmation, so a replacing banner is announced again.
-                .id(model.bannerSerial)
-                .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
-                .padding(.bottom, bannerBottom)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+            .transition(bannerTransition)
         }
     }
 
@@ -229,8 +212,8 @@ struct RootView: View {
         case nil: nil
         case .market(let ticker)?: model.bannerClearances["market.\(ticker)"] ?? 0
         case .ticket?: model.bannerClearances["ticket"] ?? 0
-        case .position(let id)?: model.bannerClearances["position.\(id)"] ?? 0
-        case .pending?: 0
+        case .position(let id, _)?: model.bannerClearances["position.\(id)"] ?? 0
+        case .order?: 0
         }
     }
 
@@ -242,12 +225,13 @@ struct RootView: View {
                 MarketDetailView(
                     market: market,
                     available: model.overview.available,
-                    priceHistory: model.priceHistory[market.listing.symbol],
+                    chart: model.chart(market.id),
+                    retryChart: { model.showChart(market.id) },
                     activity: model.history,
                     positions: model.snapshots.filter { $0.position.marketSymbol == market.listing.symbol },
                     openPosition: { path.append(.position($0)) },
-                    stale: model.isStale,
-                    lastUpdate: model.lastUpdate,
+                    stale: model.isStale(market.id),
+                    lastUpdate: model.lastUpdate(of: market.id),
                     back: { path.removeLast() },
                     trade: { path.append(.ticket(ticker, $0)) },
                     reportClearance: { model.bannerClearances["market.\(ticker)"] = $0 }
@@ -264,32 +248,27 @@ struct RootView: View {
                     session: model,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
-                    finished: { outcome, view in
-                        let id = model.apply(outcome)
+                    finished: { outcome, id, view in
                         path.removeAll()
-                        guard view else { return }
                         selection = .positions
-                        if outcome.isLimit { return }
+                        guard view, !outcome.isLimit else { return }
                         path.append(.position(id))
                     }
                 )
+                .environment(\.pricesStale, model.isStale(market.id))
             }
-        case .pending(let id):
-            PendingOrderView(model: model, pendingID: id, back: { path.removeLast() })
-        case .position(let id):
+        case .order(let order):
+            OrderDetailView(model: model, order: order, back: { path.removeLast() })
+        case .position(let id, let addsMargin):
             PositionDetailView(
                 model: model, positionID: id, back: { path.removeLast() }, answer: configuration.orderAnswer,
-                browseMarkets: {
-                    path.removeAll()
-                    selection = .markets
-                }
-            )
+                addsMargin: addsMargin)
         }
     }
 
     /// A Send flow that knows the account's pending sends, so the same send is blocked while one is checked.
-    private func makeSend() -> SendModel {
-        let send = SendModel(available: { [model] in model.account.available }, outcome: configuration.sendOutcome)
+    private func makeSend(outcome: SendOutcome) -> SendModel {
+        let send = SendModel(available: { [model] in model.account.available }, outcome: outcome)
         send.pendingDuplicate = { [model] amount, address in
             model.account.pendingSendDuplicate(amount: amount, address: address)
         }
@@ -306,18 +285,12 @@ struct RootView: View {
         resultAfterSheet = nil
     }
 
-    private func primary(for result: SendResult) {
-        self.result = nil
-        switch result.outcome {
-        case .sent:
-            selection = .positions
-        case .unknown:
-            selection = .wallet
-        case .notSent, .rejected:
-            let retry = makeSend()
-            retry.restore(from: result.quote)
-            send = retry
-        }
+    /// The same send, on Review and on its way at once. A second try always goes through.
+    private func sendAgain(_ quote: SendQuote) {
+        result = nil
+        let retry = makeSend(outcome: .sent)
+        retry.restore(from: quote)
+        send = retry
     }
 }
 
@@ -335,11 +308,22 @@ extension RootView {
     }
 
     private func pathChanged(_ new: [TradeRoute]) {
+        if case .ticket(let ticker, _)? = new.last { model.memory.traded(ticker) }
         model.isOnHome = selection == .home && new.isEmpty
-        if case .position(let id)? = new.last {
+        if case .position(let id, _)? = new.last {
             model.visiblePositionID = id
         } else {
             model.visiblePositionID = nil
+        }
+        model.showChart(chartOnScreen)
+    }
+
+    /// The market whose chart the top screen draws.
+    private var chartOnScreen: String? {
+        switch path.last {
+        case .market(let ticker)?: model.market(ticker)?.id
+        case .position(let id, _)?: model.snapshot(id)?.position.marketSymbol
+        default: nil
         }
     }
 
@@ -367,6 +351,8 @@ extension RootView {
     /// The Wallet tab from any screen, for funds still being checked.
     private func showWallet() {
         addingFunds = false
+        send = nil
+        result = nil
         path.removeAll()
         selection = .wallet
     }
@@ -382,7 +368,7 @@ extension RootView {
     }
 
     private var bannerSpaceHeight: CGFloat {
-        let showing: Bool = model.banner != nil || model.eventBanner != nil
+        let showing: Bool = model.notices.current != nil
         return showing ? bannerHeight + Spacing.s8 : 0
     }
 }

@@ -16,13 +16,15 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Core logic: models, trading maths, risk rule, formatting, input, validation, order flow, price feed, demo data | In place, with unit tests and the shared test vectors |
 | Design tokens and typography | In place, mirrored from Figma |
 | Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, New trade, market detail, a price chart with five ranges, 1m to 1d, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place. CI builds the app and runs the UI tests on the iPhone 17 Pro Simulator before a merge |
+| Live prices from Hyperliquid's public API, with charts, delayed prices and the gap check | In place. Money, orders and positions are simulated |
 | Live Activity, risk alerts, Search screen | Not built yet |
 
-The app opens to Home on the demo account, with a balance. Prices move with the seeded demo walk (seed 7, shared with the web demo, one step every 3 s). Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|
 | `-home-state standard`, `danger` or `zeroBalance` | Home in that state, prices held still |
+| `-prices live`, `example`, `table` or `failed` | Where prices come from: live (by default), the saved ones, the fixed table (by default with a scripted state or price), or live ones that do not answer |
 | `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
 | `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
 | `-add-funds-fails` | The first Add funds fails, to show Failed |
@@ -214,7 +216,7 @@ Comments cite sections of the product specification and the design system (`flow
 * **Order flow** from review to result: reviewing, price moved (from 0.10%, or a change of state; must be accepted), submitting with a slippage limit, then filled, rejected, not sent or unknown, with lookup until the order is found, confirmed absent or still checking. Only a rejection or a request that never left says nothing was charged.
 * **Price feed** behind a protocol returning an `AsyncStream`. The demo feed is a seeded random walk, so tests, previews and recordings replay the same session.
 * **Rewards**: the first position opened in XRP, JUP, ETH or DOT pays that market's card once, inside the same core path that every fill takes (a market order, a resting limit, an unknown order that resolves to filled). The reward is its own ledger row after the open, so the open's figures never change.
-* **Live mode** (logic only; no screen uses it): prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
+* **Live mode**: prices come from Hyperliquid's public, read only data; funds, orders and fills stay simulated.
   * A session is `LiveMarketData` or `DemoMarketData` (the seeded walk), behind one `MarketData` interface; one source per session, never mixed.
   * `LiveMarketData` is one session per app process. It runs one `HyperliquidClient`, so there is one socket however many screens listen. A listener that joins late first gets the current state, and the session stops when the last listener leaves.
   * It shows only the spec's markets that the venue lists, from each snapshot, and never shows a demo price.
@@ -228,7 +230,8 @@ Comments cite sections of the product specification and the design system (`flow
   * Every venue number is read as an exact decimal from its string.
   * The liquidation price follows the venue's rule for isolated margin, with its margin tiers and maintenance deduction (`LiquidationModel.venueIsolated`), and live fills pay 0.045%.
   * The demo walk is never mixed with live prices.
-  * The parsing tests run on fixtures written from the venue's public docs and labelled as such: the venue has not been reached from the build environment yet.
+  * `LiveFeed` hands the screens one view at most twice a second. A visit starts when the snapshot and a price from the socket have both arrived, and a chart loads when its screen opens.
+  * The parsing tests run on fixtures written from the venue's public docs. One UI test opens the app on the venue itself, only when asked for: `TEST_RUNNER_LIVE=1 xcodebuild test …`.
 
 ## Demo data
 

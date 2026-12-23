@@ -7,8 +7,9 @@ import TradingCore
 struct MarketDetailView: View {
     let market: LiveMarket
     let available: Decimal
-    /// The market's prices for its chart.
-    let priceHistory: PriceHistory?
+    /// The market's chart, and its 24h high.
+    let chart: ChartSeries
+    let retryChart: () -> Void
     let activity: [ActivityEntry]
     /// The open positions in this market, riskiest first.
     let positions: [PositionSnapshot]
@@ -21,6 +22,9 @@ struct MarketDetailView: View {
     /// Reports the pinned Long and Short row's height, so a confirmation floats 8 pt above it.
     var reportClearance: (CGFloat) -> Void = { _ in }
 
+    /// The point under a finger on the chart: the big price shows it.
+    @State private var reading: ChartReading?
+
     private var row: HomeOverview.MarketRow { HomeOverview.row(for: market) }
 
     var body: some View {
@@ -29,16 +33,19 @@ struct MarketDetailView: View {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header
                     if stale { StaleNote(lastUpdate: lastUpdate) }
-                    if let priceHistory {
+                    if let history = chart.history {
                         PriceChartSection(
-                            symbol: market.listing.symbol, history: priceHistory, height: 200, stale: stale)
+                            symbol: market.listing.symbol, history: history, stale: stale,
+                            read: { reading = $0 })
+                    } else {
+                        ChartWait(failed: chart.status == .failed, retry: retryChart)
                     }
                     if !positions.isEmpty { openPositions }
                     HStack(spacing: Spacing.s4) {
                         Text("Available to trade:").foregroundStyle(Color.textSecondary)
-                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.brandAccentSoft)
+                        Text(NumberFormat.dollars(available)).foregroundStyle(Color.textPrimary)
                     }
-                    .textStyle(.wideLabel)
+                    .textStyle(.wideCaption)
                     .frame(maxWidth: .infinity)
                     .accessibilityElement(children: .combine)
                     Divider().overlay(Color.borderSubtle)
@@ -53,7 +60,7 @@ struct MarketDetailView: View {
             .topScrollEdge()
             .bannerScrollSpace()
 
-            if stale { WritesPausedLine().padding(.horizontal, Spacing.s16) }
+            if stale { WritesPausedLine(place: .screen).padding(.horizontal, Spacing.s16) }
             ViewThatFits(in: .horizontal) {
                 HStack(spacing: Spacing.s12) { tradeButtons }
                 VStack(spacing: Spacing.s12) { tradeButtons }
@@ -64,17 +71,7 @@ struct MarketDetailView: View {
             .padding(.bottom, Spacing.s8)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportClearance($0) }
         }
-        .background(alignment: .top) {
-            Image("Home/bg2")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 360)
-                .overlay(Color.bgCanvas.opacity(0.7))
-                .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }
-                .ignoresSafeArea()
-                .accessibilityHidden(true)
-        }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .glowBackground()
         .toolbar(.hidden, for: .navigationBar)
     }
 
@@ -105,11 +102,9 @@ struct MarketDetailView: View {
         VStack(spacing: Spacing.s16) {
             ZStack {
                 HStack(spacing: Spacing.s8) {
-                    VStack(spacing: 0) {
-                        Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                        Text(row.name).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                    }
-                    CoinMark(ticker: row.ticker, size: 32)
+                    CoinMark(ticker: row.ticker, size: 24)
+                    Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                        .accessibilityLabel("\(row.ticker), \(row.name)")
                 }
                 .accessibilityElement(children: .combine)
                 .accessibilityAddTraits(.isHeader)
@@ -119,13 +114,24 @@ struct MarketDetailView: View {
                 }
             }
             HStack(alignment: .center, spacing: Spacing.s12) {
-                Text(row.priceText)
+                Text(reading?.point.priceText ?? row.priceText)
                     .textStyle(.wideBalance)
                     .foregroundStyle(Color.textPrimary)
                     .lineLimit(1)
                     .minimumScaleFactor(0.5)
-                ChangeChip(text: row.changeText, isGain: row.isGain)
+                // Today's change, or the one up to the point from where its range starts.
+                if let reading {
+                    if let change = reading.change {
+                        ChangeChip(text: NumberFormat.signedPercent(change), isGain: change == 0 ? nil : change > 0)
+                    }
+                } else {
+                    ChangeChip(text: row.changeText, isGain: row.isGain)
+                }
             }
+            // The price fades back in when it returns to now.
+            .id(reading == nil)
+            .transition(.asymmetric(insertion: reading == nil ? .opacity : .identity, removal: .identity))
+            .animation(.easeOut(duration: 0.18), value: reading == nil)
             .frame(maxWidth: .infinity)
             .accessibilityElement(children: .combine)
         }
@@ -135,17 +141,18 @@ struct MarketDetailView: View {
     @ViewBuilder private var info: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
             Text("Info").textStyle(.wideSection).foregroundStyle(Color.textPrimary).accessibilityAddTraits(.isHeader)
-            FigureRow(label: "Max leverage", value: row.leverageText)
-            if market.listing.baseAsset == "SOL" {
-                let stats = DemoData.solStats
-                FigureRow(label: "24h volume", value: NumberFormat.compactDollars(stats.volume24h))
-                FigureRow(label: "24h high", value: NumberFormat.price(stats.high24h))
-                FigureRow(label: "Open interest", value: NumberFormat.compactDollars(stats.openInterest))
-                FigureRow(
-                    label: "Funding",
-                    value: NumberFormat.fundingPercent(stats.fundingRatePerHour) + " per hour"
-                )
+            // Only what the source gives for this market.
+            if let volume = market.volume24h {
+                FigureRow(label: "24h volume", value: NumberFormat.compactDollars(volume))
             }
+            if let high = chart.highText(mark: market.markPrice) { FigureRow(label: "24h high", value: high) }
+            if let interest = market.openInterest {
+                FigureRow(label: "Open interest", value: NumberFormat.compactDollars(interest))
+            }
+            if let funding = market.fundingRatePerHour {
+                FigureRow(label: "Funding", value: NumberFormat.fundingPercent(funding) + " per hour")
+            }
+            FigureRow(label: "Max leverage", value: row.leverageText)
         }
     }
 
@@ -157,11 +164,11 @@ struct MarketDetailView: View {
                 .accessibilityAddTraits(.isHeader)
             let entries = activity.filter { $0.marketSymbol == market.listing.symbol }
             if entries.isEmpty {
-                Text("No \(market.listing.symbol) activity yet.")
-                    .textStyle(.wideLabel)
+                Text("No activity yet.")
+                    .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondary)
             } else {
-                ForEach(entries) { HistoryRowView(entry: $0) }
+                VStack(spacing: Spacing.s16) { ForEach(entries) { HistoryRowView(entry: $0) } }
             }
         }
     }
@@ -252,17 +259,6 @@ struct BackButton: View {
     let action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(Color.iconPrimary)
-                .frame(width: 36, height: 36)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
-                .frame(width: 44, height: 44)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Back")
+        RoundGlassButton(icon: "chevron-left", label: "Back", action: action)
     }
 }

@@ -18,19 +18,18 @@ public actor DemoMarketData: MarketData {
     public init(
         seed: UInt64,
         markets: [Market] = DemoData.specMarkets,
+        opening: [LiveMarket]? = nil,
         stepSeconds: Int = 1,
         now: @escaping @Sendable () -> Int64 = { Int64(Date().timeIntervalSince1970 * 1_000) },
         sleep: @escaping @Sendable (Int) async throws -> Void = {
             try await Task.sleep(nanoseconds: UInt64($0) * 1_000_000_000)
         }
     ) {
-        current = Dictionary(
-            markets.map { market in
-                (market.symbol, LiveMarket(demo: market))
-            },
-            uniquingKeysWith: { first, _ in first }
-        )
-        order = markets.map(\.symbol)
+        // Markets that carry their own figures and rules, the venue's saved ones, keep them as they walk.
+        let start = opening ?? markets.map { LiveMarket(demo: $0) }
+        let markets = opening?.map(\.market) ?? markets
+        current = Dictionary(start.map { ($0.id, $0) }, uniquingKeysWith: { first, _ in first })
+        order = start.map(\.id)
         walk = DemoPriceWalk(markets: markets, seed: seed)
         self.now = now
         self.sleep = sleep

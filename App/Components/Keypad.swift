@@ -23,14 +23,16 @@ struct Keypad: View {
             Button {
                 press(.delete)
             } label: {
-                Image(systemName: "delete.backward")
-                    .font(.system(size: 20, weight: .regular))
+                Image("UI/backspace")
+                    .resizable()
+                    .frame(width: 22, height: 22)
                     .foregroundStyle(Color.iconPrimary)
-                    .frame(maxWidth: .infinity, minHeight: 52)
+                    .frame(maxWidth: .infinity, minHeight: 48)
                     .contentShape(Rectangle())
             }
             .buttonStyle(KeyStyle(filled: false))
             .accessibilityLabel("Delete")
+            .accessibilityIdentifier("\(identifier).delete")
             .accessibilityShowsLargeContentViewer()
         }
     }
@@ -46,7 +48,7 @@ struct Keypad: View {
                 }
             }
             .foregroundStyle(Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: 48)
             .contentShape(Rectangle())
         }
         .buttonStyle(KeyStyle(filled: filled))
@@ -63,9 +65,10 @@ private struct KeyStyle: ButtonStyle {
         configuration.label
             .background {
                 if filled || configuration.isPressed {
-                    RoundedRectangle(cornerRadius: Radius.sm, style: .continuous)
-                        .fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceGlass)
+                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                        .fill(configuration.isPressed ? Color.surfaceKeyPressed : Color.surfaceKey)
                 }
             }
+            .pressFeedback(configuration.isPressed)
     }
 }

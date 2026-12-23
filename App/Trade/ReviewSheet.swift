@@ -16,6 +16,8 @@ struct ReviewSheet: View {
     let market: Market
     /// The ticket's preview at the latest price. A move of 0.50% or a state change asks for new figures.
     let current: OrderPreview?
+    /// What the ticket behind says is wrong by now: a limit already passed, an auto close price, the balance.
+    var problem: String?
     var secondPosition: String?
     let answer: OrderAnswer
     let completed: (OrderOutcome) -> Void
@@ -25,10 +27,15 @@ struct ReviewSheet: View {
 
     @State private var state: OrderFlowState
     @State private var answered = false
-    /// Refused because the balance no longer covers the order.
+    /// Refused because the ticket no longer stands, not because the price moved.
     @State private var refused = false
+    /// Why it was refused, in the ticket's words.
+    @State private var refusal: String?
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
+    /// The button is held, or its question waits: the figures stand still, and a new price is read after it.
+    @State private var isPressing = false
+    @State private var tapped: ScreenTap?
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -42,6 +49,7 @@ struct ReviewSheet: View {
         market: Market,
         preview: OrderPreview,
         current: OrderPreview?,
+        problem: String? = nil,
         secondPosition: String? = nil,
         answer: OrderAnswer,
         session: HomeModel? = nil,
@@ -51,6 +59,7 @@ struct ReviewSheet: View {
         self.session = session
         self.market = market
         self.current = current
+        self.problem = problem
         self.secondPosition = secondPosition
         self.answer = answer
         self.completed = completed
@@ -83,124 +92,113 @@ struct ReviewSheet: View {
                     contentHeight = ceil($0 / 4) * 4
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
+                .contentShape(Rectangle())
+                .simultaneousGesture(
+                    SpatialTapGesture(coordinateSpace: .global).onEnded {
+                        tapped = ScreenTap(place: $0.location, time: ProcessInfo.processInfo.systemUptime)
+                    }
+                )
                 .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
                 .sheetMaterial()
                 .presentationCornerRadius(Radius.sheet)
                 // Unknown can be closed: the pending write belongs to the account, not to this sheet.
                 .interactiveDismissDisabled(isSubmitting)
                 .task(id: stepKey) { await advance() }
-                .onDisappear { if let pendingID { session?.watching.remove(pendingID) } }
+                .onDisappear(perform: leave)
                 .onChange(of: current) { _, new in
-                    if let new { state = flow.reduce(state, .priceUpdated(new)) }
+                    if let new, !isPressing { state = flow.reduce(state, .priceUpdated(new)) }
+                }
+                .onChange(of: isPressing) { _, pressing in
+                    if let current, !pressing { state = flow.reduce(state, .priceUpdated(current)) }
+                }
+                .sensoryFeedback(.impact(weight: .heavy), trigger: isSubmitting) { _, sent in
+                    sent && preview.assessment.state == .danger
                 }
         }
     }
 
     private func content(_ preview: OrderPreview) -> some View {
-        let side = preview.direction == .long ? "Long" : "Short"
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let reading = LeverageReading(
             market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
-            margin: preview.margin, rules: DemoData.rules
+            margin: preview.margin, rules: market.rules
         )
         return VStack(spacing: Spacing.s16) {
-            SheetHeader(title: "Review order", close: close)
+            SheetHeader(title: "Review", isSending: isSubmitting, close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
-                    header(preview, side: side)
+                    ReviewHeader(ticker: market.baseAsset, preview: preview)
                     VStack(spacing: Spacing.s12) {
                         FigureRow(label: "Leverage", value: NumberFormat.leverage(preview.leverage))
                         FigureRow(label: "Size", value: NumberFormat.dollars(preview.size))
-                        FigureRow(label: isLimit ? "Fee at the fill" : "Fee", value: NumberFormat.dollars(preview.fee))
                         FigureRow(
-                            label: isLimit ? "Limit price" : "\(preview.marketSymbol) price",
-                            value: NumberFormat.price(preview.entryPrice)
-                        )
+                            label: isLimit ? "Limit price" : "Price", value: NumberFormat.price(preview.entryPrice))
+                        FigureRow(label: "Fee", value: NumberFormat.dollars(preview.fee))
                     }
                     ReviewDistanceCard(reading: reading)
-                    autoCloseRows(preview.autoClose)
-                    if let note {
-                        Text(note)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textPrimary)
-                            .padding(Spacing.s12)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .background(
-                                Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
-                            )
-                            .accessibilityIdentifier("review.note")
-                    }
+                    AutoCloseRows(autoClose: preview.autoClose)
+                    notes
                     Text(TicketCopy.riskLine(preview))
                         .textStyle(.wideCaption)
                         .foregroundStyle(Color.textPrimary)
                         .frame(maxWidth: .infinity, alignment: .leading)
                 }
             }
-            secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
+            confirmButton(preview)
+        }
+    }
+
+    /// An order that opens in Danger is held until it fills. The others, and new figures to accept, take a tap.
+    @ViewBuilder private func confirmButton(_ preview: OrderPreview) -> some View {
+        if preview.assessment.state == .danger, !isBusy, !isPriceMoved {
+            HoldButton(
+                label: holdTitle(preview), confirmLabel: "Confirm: " + orderTitle(preview), order: preview,
+                tapped: tapped, onPressing: { isPressing = $0 }, send: primaryAction
+            )
+            .disabled(stale || problem != nil)
+            .accessibilityIdentifier("review.confirm")
+        } else {
             Button(action: primaryAction) {
-                HStack(spacing: Spacing.s8) {
-                    if isBusy { ProgressView().tint(Color.textPrimary) }
-                    Text(buttonTitle(preview))
-                }
+                BusyLabel(title: buttonTitle(preview), isBusy: isBusy)
             }
             .buttonStyle(PrimaryButtonStyle())
-            .disabled(stale && !isBusy)
+            .disabled((stale || problem != nil) && !isBusy)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
-            if case .unknown = state {
-                checkingLine
-            } else if case .stillChecking = state {
-                checkingLine
-            }
         }
     }
 
-    private func header(_ preview: OrderPreview, side: String) -> some View {
-        HStack {
-            HStack(spacing: Spacing.s12) {
-                CoinMark(ticker: market.baseAsset, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                    Text(side).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                }
-            }
-            Spacer()
-            Text(NumberFormat.wholeOrCents(preview.margin))
-                .textStyle(.wideBalance)
-                .foregroundStyle(Color.textPrimary)
-        }
-        .accessibilityElement(children: .combine)
+    /// `open long · $70`, inside a sentence.
+    private func orderTitle(_ preview: OrderPreview) -> String {
+        let title = TicketCopy.reviewButton(preview)
+        return title.prefix(1).lowercased() + title.dropFirst()
     }
 
-    @ViewBuilder private func autoCloseRows(_ autoClose: AutoClose) -> some View {
-        if !autoClose.isEmpty {
-            VStack(spacing: Spacing.s12) {
-                if let tp = autoClose.takeProfit {
-                    FigureRow(label: "Take profit", value: NumberFormat.price(tp))
-                }
-                if let sl = autoClose.stopLoss {
-                    FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
-                }
-            }
+    private func holdTitle(_ preview: OrderPreview) -> String {
+        switch state {
+        case .rejected, .notSent: "Hold to try again"
+        default: "Hold to " + orderTitle(preview)
         }
     }
 
-    @ViewBuilder private var secondPositionNotice: some View {
-        if let secondPosition {
-            InlineNotice(text: secondPosition, identifier: "review.secondPosition")
+    private var isPriceMoved: Bool {
+        if case .priceMoved = state { return true }
+        return false
+    }
+
+    /// One at a time: what happened to the order, then what is wrong with it, then that it is not the only one.
+    @ViewBuilder private var notes: some View {
+        if let note = note ?? (isBusy ? nil : problem) {
+            InlineNote(text: note, identifier: "review.note")
+        } else if let secondPosition, !isBusy {
+            InlineNote(text: secondPosition, identifier: "review.secondPosition")
         }
     }
 
     private var isSubmitting: Bool {
         if case .submitting = state { return true }
         return false
-    }
-
-    private var checkingLine: some View {
-        Text("You can close this. It stays in Positions as Pending until it clears.")
-            .textStyle(.wideCaption)
-            .foregroundStyle(Color.textSecondary)
     }
 
     private var isBusy: Bool {
@@ -213,19 +211,21 @@ struct ReviewSheet: View {
     private var note: String? {
         switch state {
         case .priceMoved(_, let current):
-            "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice)) while you were reviewing. "
-                + "Your liquidation price is now "
-                + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
+            "\(market.baseAsset) moved to \(NumberFormat.price(current.entryPrice))."
+                + (NumberFormat.hasLiquidationPrice(current.liquidationPrice)
+                    ? " Liquidation now at "
+                        + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
+                    : "")
         case .rejected where refused || pendingID != nil:
-            "Not placed. Nothing was charged."
+            ["Not placed. Nothing was charged.", refusal].compactMap(\.self).joined(separator: " ")
         case .rejected:
-            "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5% before it filled."
+            "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5%."
         case .notSent:
-            "Order not sent. Nothing was charged. Check your connection."
+            "Not sent. Nothing was charged. Check your connection."
         case .unknown:
-            "We could not confirm this order. It may have opened. Checking your positions."
+            "No answer yet. It may have opened. Follow it in Positions."
         case .stillChecking:
-            "Still checking. Do not place it again until this clears."
+            "Still checking. Do not place it again."
         default:
             nil
         }
@@ -263,14 +263,10 @@ struct ReviewSheet: View {
 
     private func advance() async {
         switch state {
-        case .submitting(let preview, _):
+        case .submitting(let preview, let limitPrice):
             try? await Task.sleep(for: Self.answerDelay)
             guard !Task.isCancelled else { return }
-            // The balance as it is now: a limit order may have filled and taken its fee meanwhile.
-            if let session { refused = !TicketValidator.covers(preview, available: session.account.available) }
-            let next: OrderAnswer = refused ? .rejected : answered ? .filled : answer
-            answered = true
-            state = flow.reduce(state, Self.event(for: next))
+            state = flow.reduce(state, venueAnswer(to: preview, limitPrice: limitPrice))
         case .unknown, .stillChecking:
             guard let session, let preview = shown else {
                 try? await Task.sleep(for: Self.lookupDelay)
@@ -283,6 +279,32 @@ struct ReviewSheet: View {
             break
         }
         if case .completed(let outcome) = state { completed(outcome) }
+    }
+
+    /// The venue's answer against the market and the account as they are now: a market order opens at this price, or
+    /// not at all when it has gone past the limit it carries; one the ticket no longer allows is refused.
+    private func venueAnswer(to preview: OrderPreview, limitPrice: Decimal) -> OrderFlowEvent {
+        let next = answered ? .filled : answer
+        answered = true
+        refused = false
+        guard next != .notSent, let session else { return Self.event(for: next) }
+        let isCovered = TicketValidator.covers(preview, available: session.account.available)
+        if !isCovered || (next != .unknown && problem != nil) {
+            refused = true
+            refusal = problem
+            return .rejected
+        }
+        guard next == .filled, let mark = session.market(symbol: preview.marketSymbol)?.markPrice else {
+            return Self.event(for: next)
+        }
+        return preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules).map { .filledAt($0) }
+            ?? .rejected
+    }
+
+    /// The sheet goes. An order that was on its way does not go with it: the account finishes it and tells.
+    private func leave() {
+        if let pendingID { session?.watching.remove(pendingID) }
+        if case .submitting(let preview, _) = state { session?.beginPending(.open(preview)) }
     }
 
     private static func event(for answer: OrderAnswer) -> OrderFlowEvent {
@@ -314,50 +336,6 @@ struct ReviewSheet: View {
                 state = .stillChecking(preview)
             }
             try? await Task.sleep(for: .milliseconds(300))
-        }
-    }
-}
-
-/// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
-private struct ReviewDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: LeverageReading
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: Spacing.s8) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(reading.stateWord).textStyle(.bodyStrong)
-                }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
-                Spacer(minLength: Spacing.s8)
-                DistanceFigure(text: reading.distanceText, state: reading.state)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            DistanceMeter(reading: reading).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.card")
-    }
-}
-
-/// A scroll view at accessibility sizes, plain content otherwise, so a fitted sheet can measure it.
-struct ScrollIfNeeded<Content: View>: View {
-    let enabled: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if enabled {
-            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
-        } else {
-            content
         }
     }
 }

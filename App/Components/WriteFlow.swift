@@ -2,9 +2,10 @@ import Foundation
 import Observation
 import TradingCore
 
-/// The write path of Close and Add margin (flows.md §6): submitting, then filled, rejected or unknown. An unknown
-/// write is handed to the account as a pending write (v2.5), so it outlives the sheet: while the sheet stays open
-/// it shows the outcome here; once the sheet closes, the account reports it with a banner. A retry always fills.
+/// The write path of Close, Add margin and Add funds (flows.md §6): submitting, then filled, rejected or unknown.
+/// An unknown write is handed to the account as a pending write (v2.5), so it outlives the sheet: while the sheet
+/// stays open it shows the outcome here; once the sheet closes, the account reports it with a banner. A retry always
+/// fills.
 @MainActor
 @Observable
 final class WriteFlow {
@@ -24,8 +25,10 @@ final class WriteFlow {
     private var answered = false
     private var pendingID: String?
     private var detached = false
+    private let delay: Duration
 
-    init(answer: OrderAnswer, session: HomeModel? = nil) {
+    init(answer: OrderAnswer, session: HomeModel? = nil, delay: Duration = .milliseconds(1200)) {
+        self.delay = delay
         self.answer = answer
         self.session = session
     }
@@ -44,7 +47,7 @@ final class WriteFlow {
         phase = .submitting
         resolvedText = nil
         Task {
-            try? await Task.sleep(for: .milliseconds(1200))
+            try? await Task.sleep(for: delay)
             let next: OrderAnswer = answered ? .filled : answer
             answered = true
             switch next {
@@ -79,6 +82,8 @@ final class WriteFlow {
     ) async {
         let id = session.beginPending(kind)
         pendingID = id
+        // The sheet left before the answer: the account reports it.
+        guard !detached else { return }
         session.watching.insert(id)
         while !detached {
             if let resolution = session.resolutions[id] {

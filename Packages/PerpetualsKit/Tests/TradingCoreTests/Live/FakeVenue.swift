@@ -112,10 +112,29 @@ enum SocketStep: Sendable {
     case message(String)
     /// Moves the clock, then goes on.
     case advance(Int64)
+    /// Nothing more happens until the test opens the gate.
+    case hold(Gate)
     /// The venue closes the connection.
     case drop
     /// Nothing arrives until the socket is closed. Ignores task cancellation on purpose.
     case hang
+}
+
+/// Holds a script until the test is ready for what comes next.
+actor Gate {
+    private var isOpen = false
+    private var waiting: [CheckedContinuation<Void, Never>] = []
+
+    func pass() async {
+        guard !isOpen else { return }
+        await withCheckedContinuation { waiting.append($0) }
+    }
+
+    func open() {
+        isOpen = true
+        for one in waiting { one.resume() }
+        waiting = []
+    }
 }
 
 /// One socket that plays its script, then hangs.
@@ -144,6 +163,8 @@ actor ScriptedSocket: VenueSocket {
                 return text
             case .advance(let milliseconds):
                 clock.advance(milliseconds)
+            case .hold(let gate):
+                await gate.pass()
             case .drop:
                 isClosed = true
             case .hang:

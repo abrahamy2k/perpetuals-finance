@@ -8,87 +8,74 @@ struct StaleNote: View {
 
     var body: some View {
         TimelineView(.periodic(from: .now, by: 1)) { context in
-            Label {
-                Text("Prices are delayed. Reconnecting. \(RelativeTime.lastUpdated(lastUpdate, now: context.date))")
-                    .fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                Image(systemName: "clock")
-            }
-            .textStyle(.wideCaption)
-            .foregroundStyle(Color.textSecondaryStrong)
-            .padding(Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            NoteLine(
+                icon: "clock",
+                text: "Prices are delayed. Reconnecting. \(RelativeTime.lastUpdated(lastUpdate, now: context.date))")
         }
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("feed.stale")
     }
 }
 
-/// The line under disabled writes while prices are Stale.
+/// Why a button waits for prices: over the buttons of a screen, or in a sheet.
 struct WritesPausedLine: View {
+    enum Place { case screen, sheet }
+    var place = Place.sheet
+
+    static let screen = "Trading is paused until prices update."
+
     var body: some View {
-        Text(pricesDelayedMessage)
+        Text(place == .screen ? Self.screen : pricesDelayedMessage)
             .textStyle(.wideCaption)
-            .foregroundStyle(Color.textSecondary)
+            .foregroundStyle(Color.textSecondaryStrong)
             .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity)
             .accessibilityIdentifier("feed.writesPaused")
     }
 }
 
-/// The feed never connected: Markets says so and offers Try again.
+/// Prices never came: only a new try brings them back.
 struct FeedErrorNote: View {
     let retry: () -> Void
 
     var body: some View {
-        VStack(spacing: Spacing.s12) {
-            Text("Prices are not updating. Check your connection.")
-                .textStyle(.wideLabel)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-            Button("Try again", action: retry)
-                .buttonStyle(SecondaryButtonStyle())
-                .frame(maxWidth: 200)
-                .accessibilityIdentifier("feed.retry")
+        ViewThatFits(in: .horizontal) {
+            HStack(spacing: Spacing.s12) { parts }
+            VStack(alignment: .leading, spacing: Spacing.s4) { parts }
         }
-        .padding(.vertical, Spacing.s24)
-        .frame(maxWidth: .infinity)
+        .modifier(NoteGround())
+    }
+
+    @ViewBuilder private var parts: some View {
+        NoteWords(icon: "wifi-off", text: "Prices are not updating. Check your connection.")
+            .frame(minWidth: 180, maxWidth: .infinity, alignment: .leading)
+        TextLink(title: "Try again", identifier: "feed.retry", action: retry).fixedSize()
     }
 }
 
-/// Banner / Confirmation: neutral surface, a check, one line, 4 seconds; a tap dismisses it.
-struct ConfirmationBannerView: View {
+/// A 16 pt icon and a sentence.
+struct NoteWords: View {
+    let icon: String
     let text: String
-    let dismiss: () -> Void
-
-    /// Rejected and not sent resolutions take the info glyph (Banner Kind=Outcome, flows.md §6 v2.5).
-    var isOutcome = false
+    var color = Color.textPrimary
 
     var body: some View {
-        Button(action: dismiss) {
-            Label {
-                Text(text).fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                // Tabler info-circle for an outcome, circle-check for a confirmation (shared/icons/ui).
-                TablerIcon(name: isOutcome ? "info-circle" : "circle-check")
-            }
-            // Figma 1741:3002: a capsule in Body/Default; opaque, as the Reduce Transparency variant 1746:28405.
-            .textStyle(.bodyDefault)
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+        HStack(alignment: .top, spacing: Spacing.s8) {
+            TablerIcon(name: icon).foregroundStyle(Color.textSecondaryStrong)
+            Text(text).foregroundStyle(color).fixedSize(horizontal: false, vertical: true)
         }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Spacing.s16)
-        .accessibilityLabel(text)
-        .accessibilityHint("Dismisses")
-        .accessibilityIdentifier("banner")
-        // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
-        .onAppear { AccessibilityNotification.Announcement(text).post() }
+        .textStyle(.wideCaption)
+    }
+}
+
+/// A note of its own on a screen.
+struct NoteLine: View {
+    let icon: String
+    let text: String
+    var color = Color.textPrimary
+
+    var body: some View {
+        NoteWords(icon: icon, text: text, color: color).modifier(NoteGround())
     }
 }
 
@@ -100,63 +87,23 @@ struct InlineNotice: View {
     var body: some View {
         Text(text)
             .textStyle(.wideCaption)
-            .foregroundStyle(Color.textPrimary)
+            .foregroundStyle(Color.textSecondaryStrong)
             .fixedSize(horizontal: false, vertical: true)
-            .padding(Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+            .modifier(NoteGround())
             .accessibilityIdentifier(identifier)
-    }
-}
-
-/// Banner / Event (design-system.md §18.5): a position the system closed while the person was elsewhere. Held until
-/// tapped (opens the position's summary) or swiped away. Liquidated carries the Danger triangle, the only colour.
-struct EventBannerView: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let event: AwayEvent
-    let open: () -> Void
-    let dismiss: () -> Void
-
-    var body: some View {
-        Button(action: open) {
-            Label {
-                Text(event.bannerText).fixedSize(horizontal: false, vertical: true)
-            } icon: {
-                if event.kind == .liquidated {
-                    TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
-                } else {
-                    TablerIcon(name: "circle-check")
-                }
-            }
-            .textStyle(.bodyDefault)
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, Spacing.s16)
-        .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
-        .accessibilityLabel(event.bannerText)
-        .accessibilityHint("Opens the position")
-        .accessibilityAction(named: "Dismiss", dismiss)
-        .accessibilityIdentifier("banner.event")
-        // One announcement per event, at default priority.
-        .onAppear { AccessibilityNotification.Announcement(event.bannerText).post() }
     }
 }
 
 /// A 16 pt Tabler outline icon from the asset catalog, drawn in the current foreground style.
 struct TablerIcon: View {
     let name: String
+    var size: CGFloat = 16
 
     var body: some View {
         Image("UI/\(name)")
             .renderingMode(.template)
             .resizable()
-            .frame(width: 16, height: 16)
+            .frame(width: size, height: size)
             .accessibilityHidden(true)
     }
 }
@@ -166,17 +113,8 @@ struct PendingBanner: View {
     let text: String
 
     var body: some View {
-        Label {
-            Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: "clock")
-        }
-        .textStyle(.wideCaption)
-        .foregroundStyle(Color.textSecondaryStrong)
-        .padding(Spacing.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("pending.banner")
+        NoteLine(icon: "clock", text: text, color: .textSecondaryStrong)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("pending.banner")
     }
 }

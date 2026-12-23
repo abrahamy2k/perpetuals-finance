@@ -1,10 +1,13 @@
 import DesignSystem
 import SwiftUI
 
-/// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label.
+/// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label;
+/// the grey is opaque, so a teal button behind a glass sheet never shows through it.
 struct PrimaryButtonStyle: ButtonStyle {
     /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
     var hollowWhenDisabled = false
+    /// A press has begun, or is over: the figures it acts on stand still between the two.
+    var onPressing: ((Bool) -> Void)?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -19,16 +22,18 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(
                     isEnabled
                         ? (configuration.isPressed ? Color.fillPrimaryPressed : Color.fillPrimary)
-                        : Color.surfaceGlass
+                        : Color.surfaceTintStrongOpaque
                 )
             )
             .contentShape(Capsule())
+            .pressFeedback(configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in onPressing?(pressed) }
     }
 }
 
@@ -48,13 +53,14 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
             )
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
             .contentShape(Capsule())
+            .pressFeedback(configuration.isPressed)
     }
 }
 
@@ -67,34 +73,41 @@ private struct HollowDisabledLabel<Label: View>: View {
         label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .overlay(Capsule().stroke(Color.borderSubtle, lineWidth: 1))
             .contentShape(Capsule())
     }
 }
 
-/// The round close button at the leading edge of a sheet header.
-struct SheetCloseButton: View {
-    let close: () -> Void
+/// A round glass button with one of the app's own icons: close on a sheet, back on a pushed screen.
+struct RoundGlassButton: View {
+    let icon: String
+    let label: String
+    let action: () -> Void
 
     var body: some View {
-        Button(action: close) {
-            Image(systemName: "xmark")
-                .font(.system(size: 16, weight: .semibold))
+        Button(action: action) {
+            Image("UI/\(icon)")
+                .resizable()
+                .frame(width: 20, height: 20)
                 .foregroundStyle(Color.iconPrimary)
                 .frame(width: 44, height: 44)
-                .background(Color.fillSecondary, in: Circle())
-                .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
+                .contentShape(Circle())
+                .roundGlass(in: Circle())
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
+        .buttonStyle(.press)
+        .accessibilityLabel(label)
     }
 }
 
-/// A sheet header: close at the leading edge, the title centred.
+/// A sheet header, 44 pt high: close at the leading edge, the title centred.
 struct SheetHeader: View {
     let title: String
+    /// A word at the trailing edge that changes how the sheet is used.
+    var action: TextLink?
+    /// What the sheet sent has no answer yet: it cannot be left.
+    var isSending = false
     let close: () -> Void
 
     var body: some View {
@@ -105,10 +118,15 @@ struct SheetHeader: View {
                 .accessibilityAddTraits(.isHeader)
                 .padding(.horizontal, 56)
             HStack {
-                SheetCloseButton(close: close)
+                RoundGlassButton(icon: "x", label: "Close", action: close)
+                    .disabled(isSending)
+                    .opacity(isSending ? 0.5 : 1)
                 Spacer()
+                action
             }
         }
+        .frame(minHeight: 44)
+        .background(NoticeTitle(isQuiet: isSending))
     }
 }
 
@@ -116,6 +134,7 @@ struct SheetHeader: View {
 struct FigureRow: View {
     let label: String
     let value: String
+    var tone = Color.textPrimary
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -128,6 +147,7 @@ struct FigureRow: View {
                 labelText
                 valueText
             }
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
         .accessibilityElement(children: .combine)
     }
@@ -138,7 +158,7 @@ struct FigureRow: View {
     }
 
     private var valueText: some View {
-        Text(value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+        Text(value).textStyle(.widePrice).foregroundStyle(tone)
     }
 }
 
@@ -156,7 +176,7 @@ struct TextLink: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier(identifier ?? title)
     }
 }

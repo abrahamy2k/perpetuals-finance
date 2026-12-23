@@ -7,7 +7,16 @@ extension VectorRunner {
     /// is reserved and held, the reward it paid, the cards paid so far and its cash rows, newest first.
     func runRewards() {
         runRewardCards(vectors["rewards"]["cards"])
-        for item in vectors["rewards"]["cases"].array {
+        runVisits(vectors["rewards"]["cases"].array)
+    }
+
+    /// Limits the price reaches, each settled against its own fee.
+    func runLimitFees() {
+        runVisits(vectors["limitFee"].array)
+    }
+
+    private func runVisits(_ items: [JSON]) {
+        for item in items {
             let id = item["id"].text
             visit(id)
             let ids = item["start"]["positionIds"].array.map(\.text)
@@ -48,7 +57,7 @@ extension VectorRunner {
 
     private func rewardCards(paid: Set<String>) -> [HomeOverview.Reward] {
         HomeOverview(
-            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard), rules: rules,
+            account: DemoData.account, positions: [], markets: HomeOverview.demoMarkets(.standard),
             paidRewards: paid
         ).rewards
     }
@@ -62,9 +71,17 @@ extension VectorRunner {
             let kind = OrderKind.limit(price: decimal(step["limitPrice"]))
             account.place(accountPreview(step, kind: kind, price: step["limitPrice"].text), id: step["orderId"].text)
         case "marks":
-            account.process(
+            let limits = account.process(
                 marks: step["marks"].object.mapValues { decimal($0) }, rules: rules,
-                fillIDs: step["newPositionIds"].array.map(\.text))
+                fillIDs: step["newPositionIds"].array.map(\.text)
+            ).limits
+            let expected = step["expected"]
+            guard expected.has("banners") else { return }
+            expect(limits.map(\.text), expected["banners"].array.map(\.text), "\(label) banners")
+            let filled = limits.filter { $0.positionID != nil }.map(\.orderID)
+            expect(filled, expected["filled"].array.map(\.text), "\(label) filled")
+            let cancelled = limits.filter { $0.positionID == nil }.map(\.orderID)
+            expect(cancelled, expected["cancelled"].array.map(\.text), "\(label) cancelled")
         case "close":
             account.close(
                 positionID: step["positionId"].text, share: decimal(step["share"]),

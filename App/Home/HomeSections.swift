@@ -16,84 +16,6 @@ struct SectionTitle: View {
     }
 }
 
-struct RewardsSection: View {
-    let rewards: [HomeOverview.Reward]
-    /// Opens a market's detail by its ticker, paid or not.
-    let open: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            SectionTitle(title: "Your rewards")
-            ScrollView(.horizontal) {
-                HStack(spacing: Spacing.s12) {
-                    ForEach(rewards) { reward in
-                        Button {
-                            open(reward.ticker)
-                        } label: {
-                            RewardCard(reward: reward).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        // From the core: a paid card reads "Paid" on screen and keeps its market here.
-                        .accessibilityLabel(reward.accessibilityLabel)
-                        .accessibilityHint("Opens \(reward.ticker)-USD")
-                        .accessibilityIdentifier("home.reward.\(reward.ticker)")
-                    }
-                }
-                .padding(.horizontal, Spacing.s16)
-                .padding(.vertical, Spacing.s8)
-            }
-            .scrollIndicators(.hidden)
-        }
-    }
-}
-
-struct RewardCard: View {
-    let reward: HomeOverview.Reward
-
-    @Environment(\.displayPreferences) private var preferences
-
-    var body: some View {
-        HStack(spacing: Spacing.s4) {
-            RewardArt(ticker: reward.ticker)
-            VStack(alignment: .leading, spacing: Spacing.s8) {
-                Text(reward.amountText)
-                    .textStyle(.wideCardTitle)
-                    .foregroundStyle(Color.textPrimary)
-                // "Paid" is shorter than "Trade XRP": the card keeps the width of its condition at every text size,
-                // so neither it nor its neighbours move when a reward is paid.
-                Text(reward.condition)
-                    .hidden()
-                    .overlay(alignment: .leading) { Text(reward.title).fixedSize() }
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-            }
-            .fixedSize()
-        }
-        .padding(.leading, Spacing.s4)
-        .padding(.trailing, Spacing.s16)
-        .padding(.vertical, Spacing.s8)
-        .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
-    }
-}
-
-/// The 3D render for a reward when the design has one, the coin mark otherwise.
-struct RewardArt: View {
-    let ticker: String
-
-    var body: some View {
-        Group {
-            switch ticker {
-            case "XRP": Image("Home/reward-xrp").resizable().scaledToFit()
-            case "JUP": Image("Home/reward-jup").resizable().scaledToFit()
-            case "ETH": Image("Home/render-eth").resizable().scaledToFit()
-            default: CoinMark(ticker: ticker, size: 48)
-            }
-        }
-        .frame(width: 72, height: 72)
-        .accessibilityHidden(true)
-    }
-}
-
 struct MoversSection: View {
     let title: String
     let movers: [HomeOverview.Mover]
@@ -127,7 +49,7 @@ struct MoversSection: View {
         } label: {
             MoverView(mover: mover).frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(mover.ticker)-USD, \(mover.changeText) in 24 hours")
         .accessibilityIdentifier("home.mover.\(mover.ticker)")
     }
@@ -209,7 +131,7 @@ struct MarketsSection: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("View all markets")
                 .accessibilityIdentifier("home.viewAll")
             }
@@ -222,7 +144,7 @@ struct MarketsSection: View {
                     } label: {
                         MarketRowView(row: row).padding(.vertical, Spacing.s4).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityIdentifier("home.market.\(row.ticker)")
                 }
             }
@@ -233,8 +155,19 @@ struct MarketsSection: View {
 
 struct MarketRowView: View {
     let row: HomeOverview.MarketRow
+    /// What was typed in Search: the letters of the ticker that match take the accent.
+    var highlight = ""
 
     @Environment(\.dynamicTypeSize) private var typeSize
+
+    private var ticker: AttributedString {
+        var text = AttributedString(row.ticker)
+        let needle = highlight.trimmingCharacters(in: .whitespaces)
+        if !needle.isEmpty, let range = text.range(of: needle, options: .caseInsensitive) {
+            text[range].foregroundColor = Color.brandAccentSoft
+        }
+        return text
+    }
 
     private var changeColor: Color {
         switch row.isGain {
@@ -254,7 +187,7 @@ struct MarketRowView: View {
                 CoinMark(ticker: row.ticker)
                 VStack(alignment: .leading, spacing: 0) {
                     HStack(alignment: .lastTextBaseline, spacing: Spacing.s4) {
-                        Text(row.ticker)
+                        Text(ticker)
                             .textStyle(.wideTicker)
                             .foregroundStyle(Color.textPrimary)
                         Text(row.leverageText)
@@ -263,11 +196,11 @@ struct MarketRowView: View {
                     }
                     Text(row.name)
                         .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondaryStrong)
+                        .foregroundStyle(Color.textSecondary)
                 }
             }
             if !typeSize.isAccessibilitySize { Spacer(minLength: Spacing.s8) }
-            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: 0) {
+            VStack(alignment: typeSize.isAccessibilitySize ? .leading : .trailing, spacing: Spacing.s4) {
                 Text(row.priceText)
                     .textStyle(.widePrice)
                     .foregroundStyle(Color.textPrimary)
@@ -286,13 +219,38 @@ struct MarketRowView: View {
 // MARK: - Content surface
 
 extension View {
-    /// The calm surface of content cards. Content never uses glass; glass is for the dock and the + only.
+    /// The surface of content cards: clear enough to show the backdrop, with light caught on both sides. It is drawn,
+    /// not native glass, which stays on the dock and the + only.
     fileprivate func contentCard(cornerRadius: CGFloat, increaseContrast: Bool) -> some View {
         let shape = RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)
-        return background(Color.bgRaised.opacity(0.72), in: shape)
-            .overlay(
-                shape.stroke(
-                    increaseContrast ? Color.borderStrong : Color.borderGlass, lineWidth: increaseContrast ? 1 : 0.5)
-            )
+        return background {
+            shape
+                .fill(Color.bgCanvas.opacity(increaseContrast ? 0.72 : 0.4))
+                .overlay(
+                    shape.fill(
+                        LinearGradient(
+                            colors: [.clear, Color.surfaceNote], startPoint: .leading, endPoint: .trailing)))
+        }
+        .overlay {
+            if increaseContrast {
+                shape.stroke(Color.borderStrong, lineWidth: 1)
+            } else {
+                shape.strokeBorder(Color.surfaceGlass, lineWidth: 0.5)
+                shape.strokeBorder(Color.glassEdge, lineWidth: 1).mask { SideLight(reach: cornerRadius) }
+            }
+        }
+    }
+}
+
+/// Keeps a card's edge on its two sides and fades it out around the corners.
+private struct SideLight: View {
+    let reach: CGFloat
+
+    var body: some View {
+        HStack(spacing: 0) {
+            LinearGradient(colors: [.black, .clear], startPoint: .leading, endPoint: .trailing).frame(width: reach)
+            Spacer(minLength: 0)
+            LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing).frame(width: reach)
+        }
     }
 }

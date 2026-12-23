@@ -40,17 +40,17 @@ public struct LeverageReading: Hashable, Sendable {
     public var state: RiskState { assessment.state }
 
     /// `19.5%`, rounded toward danger.
-    public var distanceText: String { NumberFormat.riskPercent(distance) }
+    public var distanceText: String { NumberFormat.distance(distance, liquidation: liquidationPrice) }
 
     /// `Liquidation at $150.55`.
     public var liquidationText: String {
-        "Liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
+        NumberFormat.liquidationSentence(liquidationPrice, direction: direction)
     }
 
     /// The ticket's line, one phrase so it stays one line at every demo price (flows.md v2.3):
     /// `19.5% to liquidation at $150.55`.
     public var ticketLine: String {
-        "\(distanceText) to liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
+        NumberFormat.distanceLine(distance, liquidation: liquidationPrice, direction: direction)
     }
 
     /// `Safe`, `Caution` or `Danger`.
@@ -82,19 +82,18 @@ public struct LeverageReading: Hashable, Sendable {
     public var accessibilityValue: String {
         let side = direction == .long ? "below" : "above"
         let price = NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
+        let reading =
+            NumberFormat.hasLiquidationPrice(liquidationPrice)
+            ? "Liquidation price \(price), \(distanceText) \(side)" : "No liquidation price"
         let word = state == .safe ? "" : " \(stateWord)."
-        return "\(leverage)X. Liquidation price \(price), \(distanceText) \(side).\(word)"
+        return "\(leverage)X. \(reading).\(word)"
     }
 
-    /// The chips under the ruler: Min, 2X, 5X, 10X and Max, each clamped to the market.
+    /// The chips under the ruler: Min, 2X, 5X, 10X and Max, without the steps at or above the market's own.
     public static func chips(maximum: Int) -> [LeverageChip] {
-        [
-            LeverageChip(title: "Min", leverage: 1),
-            LeverageChip(title: "2X", leverage: min(2, maximum)),
-            LeverageChip(title: "5X", leverage: min(5, maximum)),
-            LeverageChip(title: "10X", leverage: min(10, maximum)),
-            LeverageChip(title: "Max", leverage: maximum),
-        ]
+        [LeverageChip(title: "Min", leverage: 1)]
+            + [2, 5, 10].filter { $0 < maximum }.map { LeverageChip(title: "\($0)X", leverage: $0) }
+            + [LeverageChip(title: "Max", leverage: maximum)]
     }
 }
 
@@ -113,16 +112,18 @@ public enum TicketCopy {
     public static func message(for issue: TicketIssue) -> String {
         switch issue {
         case .aboveAvailable(let available):
-            "You have \(NumberFormat.dollars(available)) available. Add funds or lower the amount."
+            "You have \(NumberFormat.dollars(available)) available."
         case .aboveAvailableWithFee(let available, let needed):
             "You have \(NumberFormat.dollars(available)) available. "
-                + "This order needs \(NumberFormat.dollars(needed)) with its fee. Add funds or lower the amount."
+                + "This order needs \(NumberFormat.dollars(needed)) with its fee."
         case .belowMinimum(let minimum):
             "The smallest margin is \(NumberFormat.dollars(minimum))."
         case .leverageOutOfRange(let maximum):
             "This market allows up to \(NumberFormat.leverage(maximum))."
         case .limitPriceMissing:
             "Enter a limit price."
+        case .limitWrongSide(let price, let asset, let direction):
+            LimitPrice.passedText(asset: asset, direction: direction, limit: price)
         case .takeProfitWrongSide(let reference):
             "A take profit must be beyond the current price, \(NumberFormat.price(reference))."
         case .stopLossWrongSide(let reference):

@@ -95,7 +95,7 @@ extension VectorRunner {
             let home = HomeOverview(
                 account: Account(available: decimal(item["available"])),
                 positions: DemoAccount().positions.filter { kept.contains($0.id) },
-                markets: HomeOverview.demoMarkets(.standard), rules: rules)
+                markets: HomeOverview.demoMarkets(.standard))
             let expected = item["expected"]
             expectScaled(home.equity, expected["equity"], "\(id) equity")
             expect(home.equityText, expected["equityDisplay"].text, "\(id) equity text")

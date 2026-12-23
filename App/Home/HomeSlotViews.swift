@@ -29,10 +29,7 @@ struct AwayLineView: View {
                 : AnyLayout(HStackLayout(alignment: .firstTextBaseline, spacing: Spacing.s8))
             inner {
                 if isLiquidation {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 16, weight: .semibold))
-                        .foregroundStyle(dangerColor)
-                        .accessibilityHidden(true)
+                    TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
                 }
                 // At accessibility sizes it breaks at the dot, as the ticket's line does, so no line starts with one.
                 Text(typeSize.isAccessibilitySize ? stackedText : slot.text)
@@ -55,7 +52,7 @@ struct AwayLineView: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
         }
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)
@@ -82,19 +79,16 @@ struct HomeStatusBanner: View {
 
     var body: some View {
         HStack(spacing: Spacing.s8) {
-            Label(text, systemImage: "clock")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-                .fixedSize(horizontal: false, vertical: true)
+            NoteWords(icon: retry == nil ? "clock" : "wifi-off", text: text, color: .textSecondaryStrong)
             Spacer(minLength: Spacing.s8)
             if let retry {
                 TextLink(title: "Try again", identifier: "feed.retry", action: retry)
             }
         }
-        .padding(.horizontal, Spacing.s12)
+        .padding(.horizontal, Spacing.s16)
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 44)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .background(Color.surfaceNote, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityIdentifier("home.status")
     }
@@ -110,12 +104,10 @@ struct WhileAwayCard: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text("While you were away").textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(events) { event in
-                Text(event.whileAwayText)
-                    .textStyle(.wideLabel)
-                    .foregroundStyle(Color.textSecondary)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
+            Text(AwayEvent.whileAwayText(events))
+                .textStyle(.wideLabel)
+                .foregroundStyle(Color.textSecondary)
+                .fixedSize(horizontal: false, vertical: true)
             Button(action: view) {
                 Text("View")
                     .textStyle(.brandLink)
@@ -123,7 +115,7 @@ struct WhileAwayCard: View {
                     .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(events.count == 1 ? "View position" : "View positions")
             .accessibilityIdentifier("home.whileAway.view")
         }

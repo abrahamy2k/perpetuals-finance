@@ -32,7 +32,7 @@ final class HomeOverviewTests: XCTestCase {
 
     func testAvailableAboveZeroShowsAllActions() {
         let home = HomeOverview(
-            account: Account(available: Decimal.exact("0.01")), positions: [], markets: [], rules: DemoData.rules
+            account: Account(available: Decimal.exact("0.01")), positions: [], markets: []
         )
         XCTAssertEqual(home.actions, HomeOverview.ActionKind.allCases)
     }
@@ -89,7 +89,7 @@ final class HomeOverviewTests: XCTestCase {
     func testAPaidCardKeepsItsAmountAndItsMarketInTheLabel() {
         let home = HomeOverview(
             account: DemoData.account, positions: DemoData.positions, markets: HomeOverview.demoMarkets(.standard),
-            rules: DemoData.rules, paidRewards: ["XRP-USD"]
+            paidRewards: ["XRP-USD"]
         )
         XCTAssertEqual(home.rewards.map(\.title), ["Paid", "Trade JUP", "Trade ETH", "Trade DOT"])
         XCTAssertEqual(home.rewards.first?.amountText, "+5 USDC")
@@ -108,7 +108,7 @@ final class HomeOverviewTests: XCTestCase {
         var flat = DemoData.specMarkets[0]
         flat.change24h = .exact("0.00001")
         let home = HomeOverview(
-            account: Account(available: 100), positions: [], markets: [LiveMarket(demo: flat)], rules: DemoData.rules
+            account: Account(available: 100), positions: [], markets: [LiveMarket(demo: flat)]
         )
         XCTAssertNil(home.markets.first?.isGain)
         XCTAssertEqual(home.equityText, "$100.00")

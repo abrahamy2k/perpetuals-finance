@@ -43,8 +43,8 @@ final class PendingWritesTests: XCTestCase {
 
     func testRejectedAndNotSentReleaseTheHold() {
         for (outcome, text) in [
-            (PendingOutcome.rejected, "SOL long not placed. Nothing was charged. $70.18 back to available."),
-            (.notSent, "SOL long not sent. Nothing was charged. $70.18 back to available."),
+            (PendingOutcome.rejected, "SOL long not placed. $70.18 back to available."),
+            (.notSent, "SOL long not sent. $70.18 back to available."),
         ] {
             var account = DemoAccount()
             let write = account.beginPending(.open(preview()))
@@ -92,10 +92,10 @@ final class PendingWritesTests: XCTestCase {
         account.beginPending(.open(preview()))
         XCTAssertEqual(
             account.pendingDuplicate(of: preview()),
-            .blocked("A SOL long like this one is still being checked. Wait until it clears."))
+            .blocked("Your SOL long is still being checked. Wait for it."))
         XCTAssertEqual(
             account.pendingDuplicate(of: preview(amount: 80)),
-            .warned("A SOL long is still being checked. If it opened, this opens another position."))
+            .warned("Your SOL long is still being checked. If it opened, this opens another."))
         XCTAssertNil(account.pendingDuplicate(of: preview(.short)))
     }
 
@@ -110,10 +110,11 @@ final class PendingWritesTests: XCTestCase {
             kind: .liquidated, marketSymbol: "DOGE-USD", direction: .long, result: -200, returned: 0,
             price: .exact("0.2118"), margin: 200)
         let liquidated = try XCTUnwrap(AwayEvent(positionID: "demo-doge-long", summary: liq, at: Date()))
-        XCTAssertEqual(liquidated.bannerText, "DOGE long was liquidated at $0.2118. $0.00 back to available.")
+        XCTAssertEqual(liquidated.bannerText, "DOGE long liquidated at $0.2118. Its margin is lost.")
         XCTAssertEqual(
-            liquidated.whileAwayText,
-            "While the app was closed, DOGE long was liquidated at $0.2118. $0.00 back to available.")
+            AwayEvent.whileAwayText([liquidated]), "DOGE long liquidated at $0.2118. Its margin is lost.")
+        XCTAssertEqual(
+            AwayEvent.whileAwayText([event, liquidated]), "2 positions closed while you were away.")
         let caution = try XCTUnwrap(HomeOverview.demo(.standard).safetyLine)
         XCTAssertEqual(HomeSlot.choose(line: caution, unseen: [event]), .away(event))
         XCTAssertEqual(HomeSlot.choose(line: caution, unseen: [event, liquidated]), .awayCount(2))

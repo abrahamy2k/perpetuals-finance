@@ -160,7 +160,7 @@ extension VectorRunner {
             let liquidation = topped.snapshot(markPrice: position.entryPrice, rules: rules).liquidationPrice
             expect(
                 TicketCopy.marginAdded(
-                    amount: amount, liquidation: liquidation, direction: position.direction, margin: topped.margin),
+                    amount: amount, liquidation: liquidation, direction: position.direction),
                 item["expected"].string, id)
         }
     }

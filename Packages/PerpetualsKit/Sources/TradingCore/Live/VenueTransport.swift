@@ -47,6 +47,8 @@ public final class URLSessionVenueHTTP: VenueHTTP, @unchecked Sendable {
         guard let url = HyperliquidAPI.infoURL else { throw VenueClientError.badURL }
         var request = URLRequest(url: url)
         request.httpMethod = "POST"
+        // The venue answers in well under a second: a request this old will not.
+        request.timeoutInterval = 15
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.httpBody = body
         let session = session

@@ -35,7 +35,7 @@ struct SidePicker: View {
                 .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
                 .contentShape(Rectangle().inset(by: -6))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ticket.side.\(title)")
     }
@@ -60,17 +60,15 @@ struct TicketNote: View {
     let isDanger: Bool
 
     var body: some View {
-        Label {
+        HStack(alignment: .top, spacing: Spacing.s8) {
+            TablerIcon(name: isDanger ? "alert-triangle" : "info-circle")
+                .foregroundStyle(isDanger ? dangerColor : Color.textSecondaryStrong)
             Text(text).fixedSize(horizontal: false, vertical: true)
-        } icon: {
-            Image(systemName: isDanger ? "exclamationmark.triangle.fill" : "info.circle")
-                .foregroundStyle(isDanger ? dangerColor : Color.textPrimary)
         }
         .textStyle(.wideCaption)
-        .foregroundStyle(Color.textPrimary)
-        .padding(Spacing.s12)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.surfaceGlass, in: RoundedRectangle(cornerRadius: Radius.md, style: .continuous))
+        .foregroundStyle(isDanger ? Color.textPrimary : Color.textSecondaryStrong)
+        .modifier(NoteGround())
+        .accessibilityElement(children: .combine)
         .accessibilityIdentifier("ticket.note")
     }
 }
@@ -106,7 +104,7 @@ struct OrderTypeControl: View {
                 .background(Capsule().fill(selected ? SegmentPaint.thumb(preferences) : .clear))
                 .contentShape(Rectangle().inset(by: -8))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityAddTraits(selected ? .isSelected : [])
         .accessibilityIdentifier("ticket.kind.\(title)")
     }

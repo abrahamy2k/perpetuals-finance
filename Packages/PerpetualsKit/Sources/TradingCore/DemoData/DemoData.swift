@@ -103,6 +103,10 @@ public enum DemoData {
 
     /// Funding rate per hour on ETH-USD: −0.0041%, so the ETH short pays $0.06 an hour.
     public static let ethFundingRatePerHour = Decimal.exact("-0.000041")
+    /// What the ETH short paid for an hour, in cents.
+    private static var ethFunding: Decimal {
+        TradingMath.fundingPerHour(direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour).cents
+    }
 
     /// Margins of the two closed trades in the history: XRP $100, TRX $50.
     static let xrpClosedMargin: Decimal = 100
@@ -129,12 +133,16 @@ public enum DemoData {
             title: title, amount: trade.margin + legs.gross - legs.closeFee, note: CashMove.after(legs.closeFee))
     }
 
-    public static var history: [ActivityEntry] {
+    public static var history: [ActivityEntry] { history(rules: rules, positions: positions) }
+
+    /// The visit's past under a market's rules: what each open cost and each close gave back follows their fee.
+    static func history(rules: TradingRules, positions: [Position]) -> [ActivityEntry] {
         let fee = rules.feeRate
+        func entry(_ id: String) -> Decimal { positions.first { $0.id == id }?.entryPrice ?? 0 }
         return [
             ActivityEntry(
                 id: "demo-activity-1",
-                kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: .exact("182.40")),
+                kind: .opened(direction: .long, leverage: 5, size: 350, entryPrice: entry("demo-sol-long")),
                 marketSymbol: "SOL-USD",
                 amount: 70,
                 positionID: "demo-sol-long",
@@ -142,7 +150,7 @@ public enum DemoData {
             ),
             ActivityEntry(
                 id: "demo-activity-2",
-                kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: .exact("3842.50")),
+                kind: .opened(direction: .short, leverage: 10, size: 1500, entryPrice: entry("demo-eth-short")),
                 marketSymbol: "ETH-USD",
                 amount: 150,
                 positionID: "demo-eth-short",
@@ -172,14 +180,11 @@ public enum DemoData {
                 id: "demo-activity-5",
                 kind: .funding,
                 marketSymbol: "ETH-USD",
-                amount: TradingMath.fundingPerHour(
-                    direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
-                ).cents,
+                amount: ethFunding,
+                positionID: "demo-eth-short",
                 cashMove: CashMove(
                     title: "Funding",
-                    amount: TradingMath.fundingPerHour(
-                        direction: .short, size: 1500, ratePerHour: ethFundingRatePerHour
-                    ).cents,
+                    amount: ethFunding,
                     note: "On $1,500.00")
             ),
             ActivityEntry(

@@ -63,6 +63,47 @@ final class PriceHistoryTests: XCTestCase {
         XCTAssertLessThan(history.points.count, 1_441 + 3_000)
     }
 
+    /// Two minutes of marks every three seconds draw as two more points of the hour, not forty at its edge.
+    func testLiveMarksNeverPileUpAtTheEdge() throws {
+        var history = try history("SOL-USD")
+        for step in 1...40 {
+            history.append(mark: .exact(step.isMultiple(of: 2) ? "188.00" : "186.00"), at: now + Double(step * 3))
+        }
+        let later = now + 120
+        // One point a minute up to the hour, one every five minutes past it, the edges on top.
+        let most: [ChartRange: Int] = [.fifteenMinutes: 17, .oneHour: 62, .fourHours: 50, .oneDay: 290]
+        for (range, count) in most {
+            let drawn = history.drawn(in: range, now: later)
+            XCTAssertLessThanOrEqual(drawn.count, count, range.rawValue)
+            XCTAssertGreaterThanOrEqual(drawn.count, count - 3, range.rawValue)
+            XCTAssertEqual(drawn.last, history.points.last)
+            XCTAssertTrue(drawn.allSatisfy(history.points.contains), "Every drawn point is a real one")
+            let candle = try XCTUnwrap(range.candle)
+            for (point, next) in zip(drawn.dropFirst(), drawn.dropFirst(2)).suffix(1) {
+                XCTAssertGreaterThanOrEqual(next.time.timeIntervalSince(point.time), candle / 2, range.rawValue)
+            }
+        }
+        // A minute shows every price.
+        XCTAssertEqual(history.drawn(in: .oneMinute, now: later), history.points(in: .oneMinute, now: later))
+    }
+
+    /// What a finger reads: the point, and the change up to it from where the range starts.
+    func testAReadingCarriesItsChangeFromTheStart() throws {
+        let points = [(0.0, 200.0), (60, 210), (120, 190)].map { PricePoint(time: now + $0.0, price: $0.1) }
+        XCTAssertEqual(ChartReading(index: 0, in: points)?.change, 0)
+        XCTAssertEqual(ChartReading(index: 1, in: points)?.change, .exact("0.05"))
+        XCTAssertEqual(ChartReading(index: 2, in: points)?.change, .exact("-0.05"))
+        XCTAssertNil(ChartReading(index: 3, in: points))
+        XCTAssertNil(ChartReading(index: 0, in: []))
+    }
+
+    func testAFingerReadsTheNearestPoint() throws {
+        let points = try history("SOL-USD").drawn(in: .oneHour, now: now)
+        XCTAssertEqual(PriceHistory.index(nearest: points[10].time + 20, in: points), 10)
+        XCTAssertEqual(PriceHistory.index(nearest: now + 500, in: points), points.count - 1)
+        XCTAssertNil(PriceHistory.index(nearest: now, in: []))
+    }
+
     func testSummaryNamesTheRangeWithItsPrices() throws {
         let history = try history("SOL-USD")
         let day = history.points(in: .oneDay, now: now)

@@ -13,7 +13,9 @@ final class TicketModel {
     }
 
     /// The market at its latest price: the ticket and its Review follow the demo tick.
-    var market: Market
+    private(set) var market: Market
+    /// Review is open: a limit price that follows the market holds still under it.
+    var isReviewing = false
     /// Long or Short, switchable on the ticket.
     private(set) var direction: Direction
     /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
@@ -30,7 +32,7 @@ final class TicketModel {
     private(set) var mode = AmountMode.margin
     var leverage: Int
     var autoClose = AutoClose.none
-    /// Set while the limit price still holds the mark prefill: the first digit replaces it (flows.md §5 C).
+    /// Set while the limit price follows the market and the side: the first digit replaces it (flows.md §5 C).
     private(set) var prefillSelected = false
     /// `You already have a SOL long. This opens a second position.`, when one is open.
     var secondPosition: String?
@@ -40,7 +42,7 @@ final class TicketModel {
         self.direction = direction
         self.available = available
         leverage = OrderTicket.rememberedLeverage(
-            last: lastLeverage, rules: DemoData.rules, maximum: market.maxLeverage
+            last: lastLeverage, rules: market.rules, maximum: market.maxLeverage
         )
     }
 
@@ -61,7 +63,7 @@ final class TicketModel {
     }
 
     var state: TicketState {
-        TicketValidator.evaluate(ticket, available: available, rules: DemoData.rules)
+        TicketValidator.evaluate(ticket, available: available, rules: market.rules)
     }
 
     /// Margin and size for what is typed, zero while nothing is.
@@ -74,7 +76,7 @@ final class TicketModel {
         let kind: OrderKind = isLimit && (limitInput.value ?? 0) > 0 ? kind : .market
         return LeverageReading(
             market: market, direction: direction, kind: kind, leverage: leverage,
-            margin: figures.margin > 0 ? figures.margin : nil, rules: DemoData.rules
+            margin: figures.margin > 0 ? figures.margin : nil, rules: market.rules
         )
     }
 
@@ -115,15 +117,8 @@ final class TicketModel {
     }
 
     private var autoCloseMessage: String? {
-        for issue in AutoCloseForm.issues(autoClose, basis) {
-            let at: Decimal? =
-                switch issue {
-                case .takeProfitWrongSide: autoClose.takeProfit
-                default: autoClose.stopLoss
-                }
-            if let at, let message = AutoCloseForm.message(for: issue, basis, at: at) { return message }
-        }
-        return nil
+        let basis = basis
+        return AutoCloseForm.issues(autoClose, basis).lazy.compactMap { AutoCloseForm.notice(for: $0, basis) }.first
     }
 
     /// The margin, or the margin with its fee, is above available: Review becomes Add funds.
@@ -143,11 +138,41 @@ final class TicketModel {
         direction = side
         autoClose = switched.ticket.autoClose
         sideNotice = switched.notice
+        if prefillSelected { startLimit() }
+    }
+
+    /// A new mark. A limit price nobody has touched keeps its distance from it.
+    func follow(_ market: Market) {
+        self.market = market
+        if isLimit, prefillSelected, !isReviewing { startLimit() }
+    }
+
+    private func startLimit() {
+        let start = LimitPrice.starting(direction: direction, market: market.price)
+        limitInput.clear()
+        limitInput.paste(NumberFormat.fixedPlain(start, scale: NumberFormat.priceScale(for: start)))
+        prefillSelected = true
+    }
+
+    /// The market is already past the typed limit: said under the field, before any amount.
+    private var limitPassed: String? {
+        guard isLimit, let price = limitInput.value, price > 0,
+            LimitPrice.isPassed(direction: direction, limit: price, market: market.price)
+        else { return nil }
+        return LimitPrice.passedText(asset: market.baseAsset, direction: direction, limit: price)
+    }
+
+    /// Why the order cannot go now, for Review and its answer.
+    var problem: String? {
+        if let limitPassed { return limitPassed }
+        guard let issue = state.issues.first else { return nil }
+        return autoCloseMessage ?? TicketCopy.message(for: issue)
     }
 
     /// `Opens if SOL reaches $180.00` under the limit price.
     var limitCaption: String {
         guard let price = limitInput.value, price > 0 else { return "Enter the price this order opens at." }
+        if let limitPassed { return limitPassed }
         return "Opens if \(market.baseAsset) reaches \(NumberFormat.price(price))"
     }
 
@@ -161,14 +186,10 @@ final class TicketModel {
         }
     }
 
-    /// Market or Limit. Limit opens with the mark prefilled at its display precision.
+    /// Market or Limit. Limit opens 0.5% from the market, on the side it waits on.
     func choose(limit: Bool) {
         isLimit = limit
-        if limit, limitInput.isEmpty {
-            let scale = NumberFormat.priceScale(for: market.price)
-            limitInput.paste(NumberFormat.fixedPlain(market.price.rounded(scale: scale), scale: scale))
-            prefillSelected = true
-        }
+        if limit, limitInput.isEmpty || prefillSelected { startLimit() }
         target = limit ? .limitPrice : .amount
     }
 

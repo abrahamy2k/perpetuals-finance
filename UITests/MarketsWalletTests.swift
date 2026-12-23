@@ -115,7 +115,7 @@ final class MarketsWalletTests: XCTestCase {
         app.buttons["Positions"].tap()
         let browse = app.buttons["positions.browse"]
         XCTAssertTrue(browse.waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["positions.historyEmpty"].label, "Nothing yet.")
+        XCTAssertEqual(app.staticTexts["positions.historyEmpty"].label, "No activity yet.")
         keepScreenshot(named: "positions-empty")
         browse.tap()
         XCTAssertTrue(app.buttons["markets.market.BTC"].waitForExistence(timeout: 5))

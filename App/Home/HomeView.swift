@@ -8,7 +8,8 @@ struct HomeView: View {
     let overview: HomeOverview
     let perform: (HomeOverview.ActionKind) -> Void
     /// Opens a position's detail, where Add margin lives.
-    let openPosition: (String) -> Void
+    /// Opens a position, on its Add margin sheet when that is what the line offers.
+    let openPosition: (String, Bool) -> Void
     /// The one risk slot: Danger, then an unseen away event, then Caution (flows.md §5 L).
     var slot: HomeSlot?
     var feed = FeedMode.live
@@ -26,7 +27,8 @@ struct HomeView: View {
     /// View all: the Markets tab.
     var viewAllMarkets: () -> Void = {}
 
-    @State private var isBalanceHidden = false
+    /// One switch for Home and Wallet, kept for the visit.
+    @Binding var isBalanceHidden: Bool
 
     var body: some View {
         ScrollView {
@@ -42,30 +44,42 @@ struct HomeView: View {
                         equityText: overview.equityText, availableText: overview.availableText,
                         lastUpdate: feed == .live ? nil : lastUpdate, isHidden: $isBalanceHidden
                     )
-                    ActionRow(actions: overview.actions, perform: perform)
+                    .enters(0)
+                    ActionRow(actions: overview.actions, perform: perform).enters(2)
                     if !whileAway.isEmpty {
                         WhileAwayCard(events: whileAway, view: viewWhileAway).padding(.bottom, Spacing.s8)
+                            .enters(3)
                     }
-                    switch slot {
-                    case .risk(let line)?:
-                        SafetyLineView(line: line, delayedSince: isDelayed ? lastUpdate : nil) {
-                            openPosition(line.positionID)
+                    Group {
+                        switch slot {
+                        case .risk(let line)?:
+                            SafetyLineView(line: line, delayedSince: isDelayed ? lastUpdate : nil) {
+                                openPosition(line.positionID, line.state == .danger && !isDelayed)
+                            }
+                        case let slot?:
+                            AwayLineView(slot: slot) { viewAway(slot) }
+                        case nil:
+                            EmptyView()
                         }
-                    case let slot?:
-                        AwayLineView(slot: slot) { viewAway(slot) }
-                    case nil:
-                        EmptyView()
                     }
+                    .enters(4)
                 }
                 .padding(.horizontal, Spacing.s16)
 
-                RewardsSection(rewards: overview.rewards, open: openMarket)
-                MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket)
-                MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
-                    .padding(.top, Spacing.s16)
+                RewardsSection(rewards: overview.rewards, open: openMarket).enters(5)
+                // A list with no market in it takes its title away.
+                if !overview.gainers.isEmpty {
+                    MoversSection(title: "Top gainers", movers: overview.gainers, open: openMarket).enters(6)
+                }
+                if !overview.losers.isEmpty {
+                    MoversSection(title: "Top losers", movers: overview.losers, open: openMarket)
+                        .padding(.top, Spacing.s16)
+                        .enters(6)
+                }
                 banner(overview.banner)
                     .padding(.horizontal, Spacing.s16)
-                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
+                    .enters(7)
+                MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets).enters(8)
             }
             .padding(.top, Spacing.s40)
             .padding(.bottom, Spacing.s32)
@@ -84,7 +98,7 @@ struct HomeView: View {
         } label: {
             TradeBanner(banner: banner)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(banner.title). \(banner.body)")
         .accessibilityHint("Opens \(banner.ticker)-USD")
         .accessibilityIdentifier("home.banner")
@@ -115,28 +129,12 @@ private struct BalanceHeader: View {
                     .contentTransition(.numericText())
                     .accessibilityLabel(isHidden ? "Total equity, hidden" : "Total equity, \(equityText)")
                 Spacer(minLength: 0)
-                Button {
-                    withAnimation(.snappy) { isHidden.toggle() }
-                } label: {
-                    Group {
-                        if isHidden {
-                            Image(systemName: "eye.slash").font(.system(size: 15, weight: .medium))
-                        } else {
-                            Image("UI/eye").resizable().frame(width: 20, height: 20)
-                        }
-                    }
-                    .foregroundStyle(Color.iconPrimary)
-                    .frame(width: 32, height: 32)
-                    .background(Color.fillSecondary, in: Circle())
-                    .frame(width: 44, height: 44)
-                    .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
+                HideBalanceButton(isHidden: $isHidden)
             }
-            if let availableText, !isHidden {
+            if let availableText {
                 // Wide/Label in text/secondary (design-system.md §17).
-                Text(availableText)
+                Text(isHidden ? "\u{2022}\u{2022}\u{2022}\u{2022} available" : availableText)
+                    .accessibilityLabel(isHidden ? "Available, hidden" : availableText)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .accessibilityIdentifier("home.available")
@@ -208,12 +206,7 @@ private struct ActionButton: View {
                     .frame(width: 24, height: 24)
                     .foregroundStyle(Color.iconPrimary)
                     .frame(width: 54, height: 54)
-                    .background(Color.fillSecondary, in: Circle())
-                    .overlay {
-                        if preferences.increaseContrast {
-                            Circle().stroke(Color.borderStrong, lineWidth: 1)
-                        }
-                    }
+                    .roundGlass(in: Circle())
                 Text(action.title)
                     .textStyle(.wideLabel)
                     .foregroundStyle(preferences.increaseContrast ? Color.textPrimary : Color.textSecondary)
@@ -223,7 +216,7 @@ private struct ActionButton: View {
             .frame(minWidth: isStacked ? nil : 82)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("home.action.\(action.rawValue)")
     }
 }
@@ -257,7 +250,7 @@ private struct SafetyLineView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -294,7 +287,7 @@ private struct SafetyLineView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(line.actionAccessibilityLabel)
         }
         .padding(.leading, Spacing.s16)
@@ -323,9 +316,9 @@ private struct SafetyLineView: View {
         } else {
             HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 if danger { triangle }
-                // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes. Caution: Wide/Label.
+                // Danger (Figma 1473:5272): the ticker in Wide/Card Title through the axes, in Caution too.
                 Text(line.ticker)
-                    .textStyle(danger ? .wideCardTitle : .wideLabel)
+                    .textStyle(.wideCardTitle)
                     .foregroundStyle(danger ? Color.textPrimary : Color.textSecondary)
                 Text(distance)
                     .textStyle(.wideLabel)
@@ -337,9 +330,6 @@ private struct SafetyLineView: View {
     }
 
     private var triangle: some View {
-        Image(systemName: "exclamationmark.triangle.fill")
-            .font(.system(size: 16, weight: .semibold))
-            .foregroundStyle(dangerColor)
-            .accessibilityHidden(true)
+        TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
     }
 }

@@ -32,6 +32,20 @@ public enum AddMarginChips {
         public let amount: Decimal
     }
 
+    /// A chosen chip follows the price up and never takes the amount back down.
+    public static func following(_ chips: [Chip], chosen: Chip?) -> [Chip] {
+        guard let chosen else { return chips }
+        var chips = chips
+        guard let index = chips.firstIndex(where: { $0.title == chosen.title }) else {
+            chips.insert(chosen, at: chosen.title == reachSafe ? 0 : chips.count)
+            return chips
+        }
+        if chips[index].amount < chosen.amount { chips[index] = chosen }
+        return chips
+    }
+
+    public static let reachSafe = "Reach Safe"
+
     public static func chips(
         _ position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard
     ) -> [Chip] {
@@ -46,7 +60,7 @@ public enum AddMarginChips {
                         && distance >= riskRule.distanceCautionBelow + riskRule.distanceBand
                 })
         {
-            chips.append(Chip(title: "Reach Safe", amount: amount))
+            chips.append(Chip(title: reachSafe, amount: amount))
         }
         if state == .danger,
             let amount = smallest(
@@ -77,24 +91,24 @@ public enum AddMarginChips {
 }
 
 extension TicketCopy {
-    /// The second position notice (T1 and T4), count aware (v2.4): one open reads "You already have a SOL long.
-    /// This opens a second position."; two or more read "You already have 2 SOL longs. This opens another position."
+    /// The second position notice (T1 and T4), count aware (v2.4): one open reads "This opens a second SOL
+    /// long."; two or more read "You have 2 SOL longs. This opens another."
     public static func secondPosition(base: String, direction: Direction, count: Int = 1) -> String {
         count >= 2
-            ? "You already have \(count) \(base) \(direction.rawValue)s. This opens another position."
-            : "You already have a \(base) \(direction.rawValue). This opens a second position."
+            ? "You have \(count) \(base) \(direction.rawValue)s. This opens another."
+            : "This opens a second \(base) \(direction.rawValue)."
     }
 
     /// Safe's rule, shown only under the Add margin preview when Reach Safe is chosen.
     public static let safeRule = "Safe needs at least 5.5% to liquidation and under 45% lost"
 
-    /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same. Return % now uses $227.00 of margin.`
-    public static func marginAdded(
-        amount: Decimal, liquidation: Decimal, direction: Direction, margin: Decimal
-    ) -> String {
-        "\(NumberFormat.dollars(amount)) added. Liquidation now "
-            + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)). "
-            + "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(margin)) of margin."
+    /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same.`
+    public static func marginAdded(amount: Decimal, liquidation: Decimal, direction: Direction) -> String {
+        "\(NumberFormat.dollars(amount)) added. "
+            + (NumberFormat.hasLiquidationPrice(liquidation)
+                ? "Liquidation now \(NumberFormat.liquidationPrice(liquidation, direction: direction)). "
+                : "No liquidation price now. ")
+            + "PnL in dollars stays the same."
     }
 }
 
@@ -141,7 +155,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
 public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 1, `2.9% to liquidation`, never broken inside the phrase.
     public let distanceLine: String
-    /// Line 2, the full after label on its own line; `nil` at Safe.
+    /// Line 2, the short after label on its own line, since line 1 says to liquidation; `nil` at Safe.
     public let stateLine: String?
     /// `Liquidation at $0.2087`.
     public let liquidationLine: String
@@ -157,11 +171,12 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
 
     public init(_ result: AddMarginResult, reachSafeChosen: Bool) {
         let after = result.after
-        distanceLine = NumberFormat.riskPercent(after.risk.distanceToLiquidation) + " to liquidation"
-        stateLine = after.assessment.label
+        distanceLine =
+            NumberFormat.distance(after.risk.distanceToLiquidation, liquidation: after.liquidationPrice)
+            + " to liquidation"
+        stateLine = after.assessment.rowLabel
         liquidationLine =
-            "Liquidation at "
-            + NumberFormat.liquidationPrice(after.liquidationPrice, direction: result.position.direction)
+            NumberFormat.liquidationSentence(after.liquidationPrice, direction: result.position.direction)
         leverageRow =
             NumberFormat.effectiveLeverage(result.before.effectiveLeverage) + " \u{2192} "
             + NumberFormat.effectiveLeverage(after.effectiveLeverage)
@@ -181,26 +196,35 @@ public struct AddMarginResultCopy: Hashable, Sendable {
     public let changeLine: String
     /// `$50.00 added. Liquidation now $0.2060.`
     public let headline: String
-    /// `PnL in dollars stays the same. Return % now uses $250.00 of margin.`
+    /// `PnL in dollars stays the same.`
     public let note: String
     public let marginRow: String
     public let leverageRow: String
+    public let liquidationRow: String
     public let stateRow: String
 
     public init(amount: Decimal, before: PositionSnapshot, after: PositionSnapshot) {
-        beforeFigure = NumberFormat.riskPercent(before.risk.distanceToLiquidation)
-        afterFigure = NumberFormat.riskPercent(after.risk.distanceToLiquidation)
+        beforeFigure = NumberFormat.distance(
+            before.risk.distanceToLiquidation, liquidation: before.liquidationPrice)
+        afterFigure = NumberFormat.distance(
+            after.risk.distanceToLiquidation, liquidation: after.liquidationPrice)
         changeLine = "\(beforeFigure) \u{2192} \(afterFigure) to liquidation"
         headline =
-            "\(NumberFormat.dollars(amount)) added. Liquidation now "
-            + "\(NumberFormat.liquidationPrice(after.liquidationPrice, direction: after.position.direction))."
+            "\(NumberFormat.dollars(amount)) added. "
+            + (NumberFormat.hasLiquidationPrice(after.liquidationPrice)
+                ? "Liquidation now "
+                    + "\(NumberFormat.liquidationPrice(after.liquidationPrice, direction: after.position.direction))."
+                : "No liquidation price now.")
         note =
-            "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(after.position.margin)) of margin."
+            "PnL in dollars stays the same."
         marginRow =
             NumberFormat.dollars(before.position.margin) + " \u{2192} " + NumberFormat.dollars(after.position.margin)
         leverageRow =
             NumberFormat.effectiveLeverage(before.effectiveLeverage) + " \u{2192} "
             + NumberFormat.effectiveLeverage(after.effectiveLeverage)
+        liquidationRow =
+            NumberFormat.liquidationRow(before.liquidationPrice, direction: before.position.direction) + " \u{2192} "
+            + NumberFormat.liquidationRow(after.liquidationPrice, direction: after.position.direction)
         stateRow = (before.assessment.rowLabel ?? "Safe") + " \u{2192} " + (after.assessment.rowLabel ?? "Safe")
     }
 }

@@ -9,6 +9,8 @@ import TradingCore
 struct DistanceFigure: View {
     enum Size {
         case full
+        /// A reading in a sheet: Leverage, Review and Add margin.
+        case sheet
         case display
     }
 
@@ -17,6 +19,8 @@ struct DistanceFigure: View {
     var size = Size.full
     /// text/primary, or text/secondary for a past reading (the before figure of the Add margin result).
     var color = Color.textPrimary
+    /// The digits roll to a new figure the person has asked for. A figure that follows the price just changes.
+    var rolls = false
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
@@ -27,7 +31,9 @@ struct DistanceFigure: View {
             // font styles would only snap (design-system.md §18.1). Reduce Motion snaps.
             .modifier(AxisFont(token: Self.style(.safe, size), width: Double(axes.width), weight: Double(axes.weight)))
             .foregroundStyle(color)
+            .contentTransition(rolls && !reduceMotion ? .numericText() : .identity)
             .animation(reduceMotion ? nil : Self.step, value: state)
+            .animation(rolls && !reduceMotion ? Self.step : nil, value: text)
     }
 
     /// 240 ms on ease out quart, web's curve for the same step.
@@ -43,6 +49,9 @@ struct DistanceFigure: View {
         case (.full, .safe): .distanceFullSafe
         case (.full, .caution): .distanceFullCaution
         case (.full, .danger): .distanceFullDanger
+        case (.sheet, .safe): .distanceSheetSafe
+        case (.sheet, .caution): .distanceSheetCaution
+        case (.sheet, .danger): .distanceSheetDanger
         case (.display, .safe): .distanceDisplaySafe
         case (.display, .caution): .distanceDisplayCaution
         case (.display, .danger): .distanceDisplayDanger

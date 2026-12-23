@@ -8,6 +8,8 @@ public enum TicketIssue: Hashable, Sendable {
     case belowMinimum(minimumMargin: Decimal)
     case leverageOutOfRange(maximum: Int)
     case limitPriceMissing
+    /// The market is already past the limit: the order would open at once, at the worse of the two prices.
+    case limitWrongSide(limitPrice: Decimal, asset: String, direction: Direction)
     /// The take profit is not beyond the reference price on the profitable side.
     case takeProfitWrongSide(referencePrice: Decimal)
     /// The stop loss is not between the reference price and the liquidation price: it would close at once.
@@ -94,6 +96,12 @@ public enum TicketValidator {
 
         let preview = OrderPreview(ticket: ticket, amount: amount, rules: rules)
         var issues: [TicketIssue] = []
+        if case .limit(let price) = ticket.kind,
+            LimitPrice.isPassed(direction: ticket.direction, limit: price, market: ticket.market.price)
+        {
+            issues.append(
+                .limitWrongSide(limitPrice: price, asset: ticket.market.baseAsset, direction: ticket.direction))
+        }
         if preview.margin > available {
             issues.append(.aboveAvailable(available: available))
         } else if !covers(preview, available: available) {

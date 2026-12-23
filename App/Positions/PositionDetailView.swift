@@ -9,11 +9,23 @@ struct PositionDetailView: View {
     let model: HomeModel
     let positionID: String
     let back: () -> Void
-    var answer = OrderAnswer.filled
-    /// After a liquidation, Browse markets opens the Markets tab (as on web).
-    var browseMarkets: () -> Void = {}
+    let answer: OrderAnswer
 
     @State private var sheet: Sheet?
+
+    init(
+        model: HomeModel,
+        positionID: String,
+        back: @escaping () -> Void,
+        answer: OrderAnswer = .filled,
+        addsMargin: Bool = false
+    ) {
+        self.model = model
+        self.positionID = positionID
+        self.back = back
+        self.answer = answer
+        _sheet = State(initialValue: addsMargin ? .addMargin : nil)
+    }
 
     enum Sheet: String, Identifiable {
         case close
@@ -23,40 +35,25 @@ struct PositionDetailView: View {
     }
 
     var body: some View {
-        if let snapshot = model.snapshot(positionID), let market = model.market(symbol: snapshot.position.marketSymbol)
-        {
-            content(snapshot, market: market)
-        } else {
-            VStack(spacing: Spacing.s16) {
-                HStack {
-                    BackButton(action: back)
-                    Spacer()
-                }
-                Spacer()
-                if let summary = model.account.closed[positionID] {
-                    ClosedSummaryView(summary: summary)
-                } else {
-                    Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                }
-                Spacer()
-                if model.account.closed[positionID]?.kind == .liquidated {
-                    // As on web: Done goes back, Browse markets opens Markets.
-                    HStack(spacing: Spacing.s12) {
-                        Button("Done", action: back)
-                            .buttonStyle(SecondaryButtonStyle())
-                            .frame(maxWidth: 140)
-                            .accessibilityIdentifier("closed.done")
-                        Button("Browse markets", action: browseMarkets)
-                            .buttonStyle(PrimaryButtonStyle())
-                            .accessibilityIdentifier("closed.browse")
-                    }
-                    .padding(.bottom, Spacing.s8)
-                }
+        Group {
+            if let snapshot = model.snapshot(positionID),
+                let market = model.market(symbol: snapshot.position.marketSymbol)
+            {
+                content(snapshot, market: market)
+            } else if let summary = model.account.closed[positionID] {
+                // An ending has its own title, and Done goes where Back would.
+                EndingView(
+                    words: summary.words, done: EndingAction(title: "Done", identifier: "closed.done", action: back)
+                )
+                .accessibilityElement(children: .contain)
+                .accessibilityIdentifier("position.closed")
+                .toolbar(.hidden, for: .navigationBar)
+                .transition(.opacity)
             }
-            .padding(.horizontal, Spacing.s16)
-            .background(Color.bgCanvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
         }
+        // What is left of a position that ends takes its place, without a jump.
+        .animation(.easeOut(duration: 0.2), value: model.snapshot(positionID) == nil)
+        .environment(\.pricesStale, isStale)
     }
 
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
@@ -64,8 +61,8 @@ struct PositionDetailView: View {
         // The action bar (flows.md §5 O, v2.6): while prices are delayed, an opaque band with the paused line
         // sits above the actions, so nothing scrolls under it; disabled actions are hollow and identical.
         VStack(spacing: 0) {
-            if model.isStale {
-                Text("Prices delayed. Trading resumes when prices update.")
+            if isStale {
+                Text(WritesPausedLine.screen)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .multilineTextAlignment(.center)
@@ -85,7 +82,7 @@ struct PositionDetailView: View {
                     .accessibilityIdentifier("position.close")
             }
             .disabled(paused)
-            .accessibilityHint(model.isStale ? "Prices delayed. Trading resumes when prices update." : "")
+            .accessibilityHint(isStale ? WritesPausedLine.screen : "")
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, Spacing.s8)
         }
@@ -105,9 +102,14 @@ struct PositionDetailView: View {
         }
     }
 
+    /// Whether the price of this position's market is delayed.
+    private var isStale: Bool {
+        model.snapshot(positionID).map { model.isStale($0.position.marketSymbol) } ?? false
+    }
+
     /// Writes pause while prices are delayed or a close or margin write on this position is being checked.
     private var paused: Bool {
-        model.isStale || model.pendingWrite(onPosition: positionID) != nil
+        isStale || model.pendingWrite(onPosition: positionID) != nil
     }
 
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -117,7 +119,7 @@ struct PositionDetailView: View {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {
                     header(position)
-                    if model.isStale { StaleNote(lastUpdate: model.lastUpdate) }
+                    if isStale { StaleNote(lastUpdate: model.lastUpdate(of: position.marketSymbol)) }
                     // A pending close or margin pauses this position's writes (flows.md §6 v2.5).
                     if let pending = model.pendingWrite(onPosition: position.id),
                         let text = PendingCopy.positionBanner(pending)
@@ -126,13 +128,18 @@ struct PositionDetailView: View {
                     }
                     PositionDistanceCard(reading: reading)
                     pnl(snapshot)
-                    if let history = model.priceHistory[position.marketSymbol] {
+                    let chart = model.chart(position.marketSymbol)
+                    if let history = chart.history {
                         PriceChartSection(
-                            symbol: position.marketSymbol, history: history, snapshot: snapshot, height: 160,
-                            stale: model.isStale)
+                            symbol: position.marketSymbol, history: history, snapshot: snapshot,
+                            stale: isStale)
+                    } else {
+                        ChartWait(failed: chart.status == .failed) { model.showChart(position.marketSymbol) }
                     }
+                    Divider().overlay(Color.borderSubtle)
                     figures(snapshot, market: market)
-                    autoClose(position)
+                    Divider().overlay(Color.borderSubtle)
+                    autoClose(snapshot)
                     recent(position)
                 }
                 .padding(.horizontal, Spacing.s16)
@@ -143,7 +150,7 @@ struct PositionDetailView: View {
             .bannerScrollSpace()
             actionBar
         }
-        .background(Color.bgCanvas.ignoresSafeArea())
+        .glowBackground()
         .toolbar(.hidden, for: .navigationBar)
         .sheet(item: $sheet) { sheet in sheetContent(sheet, snapshot: snapshot, market: market) }
     }
@@ -154,7 +161,7 @@ struct PositionDetailView: View {
         switch sheet {
         case .close:
             CloseSheet(
-                snapshot: snapshot,
+                latest: snapshot,
                 confirm: { share in
                     model.close(positionID: positionID, share: share)
                     self.sheet = nil
@@ -167,6 +174,7 @@ struct PositionDetailView: View {
             AddMarginSheet(
                 position: position,
                 markPrice: market.markPrice,
+                rules: market.rules,
                 available: model.account.available,
                 confirm: { amount in model.addMargin(positionID: positionID, amount: amount, announce: false) },
                 cancel: { self.sheet = nil },
@@ -184,7 +192,9 @@ struct PositionDetailView: View {
                     entryPrice: position.entryPrice,
                     margin: position.margin
                 ),
-                current: position.autoClose
+                current: position.autoClose,
+                points: model.chart(position.marketSymbol).history?.drawn(in: .oneDay, now: .now) ?? [],
+                isDanger: snapshot.assessment.state == .danger
             ) { set in
                 if let set { model.setAutoClose(set, positionID: positionID) }
                 self.sheet = nil
@@ -195,7 +205,8 @@ struct PositionDetailView: View {
     private func header(_ position: Position) -> some View {
         ZStack {
             HStack(spacing: Spacing.s8) {
-                VStack(spacing: 0) {
+                CoinMark(ticker: base(position.marketSymbol), size: 24)
+                VStack(alignment: .leading, spacing: 0) {
                     Text(base(position.marketSymbol)).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
                     Text(
                         "\(position.direction == .long ? "Long" : "Short") "
@@ -204,7 +215,6 @@ struct PositionDetailView: View {
                     .textStyle(.wideCaption)
                     .foregroundStyle(Color.textSecondaryStrong)
                 }
-                CoinMark(ticker: base(position.marketSymbol), size: 32)
             }
             .accessibilityElement(children: .combine)
             .accessibilityAddTraits(.isHeader)
@@ -218,14 +228,25 @@ struct PositionDetailView: View {
 
     private func pnl(_ snapshot: PositionSnapshot) -> some View {
         let pnl = snapshot.unrealisedPnL.cents
-        return VStack(spacing: Spacing.s4) {
-            Text("Unrealised PnL, before fees").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-            HStack(spacing: Spacing.s8) {
-                Text(NumberFormat.signedDollars(pnl)).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-                ChangeChip(text: NumberFormat.signedPercent(snapshot.returnOnMargin), isGain: pnl == 0 ? nil : pnl > 0)
+        let label = Text("Unrealised PnL").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
+            .accessibilityLabel("Unrealised PnL, before fees")
+        let result = HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            Text(NumberFormat.signedDollars(pnl)).textStyle(.wideBanner).monospacedDigit()
+            Text(NumberFormat.signedPercent(snapshot.returnOnMargin)).textStyle(.wideChange)
+        }
+        .foregroundStyle(pnl == 0 ? Color.textSecondary : (pnl > 0 ? Color.textGain : Color.textLoss))
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline) {
+                label
+                Spacer(minLength: Spacing.s8)
+                result
+            }
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                label
+                result
             }
         }
-        .frame(maxWidth: .infinity)
+        .frame(maxWidth: .infinity, alignment: .leading)
         .accessibilityElement(children: .combine)
     }
 
@@ -240,14 +261,17 @@ struct PositionDetailView: View {
             FigureRow(label: "Mark price", value: NumberFormat.price(market.markPrice))
             FigureRow(
                 label: "Liquidation price",
-                value: NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+                value: NumberFormat.liquidationRow(snapshot.liquidationPrice, direction: position.direction)
             )
-            FigureRow(label: "Leverage", value: NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
+            if let funding = market.fundingRatePerHour {
+                FigureRow(label: "Funding", value: NumberFormat.fundingPercent(funding) + " per hour")
+            }
         }
     }
 
-    private func autoClose(_ position: Position) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
+    private func autoClose(_ snapshot: PositionSnapshot) -> some View {
+        let position = snapshot.position
+        return VStack(alignment: .leading, spacing: Spacing.s12) {
             HStack {
                 Text("Auto close").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
                     .accessibilityAddTraits(.isHeader)
@@ -258,130 +282,44 @@ struct PositionDetailView: View {
                     Text(position.autoClose.isEmpty ? "Set" : "Edit").textStyle(.brandLink)
                         .foregroundStyle(Color.brandAccentSoft).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .disabled(model.pendingWrite(onPosition: position.id) != nil)
                 .accessibilityIdentifier("position.autoClose")
             }
             if let tp = position.autoClose.takeProfit {
-                FigureRow(label: "Take profit", value: NumberFormat.price(tp))
+                FigureRow(label: "Take profit", value: autoCloseValue(tp, snapshot))
             }
             if let sl = position.autoClose.stopLoss {
-                FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
+                FigureRow(label: "Stop loss", value: autoCloseValue(sl, snapshot))
             }
             if position.autoClose.isEmpty {
-                Text("No take profit or stop loss.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+                Text("No take profit or stop loss.").textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondaryStrong)
             }
         }
     }
 
-    private func recent(_ position: Position) -> some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
-            ForEach(model.account.activity(positionID: position.id)) { HistoryRowView(entry: $0) }
-        }
-    }
-}
-
-/// The distance reading of an open position, for its card.
-struct PositionReading {
-    let distanceText: String
-    let liquidationText: String
-    let state: RiskState
-    let reasonText: String?
-    let meter: MeterPosition
-
-    init(snapshot: PositionSnapshot) {
-        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
-        liquidationText =
-            "Liquidation at "
-            + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: snapshot.position.direction)
-        state = snapshot.assessment.state
-        // The threshold is said once: when the label already carries it, the distance reason is dropped.
-        let labelSaysIt = snapshot.assessment.label?.contains("% to liquidation") ?? false
-        reasonText =
-            switch snapshot.assessment.reason {
-            case nil: nil
-            case .distanceUnder5?: labelSaysIt ? nil : "Under 5% from liquidation."
-            case .distanceUnder2?: labelSaysIt ? nil : "Under 2% from liquidation."
-            case .bufferUnder50?: "It has lost more than half of what it can lose before liquidation."
-            case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
-            }
-        meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
-        stateWord = snapshot.assessment.label ?? "Safe"
+    /// `$200.62 (+50%)`: the return on the margin of now, as the percent beside the result.
+    private func autoCloseValue(_ price: Decimal, _ snapshot: PositionSnapshot) -> String {
+        let position = snapshot.position
+        let basis = AutoCloseBasis(
+            direction: position.direction, referencePrice: snapshot.markPrice, leverage: position.leverage,
+            liquidationPrice: snapshot.liquidationPrice, size: position.size, entryPrice: position.entryPrice,
+            margin: position.margin)
+        let ret = AutoCloseForm.returnText(AutoCloseForm.returnOnMargin(atPrice: price, basis))
+        return "\(NumberFormat.price(price)) (\(ret.replacingOccurrences(of: ".00", with: "")))"
     }
 
-    /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
-    let stateWord: String
-}
-
-/// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
-struct PositionDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: PositionReading
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                DistanceFigure(text: reading.distanceText, state: reading.state, size: .display)
-                Text("to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
-            }
-            HStack(spacing: Spacing.s8) {
-                if reading.state == .danger {
-                    Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                }
-                Text(reading.stateWord).textStyle(.bodyStrong)
-            }
-            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
-            if let reason = reading.reasonText {
-                Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            MeterLine(fraction: reading.meter.fraction, state: reading.state).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("position.card")
-    }
-}
-
-/// How a position ended: Liquidated (the margin lost, nothing else), or Closed by take profit or stop loss.
-struct ClosedSummaryView: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let summary: ClosedSummary
-
-    var body: some View {
-        let liquidated = summary.kind == .liquidated
-        VStack(spacing: Spacing.s8) {
-            Image(systemName: liquidated ? "exclamationmark.triangle.fill" : "checkmark")
-                .font(.system(size: 22, weight: .medium))
-                .foregroundStyle(liquidated ? dangerColor : Color.brandAccentSoft)
-                .frame(width: 52, height: 52)
-                .background(Color.surfaceTintStrongOpaque, in: Circle())
-                .padding(.bottom, Spacing.s8)
-                .accessibilityHidden(true)
-            Text(summary.title)
-                .textStyle(.brandButton)
-                .foregroundStyle(liquidated ? dangerColor : Color.textPrimary)
-                .accessibilityAddTraits(.isHeader)
-            if !liquidated && summary.kind != .closed {
-                Text("At \(NumberFormat.price(summary.price))").textStyle(.wideCaption).foregroundStyle(
-                    Color.textSecondary)
-            }
-            Text(summary.body)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: 300)
-            if liquidated {
-                Text("Result").textStyle(.wideCaption).foregroundStyle(Color.textSecondary).padding(.top, Spacing.s16)
-                Text(NumberFormat.signedDollars(summary.result)).textStyle(.wideBanner).foregroundStyle(Color.textLoss)
+    @ViewBuilder private func recent(_ position: Position) -> some View {
+        // Only this position's events, by position id, newest first (flows.md §5 J v2.4).
+        let activity = model.account.activity(positionID: position.id)
+        if !activity.isEmpty {
+            Divider().overlay(Color.borderSubtle)
+            VStack(alignment: .leading, spacing: Spacing.s12) {
+                Text("Recent activity").textStyle(.wideSection).foregroundStyle(Color.textPrimary)
+                    .accessibilityAddTraits(.isHeader)
+                VStack(spacing: Spacing.s16) { ForEach(activity) { HistoryRowView(entry: $0) } }
             }
         }
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("position.closed")
     }
 }

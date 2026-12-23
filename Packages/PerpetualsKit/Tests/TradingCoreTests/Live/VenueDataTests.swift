@@ -82,7 +82,7 @@ final class VenueDataTests: XCTestCase {
                 as? [String: Any]
         )
         let request = try XCTUnwrap(day["req"] as? [String: Any])
-        XCTAssertEqual(request["interval"] as? String, "15m")
+        XCTAssertEqual(request["interval"] as? String, "5m")
         XCTAssertEqual((request["startTime"] as? NSNumber)?.int64Value, 0)
         XCTAssertEqual(
             HyperliquidAPI.subscribeMessage(coin: "SOL"),

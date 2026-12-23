@@ -41,10 +41,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         // The sheet shows the Added result with the room coming back.
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$50.00 added. Liquidation now $0.2060.")
+        XCTAssertEqual(result.label, "Margin added")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation")
-        XCTAssertTrue(
-            app.staticTexts["PnL in dollars stays the same. Return % now uses $250.00 of margin."].exists)
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
         keepScreenshot(named: "positions-add-margin-added-result")
@@ -59,8 +57,8 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["position.addMargin"].tap()
         app.buttons["addMargin.chip.Reach Safe"].tap()
         app.buttons["addMargin.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["addMargin.writeLine"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["addMargin.writeLine"].label, "Not added. Nothing was charged. Try again.")
+        XCTAssertTrue(app.staticTexts["addMargin.message"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["addMargin.message"].label, "Not added. Nothing was charged.")
         keepScreenshot(named: "positions-add-margin-rejected")
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
@@ -106,7 +104,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have a SOL long. This opens a second position.")
+        XCTAssertEqual(notice.label, "This opens a second SOL long.")
         keepScreenshot(named: "trade-ticket-second-position")
     }
 
@@ -151,14 +149,14 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertEqual(
             card.label, "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087.")
-        XCTAssertTrue(element(containing: "Danger \u{2192} Caution \u{00B7} under 5%", in: app).exists)
+        XCTAssertTrue(element(containing: "10X \u{2192} 8.8X", in: app).exists)
         XCTAssertFalse(app.staticTexts["addMargin.safeRule"].exists)
         XCTAssertTrue(app.buttons["addMargin.confirm"].isHittable)
         keepScreenshot(named: "position-add-margin-leave-danger")
         app.buttons["addMargin.confirm"].tap()
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$27.00 added. Liquidation now $0.2087.")
+        XCTAssertEqual(result.label, "Margin added")
         XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 2.9% to liquidation")
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
@@ -229,11 +227,12 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["review.confirm"].tap()
         XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
         app.buttons["result.done"].tap()
-        app.buttons["home.action.trade"].tap()
+        // Done leaves on Positions: the dock opens the next trade.
+        app.buttons["Trade"].firstMatch.tap()
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have 2 SOL longs. This opens another position.")
+        XCTAssertEqual(notice.label, "You have 2 SOL longs. This opens another.")
         keepScreenshot(named: "trade-ticket-third-position")
     }
 
@@ -247,7 +246,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         for digit in "300" { app.buttons["addMargin.key.\(digit)"].tap() }
         let message = app.staticTexts["addMargin.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.label, "You can add up to $280.00. Margin cannot be more than the $350.00 size.")
+        XCTAssertEqual(message.label, "You can add up to $280.00.")
         XCTAssertFalse(app.buttons["addMargin.confirm"].isEnabled)
         keepScreenshot(named: "position-add-margin-above-size")
     }

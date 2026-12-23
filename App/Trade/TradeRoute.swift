@@ -4,7 +4,8 @@ import TradingCore
 enum TradeRoute: Hashable {
     case market(String)
     case ticket(String, Direction)
-    case position(String)
-    /// P2 Pending order, by the write's client order ID.
-    case pending(String)
+    /// With its Add margin sheet up when that is what was asked for.
+    case position(String, addsMargin: Bool = false)
+    /// An order that is being checked, or a limit that waits.
+    case order(OrderDetailView.Order)
 }

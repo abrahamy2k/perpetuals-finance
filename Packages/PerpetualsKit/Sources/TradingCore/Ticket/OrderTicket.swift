@@ -102,11 +102,39 @@ public struct OrderPreview: Hashable, Sendable {
 
     /// - Parameter amount: the typed amount, read as margin or size by the ticket's `amountMode`.
     public init(ticket: OrderTicket, amount: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
-        let entryPrice = ticket.referencePrice
         let (margin, size) = ticket.marginAndSize(for: amount)
-        let direction = ticket.direction
+        self.init(
+            Sent(
+                marketSymbol: ticket.market.symbol, direction: ticket.direction, kind: ticket.kind,
+                leverage: ticket.leverage, margin: margin, size: size, autoClose: ticket.autoClose),
+            at: ticket.referencePrice, rules: rules, riskRule: riskRule)
+    }
+
+    /// A resting limit order, with the margin and the size it was placed with.
+    public init(order: LimitOrder, rules: TradingRules) {
+        self.init(
+            Sent(
+                marketSymbol: order.marketSymbol, direction: order.direction, kind: .limit(price: order.limitPrice),
+                leverage: order.leverage, margin: order.margin, size: order.size, autoClose: order.autoClose),
+            at: order.limitPrice, rules: rules, riskRule: .standard)
+    }
+
+    /// What was sent, whatever price it opens at.
+    private struct Sent {
+        let marketSymbol: String
+        let direction: Direction
+        let kind: OrderKind
+        let leverage: Int
+        let margin: Decimal
+        let size: Decimal
+        let autoClose: AutoClose
+    }
+
+    private init(_ sent: Sent, at entryPrice: Decimal, rules: TradingRules, riskRule: RiskRule) {
+        let direction = sent.direction
+        let size = sent.size
         let liquidationPrice = rules.liquidationPrice(
-            direction: direction, entryPrice: entryPrice, margin: margin, size: size
+            direction: direction, entryPrice: entryPrice, margin: sent.margin, size: size
         )
         let distance = TradingMath.distanceToLiquidation(
             direction: direction, markPrice: entryPrice, liquidationPrice: liquidationPrice
@@ -128,11 +156,11 @@ public struct OrderPreview: Hashable, Sendable {
             }
         }
 
-        self.marketSymbol = ticket.market.symbol
+        self.marketSymbol = sent.marketSymbol
         self.direction = direction
-        self.kind = ticket.kind
-        self.margin = margin
-        self.leverage = ticket.leverage
+        self.kind = sent.kind
+        self.margin = sent.margin
+        self.leverage = sent.leverage
         self.size = size
         self.quantity = TradingMath.quantity(size: size, price: entryPrice)
         self.entryPrice = entryPrice
@@ -141,9 +169,26 @@ public struct OrderPreview: Hashable, Sendable {
         self.assessment = assessment
         self.highLeverageNotice = assessment.state != .safe
         self.fee = TradingMath.fee(notional: size, rate: rules.feeRate)
-        self.autoClose = ticket.autoClose
-        self.takeProfitResult = result(at: ticket.autoClose.takeProfit)
-        self.stopLossResult = result(at: ticket.autoClose.stopLoss)
+        self.autoClose = sent.autoClose
+        self.takeProfitResult = result(at: sent.autoClose.takeProfit)
+        self.stopLossResult = result(at: sent.autoClose.stopLoss)
+    }
+
+    /// What the venue does with a market order at the price its answer finds: it opens at that price, better or worse,
+    /// with the margin and the size that were sent. Nil when the price has gone past the limit the order carries, or
+    /// past one of its auto close prices: it does not open. A limit order rests at its own price.
+    public func filled(at marketPrice: Decimal, limitPrice: Decimal, rules: TradingRules) -> OrderPreview? {
+        if case .limit = kind { return self }
+        guard direction == .long ? marketPrice <= limitPrice : marketPrice >= limitPrice else { return nil }
+        let sent = Sent(
+            marketSymbol: marketSymbol, direction: direction, kind: kind, leverage: leverage, margin: margin,
+            size: size, autoClose: autoClose)
+        let opened = OrderPreview(sent, at: marketPrice, rules: rules, riskRule: .standard)
+        let issues = TicketValidator.autoCloseIssues(
+            AutoCloseCheck(
+                direction: direction, referencePrice: marketPrice, liquidationPrice: opened.liquidationPrice,
+                autoClose: autoClose))
+        return issues.isEmpty ? opened : nil
     }
 
     public var order: Order {

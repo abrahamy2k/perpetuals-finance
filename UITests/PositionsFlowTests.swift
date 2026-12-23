@@ -16,7 +16,7 @@ final class PositionsFlowTests: XCTestCase {
         app.buttons["position.close"].tap()
         let confirm = app.buttons["close.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertEqual(confirm.label, "Close 50% \u{00B7} about +$4.24 after fees")
+        XCTAssertEqual(confirm.label, "Close 50%")
         keepScreenshot(named: "positions-3-close-50")
         confirm.tap()
         XCTAssertTrue(element(containing: "$35.00", in: app).waitForExistence(timeout: 5))
@@ -52,9 +52,13 @@ final class PositionsFlowTests: XCTestCase {
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
-        XCTAssertEqual(app.buttons["result.view"].label, "View order")
-        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        // Its row opens what it would be.
+        app.buttons["positions.order"].tap()
+        XCTAssertTrue(app.buttons["order.cancel"].waitForExistence(timeout: 5))
+        keepScreenshot(named: "positions-order-detail")
+        app.buttons["Back"].firstMatch.tap()
         let cancel = app.buttons["positions.order.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-with-orders")

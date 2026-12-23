@@ -28,7 +28,7 @@ final class TradeFlowTests: XCTestCase {
 
         app.buttons["leverage.chip.Max"].tap()
         XCTAssertTrue(app.staticTexts["25X"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        XCTAssertTrue(cautionCard(in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-6-leverage-25x-caution")
 
         app.buttons["leverage.done"].tap()
@@ -51,7 +51,7 @@ final class TradeFlowTests: XCTestCase {
         let safeDone = done.frame.minY
         let safeCard = card.frame.height
         app.buttons["leverage.chip.Max"].tap()
-        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        XCTAssertTrue(cautionCard(in: app).waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertEqual(ruler.frame.minY, safeRuler, accuracy: 0.5)
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
@@ -64,8 +64,9 @@ final class TradeFlowTests: XCTestCase {
         let chips = app.buttons["leverage.chip.Min"]
         let scale = ruler.frame.height / 132
         let frames = "scale \(scale) size \(size.frame) ruler \(ruler.frame) chips \(chips.frame) done \(done.frame)"
-        // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16.
-        XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 152, accuracy: 1, frames)
+        // Size line to chips is value-to-ruler 4 + ruler 132 + 16, plus the 2 pt its 20 pt line leaves under the
+        // glyphs, which the accessibility frame does not count.
+        XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 154, accuracy: 1, frames)
         // Chips 44, 16, then Done 8 pt lower: Done's top is 68 under the chips' top, and its bottom sits 8 pt
         // above the sheet's bottom content edge (Figma at 874: chips 716, Done 784).
         XCTAssertEqual((done.frame.minY - chips.frame.minY) / scale, 68, accuracy: 1, frames)
@@ -89,6 +90,8 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertGreaterThan(app.buttons["result.done"].frame.minY, app.windows.firstMatch.frame.maxY - 140)
         keepScreenshot(named: "trade-9-result")
         app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["Home"].waitForExistence(timeout: 5))
+        app.buttons["Home"].tap()
         // $2,291.75 less the $0.18 fee: margin moves into the position, so equity drops by the fee only.
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.57"].waitForExistence(timeout: 5))
     }
@@ -112,7 +115,7 @@ final class TradeFlowTests: XCTestCase {
         let app = launch()
         openSOLTicket(in: app)
         app.buttons["ticket.kind.Limit"].tap()
-        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $187.01"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Opens if SOL reaches $186.07"].waitForExistence(timeout: 5))
         // The prefill is selected: the first key replaces it.
         type("180", in: app)
         XCTAssertTrue(app.staticTexts["Opens if SOL reaches $180.00"].waitForExistence(timeout: 5))
@@ -126,7 +129,7 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         XCTAssertEqual(app.buttons["review.confirm"].label, "Place limit long \u{00B7} $70")
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "trade-result-limit")
     }
@@ -142,10 +145,10 @@ final class TradeFlowTests: XCTestCase {
         type("70", in: app)
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 20))
-        XCTAssertTrue(app.buttons["result.view"].waitUntilSettled())
-        XCTAssertEqual(app.buttons["result.view"].label, "View order")
-        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 20))
+        XCTAssertFalse(app.buttons["result.view"].exists)
+        XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
+        app.buttons["result.done"].tap()
         let cancel = app.buttons.matching(identifier: "positions.order.cancel")
         XCTAssertTrue(cancel.firstMatch.waitForExistence(timeout: 5))
         XCTAssertEqual(cancel.count, 1)
@@ -158,16 +161,23 @@ final class TradeFlowTests: XCTestCase {
         type("70", in: app)
         app.switches["ticket.autoClose"].tap()
         XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
+        keepScreenshot(named: "trade-autoclose-empty")
         app.buttons["+50%"].tap()
-        XCTAssertTrue(app.staticTexts["Gain $35.00 before fees"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["+50% \u{00B7} +$35.00 before fees"].waitForExistence(timeout: 5))
         app.buttons["autoClose.sl.price"].tap()
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["autoClose.set"].isEnabled)
-        // The error takes three lines: the fields scroll and the keypad's last row stays whole on screen.
+        XCTAssertTrue(app.staticTexts["Set it below the current price, $187.01."].exists)
+        // The sheet grows by the error line and the keypad's last row stays whole on screen.
         XCTAssertLessThan(app.buttons["autoClose.key.0"].frame.maxY, app.windows.firstMatch.frame.maxY)
         keepScreenshot(named: "trade-autoclose-error")
+        for _ in 0..<3 { app.buttons["autoClose.key.delete"].tap() }
+        for digit in "146" { app.buttons["autoClose.key.\(digit)"].tap() }
+        XCTAssertTrue(app.staticTexts["Set it above $150.55, where it is liquidated."].waitForExistence(timeout: 5))
+        keepScreenshot(named: "trade-autoclose-liquidated")
         app.buttons["\u{2212}25%"].tap()
-        XCTAssertTrue(app.staticTexts["Lose $17.50 before fees"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["\u{2212}25% \u{00B7} \u{2212}$17.50 before fees"].waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-autoclose-filled")
         app.buttons["autoClose.set"].tap()
         XCTAssertTrue(app.buttons["TP $205.71 \u{00B7} SL $177.66"].waitForExistence(timeout: 5))
@@ -177,7 +187,7 @@ final class TradeFlowTests: XCTestCase {
     @MainActor
     func testBTCFromThePlusReachesDanger() {
         let app = launch()
-        app.buttons["New trade"].tap()
+        app.buttons["Trade"].firstMatch.tap()
         let search = app.textFields["picker.search"]
         XCTAssertTrue(search.waitForExistence(timeout: 5))
         search.tap()
@@ -200,7 +210,7 @@ final class TradeFlowTests: XCTestCase {
         type("2500", in: app)
         let note = app.descendants(matching: .any)["ticket.note"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        XCTAssertTrue(note.label.contains("You have $1,950.14 available. Add funds or lower the amount."))
+        XCTAssertTrue(note.label.contains("You have $1,950.14 available."))
         // Add funds takes Review's place, once.
         XCTAssertEqual(app.buttons.matching(identifier: "ticket.addFunds").count, 1)
         XCTAssertFalse(app.buttons["ticket.review"].exists)
@@ -217,8 +227,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertTrue(
             note.label.contains(
-                "You have $1,950.14 available. This order needs $1,954.88 with its fee. "
-                    + "Add funds or lower the amount."))
+                "You have $1,950.14 available. This order needs $1,954.88 with its fee."))
         XCTAssertTrue(app.buttons["ticket.addFunds"].isEnabled)
         XCTAssertFalse(app.buttons["ticket.review"].exists)
         keepScreenshot(named: "trade-ticket-fee-above-available")
@@ -276,6 +285,13 @@ final class TradeFlowTests: XCTestCase {
     @MainActor
     private func type(_ digits: String, in app: XCUIApplication) {
         for digit in digits { app.buttons[String(digit)].tap() }
+    }
+
+    @MainActor
+    private func cautionCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "leverage.card", "Caution"))
+            .firstMatch
     }
 
     @MainActor

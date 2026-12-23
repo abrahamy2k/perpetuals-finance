@@ -10,9 +10,12 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
     public let size: Decimal
     public let limitPrice: Decimal
     public let autoClose: AutoClose
+    /// What it would open at its price.
+    public let preview: OrderPreview
 
     public init(preview: OrderPreview, id: String) {
         self.id = id
+        self.preview = preview
         marketSymbol = preview.marketSymbol
         direction = preview.direction
         leverage = preview.leverage
@@ -27,9 +30,9 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
         "Limit \(direction.rawValue) \u{00B7} \(marketSymbol) \(leverage)X"
     }
 
-    /// `Opens at $180.00 · Margin $70.00`.
+    /// `At $180.00 · Margin $70.00`.
     public var detail: String {
-        "Opens at \(NumberFormat.price(limitPrice)) \u{00B7} Margin \(NumberFormat.dollars(margin))"
+        "At \(NumberFormat.price(limitPrice)) \u{00B7} Margin \(NumberFormat.dollars(margin))"
     }
 }
 
@@ -37,7 +40,7 @@ public struct LimitOrder: Identifiable, Hashable, Sendable {
 /// Every balance moves in cents. Simulated funds: nothing leaves the device.
 public struct DemoAccount: Hashable, Sendable {
     public internal(set) var available: Decimal
-    public private(set) var positions: [Position]
+    public internal(set) var positions: [Position]
     public private(set) var orders: [LimitOrder]
     /// Writes whose outcome is unknown, held until they resolve (flows.md §6 v2.5).
     public internal(set) var pending: [PendingWrite] = []
@@ -123,10 +126,11 @@ public struct DemoAccount: Hashable, Sendable {
         symbol: String?,
         amount: Decimal,
         positionID: String? = nil,
-        cash: CashMove? = nil
+        cash: CashMove? = nil,
+        at: Date = Date()
     ) {
         let entry = ActivityEntry(
-            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: Date(),
+            id: nextID("activity"), kind: kind, marketSymbol: symbol, amount: amount, at: at,
             positionID: positionID,
             cashMove: cash
         )
@@ -274,18 +278,48 @@ public struct DemoAccount: Hashable, Sendable {
         return true
     }
 
-    /// What happened on new marks: filled limit orders and triggered positions.
-    public struct Events: Hashable, Sendable {
-        public var filled: [String] = []
-        public var triggered: [String] = []
-        public var isEmpty: Bool { filled.isEmpty && triggered.isEmpty }
+    /// A limit the price reached: the position it opened, or none when its fee did not fit and it was cancelled.
+    public struct LimitResult: Hashable, Sendable {
+        public let orderID: String
+        public let preview: OrderPreview
+        public let positionID: String?
+
+        private var name: String {
+            "\(DemoAccount.base(preview.marketSymbol)) limit \(preview.direction.rawValue)"
+        }
+
+        public var text: String {
+            guard positionID == nil else { return "\(name) filled at \(NumberFormat.price(preview.entryPrice))." }
+            return "\(name) cancelled. Not enough available for its \(NumberFormat.dollars(preview.fee.cents)) fee. "
+                + "\(NumberFormat.dollars(preview.margin)) back to available."
+        }
     }
 
-    /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then),
-    /// then each position checks liquidation first, then its stop loss and take profit.
+    /// What happened on new marks: filled limit orders and triggered positions.
+    public struct Events: Hashable, Sendable {
+        /// The orders that opened a position.
+        public var filled: [String] { limits.filter { $0.positionID != nil }.map(\.orderID) }
+
+        public var triggered: [String] = []
+        /// What became of each limit the price reached, in order.
+        public var limits: [LimitResult] = []
+        public var isEmpty: Bool { limits.isEmpty && triggered.isEmpty }
+    }
+
+    /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then,
+    /// or it is cancelled when the fee does not fit), then
+    /// each position checks liquidation first, then its stop loss and take profit.
     @discardableResult
     public mutating func process(
         marks: [String: Decimal], rules: TradingRules = DemoData.rules, fillIDs: [String] = []
+    ) -> Events {
+        process(marks: marks, fillIDs: fillIDs) { _ in rules }
+    }
+
+    /// The same, each market under its own rules.
+    @discardableResult
+    public mutating func process(
+        marks: [String: Decimal], fillIDs: [String] = [], rulesFor: (String) -> TradingRules
     ) -> Events {
         var events = Events()
         var fillIDs = fillIDs
@@ -293,21 +327,22 @@ public struct DemoAccount: Hashable, Sendable {
             guard let mark = marks[order.marketSymbol] else { continue }
             let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
             guard reached else { continue }
+            let preview = OrderPreview(order: order, rules: rulesFor(order.marketSymbol))
+            // One by one, each against its fee: the margin of one that is cancelled can pay the next.
+            guard preview.fee.cents <= available else {
+                cancel(orderID: order.id)
+                pending.removeAll { if case .cancel(let asked) = $0.kind { asked.id == order.id } else { false } }
+                events.limits.append(LimitResult(orderID: order.id, preview: preview, positionID: nil))
+                continue
+            }
             orders.removeAll { $0.id == order.id }
             available += order.margin
-            let market = Market(
-                symbol: order.marketSymbol, baseAsset: order.marketSymbol.replacingOccurrences(of: "-USD", with: ""),
-                name: order.marketSymbol, price: order.limitPrice, change24h: 0, maxLeverage: order.leverage
-            )
-            let ticket = OrderTicket(
-                market: market, direction: order.direction, kind: .limit(price: order.limitPrice),
-                leverage: order.leverage, autoClose: order.autoClose
-            )
             let id = fillIDs.isEmpty ? nil : fillIDs.removeFirst()
-            open(OrderPreview(ticket: ticket, amount: order.margin, rules: rules), id: id, fromLimit: true)
-            events.filled.append(order.id)
+            let position = open(preview, id: id, fromLimit: true)
+            events.limits.append(LimitResult(orderID: order.id, preview: preview, positionID: position.id))
         }
         for position in positions {
+            let rules = rulesFor(position.marketSymbol)
             guard let mark = marks[position.marketSymbol],
                 let trigger = Trigger.check(position, mark: mark, rules: rules)
             else { continue }
