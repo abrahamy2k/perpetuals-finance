@@ -184,9 +184,9 @@ struct RootView: View {
     }
 
     @ViewBuilder private var banners: some View {
-        if let event = model.eventBanner, !stage.isCovered {
+        if let event = model.eventBanner, !stage.isBusy {
             EventBannerView(
-                event: event, open: { openEvent(event) }, dismiss: model.dismissEvent,
+                event: event, open: { openEvent(event) }, dismiss: { model.dismissEvent(event) },
                 isNews: { stage.isNews(event.id) }
             )
             .id(event.id)
@@ -347,7 +347,7 @@ extension RootView {
 
     /// A tap on an event: it is seen, and it opens its position if it has one.
     private func openEvent(_ event: AccountEvent) {
-        if case .away(let away) = event { model.markSeen(away.id) } else { model.dismissEvent() }
+        if case .away(let away) = event { model.markSeen(away.id) } else { model.dismissEvent(event) }
         if let id = event.positionID { path.append(.position(id)) }
     }
 

@@ -124,8 +124,19 @@ final class HomeModel {
         HomeSlot.choose(line: overview.safetyLine, unseen: awayEvents.filter { $0.isUnseen(now: Date()) })
     }
 
-    func dismissEvent() {
-        events.dismissCurrent()
+    /// A sheet or a result covers the screen, and with it Home's own line: an event is told over it.
+    var isCovered = false {
+        didSet {
+            // Uncovered on Home, its line tells what ended.
+            guard oldValue, !isCovered, isOnHome else { return }
+            events.removeAway(nil)
+            showQueuedBanner()
+        }
+    }
+
+    /// Put away, not read: Home's line keeps it until View.
+    func dismissEvent(_ event: AccountEvent) {
+        events.dismiss(event.id)
         showQueuedBanner()
     }
 
@@ -152,7 +163,7 @@ final class HomeModel {
                 continue
             }
             awayEvents.append(event)
-            if !isOnHome && visiblePositionID != id {
+            if !isOnHome || isCovered, visiblePositionID != id {
                 tell(.away(event))
             }
         }

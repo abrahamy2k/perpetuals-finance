@@ -1,8 +1,8 @@
 import Foundation
 
 /// Where an event is told. Over the tabs it has its place at the bottom. While a sheet or a result covers them it is
-/// told over it, at the top of the screen, as long as it hides neither a title nor a button, and it waits while
-/// something is being sent.
+/// told over it, at the top of the screen, as long as it hides neither a title nor a button. A liquidation does not
+/// wait for room: it may cover the title. All wait while something is being sent or an opening is drawn.
 public struct EventPlaces: Hashable, Sendable {
     /// What covers the tabs.
     public enum Cover: Hashable, Sendable {
@@ -22,6 +22,9 @@ public struct EventPlaces: Hashable, Sendable {
     public static let gap: Double = 8
     /// A sheet that is not full height may float this far from the bottom.
     static let float: Double = 8
+
+    /// The most a sheet gives, so its buttons stay on screen.
+    static let mostRoom: Double = 88
 
     private var entries: [Entry] = []
 
@@ -43,21 +46,37 @@ public struct EventPlaces: Hashable, Sendable {
 
     public mutating func remove(_ id: String) { entries.removeAll { $0.id == id } }
 
-    /// Whether an event that ends this far down may be told now, over what covers the tabs.
-    public func isTold(endingAt bottom: Double, screenHeight: Double) -> Bool {
-        guard let front = entries.last, bottom > 0, screenHeight > 0, !entries.contains(where: \.isBusy) else {
-            return false
-        }
-        if case .sheet(_, makesRoom: true) = front.cover { return true }
-        return top(front.cover, screenHeight) >= bottom + Self.gap
+    /// How an event is told now over what covers the tabs.
+    public enum Telling: Hashable, Sendable {
+        case waits
+        case whole
+        /// With no room for it: small, over the title until it is dismissed.
+        case tight
     }
 
-    /// How far the content of a sheet moves down for an event told over it.
+    /// - Parameters:
+    ///   - bottom: how far down the event ends when it is told whole.
+    ///   - cannotWait: a liquidation finds a place where any other event would wait for room.
+    public func telling(endingAt bottom: Double, screenHeight: Double, cannotWait: Bool) -> Telling {
+        guard let front = entries.last, bottom > 0, screenHeight > 0, !entries.contains(where: \.isBusy) else {
+            return .waits
+        }
+        let missing = missing(for: front.cover, bottom, screenHeight)
+        if missing <= 0 { return .whole }
+        if case .sheet(_, makesRoom: true) = front.cover, missing <= Self.mostRoom { return .whole }
+        return cannotWait ? .tight : .waits
+    }
+
+    /// How far the content of a sheet moves down for an event told whole over it.
     public func room(for id: String, endingAt bottom: Double, screenHeight: Double) -> Double {
         guard let front = entries.last, front.id == id, case .sheet(_, makesRoom: true) = front.cover,
-            isTold(endingAt: bottom, screenHeight: screenHeight)
+            telling(endingAt: bottom, screenHeight: screenHeight, cannotWait: false) == .whole
         else { return 0 }
-        return max(0, bottom + Self.gap - top(front.cover, screenHeight))
+        return max(0, missing(for: front.cover, bottom, screenHeight))
+    }
+
+    private func missing(for cover: Cover, _ bottom: Double, _ screenHeight: Double) -> Double {
+        bottom + Self.gap - top(cover, screenHeight)
     }
 
     private func top(_ cover: Cover, _ screenHeight: Double) -> Double {

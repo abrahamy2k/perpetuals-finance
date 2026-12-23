@@ -124,8 +124,8 @@ struct EventBannerView: View {
     /// Nothing over a sheet or a result: there a tap only dismisses it.
     var open: (() -> Void)?
     let dismiss: () -> Void
-    /// False while it waits for its turn, laid out and unseen.
-    var isTold = true
+    /// Over the title of a sheet with no room above it: small enough to leave the figure under the title in sight.
+    var isTight = false
     /// VoiceOver says it once, at default priority, wherever it is told first.
     let isNews: () -> Bool
 
@@ -145,10 +145,10 @@ struct EventBannerView: View {
                     TablerIcon(name: event.positionID == nil ? "info-circle" : "circle-check")
                 }
             }
-            .textStyle(.bodyDefault)
+            .textStyle(isTight ? .wideCaption : .bodyDefault)
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s12)
+            .padding(.vertical, isTight ? Spacing.s8 : Spacing.s12)
             .frame(maxWidth: .infinity, alignment: .leading)
             .background(Color.bgSheet, in: Capsule())
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
@@ -160,9 +160,9 @@ struct EventBannerView: View {
         .accessibilityHint(event.positionID == nil || open == nil ? "Dismisses" : "Opens the position")
         .accessibilityAction(named: "Dismiss", dismiss)
         .accessibilityIdentifier("banner.event")
-        .onChange(of: isTold, initial: true) { _, told in
-            if told, isNews() { AccessibilityNotification.Announcement(event.text).post() }
-        }
+        .onAppear { if isNews() { AccessibilityNotification.Announcement(event.text).post() } }
+        // Beyond this it would reach the buttons under it.
+        .dynamicTypeSize(...(isTight ? DynamicTypeSize.accessibility3 : .accessibility5))
     }
 }
 

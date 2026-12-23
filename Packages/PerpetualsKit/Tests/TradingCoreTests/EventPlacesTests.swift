@@ -8,7 +8,13 @@ final class EventPlacesTests: XCTestCase {
     private let bottom = 122.0
 
     private func told(_ places: EventPlaces, on height: Double? = nil) -> Bool {
-        places.isTold(endingAt: bottom, screenHeight: height ?? screen)
+        telling(places, on: height, cannotWait: false) == .whole
+    }
+
+    private func telling(
+        _ places: EventPlaces, on height: Double? = nil, cannotWait: Bool = true
+    ) -> EventPlaces.Telling {
+        places.telling(endingAt: bottom, screenHeight: height ?? screen, cannotWait: cannotWait)
     }
 
     func testNothingCoversTheTabs() {
@@ -59,6 +65,33 @@ final class EventPlacesTests: XCTestCase {
         XCTAssertTrue(told(places))
         places.remove("b")
         XCTAssertFalse(told(places))
+    }
+
+    /// Text so large that the sheet would lose its buttons: it does not move, and the event waits.
+    func testASheetGivesNoMoreThanItCan() {
+        var places = EventPlaces()
+        places.set(.sheet(height: 804, makesRoom: true), isBusy: false, for: "a")
+        XCTAssertEqual(places.telling(endingAt: 142, screenHeight: screen, cannotWait: false), .whole)
+        XCTAssertEqual(places.telling(endingAt: 142.5, screenHeight: screen, cannotWait: false), .waits)
+        XCTAssertEqual(places.telling(endingAt: 142.5, screenHeight: screen, cannotWait: true), .tight)
+        XCTAssertEqual(places.room(for: "a", endingAt: 142.5, screenHeight: screen), 0)
+    }
+
+    /// A liquidation is told whole where there is room and small where there is none. It waits for an answer only.
+    func testALiquidationAlwaysFindsAPlace() {
+        var places = EventPlaces()
+        XCTAssertEqual(telling(places), .waits, "Nothing is covered: it has its usual place")
+        places.set(.sheet(height: 640, makesRoom: false), isBusy: false, for: "a")
+        XCTAssertEqual(telling(places), .whole)
+        XCTAssertEqual(telling(places, on: 667), .tight)
+        places.set(.sheet(height: 640, makesRoom: false), isBusy: true, for: "a")
+        XCTAssertEqual(telling(places, on: 667), .waits)
+        places.set(.screen(titleTop: 60), isBusy: false, for: "b")
+        XCTAssertEqual(telling(places), .waits)
+        places.remove("a")
+        XCTAssertEqual(telling(places), .tight)
+        places.set(.screen(titleTop: 60), isBusy: true, for: "b")
+        XCTAssertEqual(telling(places), .waits, "An opening being drawn")
     }
 
     func testAResultKeepsItsTitle() {

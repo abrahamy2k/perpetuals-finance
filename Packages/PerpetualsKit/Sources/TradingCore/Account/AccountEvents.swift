@@ -19,6 +19,11 @@ public enum AccountEvent: Identifiable, Hashable, Sendable {
         }
     }
 
+    public var isLiquidation: Bool {
+        if case .away(let event) = self { return event.kind == .liquidated }
+        return false
+    }
+
     /// Where a tap goes; `nil` for a limit that opened nothing.
     public var positionID: String? {
         switch self {
@@ -28,8 +33,8 @@ public enum AccountEvent: Identifiable, Hashable, Sendable {
     }
 }
 
-/// The events waiting to be told, one at a time in the order they happened. Each stays until it is seen, and none
-/// takes the place of another.
+/// The events waiting to be told, one at a time in the order they happened. Each stays until it is seen. A liquidation
+/// goes before the others, which come back after it.
 public struct EventQueue: Hashable, Sendable {
     private var waiting: [AccountEvent] = []
 
@@ -37,11 +42,13 @@ public struct EventQueue: Hashable, Sendable {
 
     public var current: AccountEvent? { waiting.first }
 
-    public mutating func add(_ event: AccountEvent) { waiting.append(event) }
-
-    public mutating func dismissCurrent() {
-        if !waiting.isEmpty { waiting.removeFirst() }
+    public mutating func add(_ event: AccountEvent) {
+        let place = event.isLiquidation ? waiting.firstIndex { !$0.isLiquidation } : nil
+        waiting.insert(event, at: place ?? waiting.endIndex)
     }
+
+    /// By name: another may have come to the front under the finger.
+    public mutating func dismiss(_ id: String) { waiting.removeAll { $0.id == id } }
 
     /// An ending seen somewhere else, or all of them, has nothing left to tell. Limits keep their place.
     public mutating func removeAway(_ positionID: String?) {

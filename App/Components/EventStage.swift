@@ -6,24 +6,49 @@ import TradingCore
 @MainActor
 @Observable
 final class EventStage {
-    fileprivate(set) var places = EventPlaces()
-    /// Where the event lies at the top of the screen, once it is laid out there.
+    private var places = EventPlaces()
+    /// From one sheet to its result there is a moment with nothing between them: no event is told in it.
+    private var isBetween = false
+    /// How far down the event ends when it is told whole, once it is laid out.
+    var wholeBottom: CGFloat = 0
+    /// Where the event on screen is.
     var strip = CGRect.zero
     var screenHeight: CGFloat = 0
-    @ObservationIgnored private var spoken: String?
+    @ObservationIgnored private var spoken: Set<String> = []
 
     var isCovered: Bool { places.isCovered }
-    var isTold: Bool { places.isTold(endingAt: strip.maxY, screenHeight: screenHeight) }
+    /// Covered, or uncovered a moment ago.
+    var isBusy: Bool { isCovered || isBetween }
 
-    fileprivate func room(for id: String) -> CGFloat {
-        places.room(for: id, endingAt: strip.maxY, screenHeight: screenHeight)
+    func telling(_ event: AccountEvent) -> EventPlaces.Telling {
+        places.telling(endingAt: wholeBottom, screenHeight: screenHeight, cannotWait: event.isLiquidation)
     }
 
     /// VoiceOver says an event once, wherever it is told first.
-    func isNews(_ id: String) -> Bool {
-        guard spoken != id else { return false }
-        spoken = id
-        return true
+    func isNews(_ id: String) -> Bool { spoken.insert(id).inserted }
+
+    /// The event is over, or nothing covers the tabs any more.
+    func clear() {
+        wholeBottom = 0
+        strip = .zero
+    }
+
+    fileprivate func room(for id: String) -> CGFloat {
+        places.room(for: id, endingAt: wholeBottom, screenHeight: screenHeight)
+    }
+
+    fileprivate func set(_ cover: EventPlaces.Cover, isBusy: Bool, for id: String) {
+        places.set(cover, isBusy: isBusy, for: id)
+    }
+
+    fileprivate func remove(_ id: String) {
+        places.remove(id)
+        guard !places.isCovered else { return }
+        isBetween = true
+        Task {
+            try? await Task.sleep(for: .milliseconds(600))
+            isBetween = false
+        }
     }
 }
 
@@ -57,11 +82,11 @@ private struct SheetCover: ViewModifier {
                 update()
             }
             .onChange(of: [isSending, makesRoom], initial: true) { _, _ in update() }
-            .onDisappear { stage?.places.remove(id) }
+            .onDisappear { stage?.remove(id) }
     }
 
     private func update() {
-        stage?.places.set(.sheet(height: height, makesRoom: makesRoom), isBusy: isSending || height == 0, for: id)
+        stage?.set(.sheet(height: height, makesRoom: makesRoom), isBusy: isSending || height == 0, for: id)
     }
 }
 
@@ -81,8 +106,8 @@ private struct TitleCover: ViewModifier {
                 update()
             }
             .onChange(of: waits, initial: true) { _, _ in update() }
-            .onDisappear { stage?.places.remove(id) }
+            .onDisappear { stage?.remove(id) }
     }
 
-    private func update() { stage?.places.set(.screen(titleTop: top), isBusy: waits, for: id) }
+    private func update() { stage?.set(.screen(titleTop: top), isBusy: waits, for: id) }
 }
