@@ -40,11 +40,11 @@ struct HoldButton: View {
             .background {
                 glass
                 Rectangle().fill(Color.fillPrimary)
-                    .scaleEffect(x: fill, y: 1, anchor: .leading)
+                    .scaleEffect(x: max(fill, Self.drawn), y: 1, anchor: .leading)
                     .clipShape(Capsule())
             }
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
-            .givesWay(isHolding)
+            .givesWay(isHolding || Self.drawn > 0)
             .onGeometryChange(for: CGSize.self) {
                 $0.size
             } action: {
@@ -81,6 +81,20 @@ struct HoldButton: View {
                 engaged(false)
             }
     }
+
+    /// `-hold-drawn 60`, in a debug build only: the button as it looks 60% into a hold, for a capture. It is a drawing:
+    /// nothing is held, and nothing can be sent by it.
+    private static let drawn: CGFloat = {
+        #if DEBUG
+        let arguments = ProcessInfo.processInfo.arguments
+        guard let index = arguments.firstIndex(of: "-hold-drawn"), arguments.indices.contains(index + 1),
+            let percent = Double(arguments[index + 1])
+        else { return 0 }
+        return CGFloat(min(max(percent / 100, 0), 1))
+        #else
+        return 0
+        #endif
+    }()
 
     /// The colour of a primary button lies over the glass while it can be used; disabled, the glass alone.
     @ViewBuilder private var glass: some View {

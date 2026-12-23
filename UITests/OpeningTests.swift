@@ -42,6 +42,17 @@ final class OpeningTests: XCTestCase {
         keepScreenshot(named: "opened-view-position")
     }
 
+    /// The button as it fills under a finger, which a test cannot capture while it presses. Drawn, it sends nothing.
+    @MainActor
+    func testTheHoldInDangerAsItFills() {
+        let app = launch(["-hold-drawn", "60"])
+        open("BTC", chip: "Max", in: app, sends: false)
+        XCTAssertTrue(app.buttons["review.confirm"].waitUntilSettled())
+        keepScreenshot(named: "review-danger-holding")
+        XCTAssertFalse(app.descendants(matching: .any)["result.toLiquidation"].appears(within: 1))
+        XCTAssertTrue(app.buttons["review.confirm"].exists)
+    }
+
     /// Let go early, nothing is sent. A tap asks, and a second press after the pause sends.
     @MainActor
     func testDangerCanBeConfirmedInTwoTaps() {

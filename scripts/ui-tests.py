@@ -32,6 +32,7 @@ GROUPS = {
         "TradeFlowTests/testSOLLongToLeverageMax",
         "TradeFlowTests/testBTCFromThePlusReachesDanger",
         "OpeningTests/testDangerOpensAndLeadsToItsPosition",
+        "OpeningTests/testTheHoldInDangerAsItFills",
         "AutoCloseChartTests/testLinesThatAreClose",
         "RewardsAndScrollTests/testAddMarginFromDangerToSafe",
         "EndingsTests/testALiquidationOnItsOwnScreen",
