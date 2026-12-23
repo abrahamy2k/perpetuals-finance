@@ -7,11 +7,11 @@ final class HomeOverviewTests: XCTestCase {
         let home = HomeOverview.demo(.standard)
         XCTAssertEqual(home.equityText, "$2,291.75")
         XCTAssertEqual(home.actions.map(\.title), ["Add funds", "Send", "Trade"])
-        // DOGE is in Caution: Home shows the grey line with View (flows.md v2.2).
+        // DOGE is in Caution: Home shows the grey line with View.
         XCTAssertEqual(home.safetyLine?.state, .caution)
     }
 
-    /// Danger moves DOGE to $0.2150 and keeps SOL's stop loss (flows.md §7).
+    /// Danger moves DOGE to $0.2150 and keeps SOL's stop loss.
     func testDangerAddsOneSafetyLineForDOGE() throws {
         let home = HomeOverview.demo(.danger)
         XCTAssertEqual(home.equityText, "$2,237.05")

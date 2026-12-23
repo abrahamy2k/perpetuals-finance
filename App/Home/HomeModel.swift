@@ -72,10 +72,10 @@ final class HomeModel {
         return account.take(outcome, found: found)
     }
 
-    /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
+    /// The confirmation banner shown on the screen a write returns to. Leaves after 4 s.
     private(set) var banner: ConfirmationBanner?
-    /// Heights of pinned bottom bars on screens without the dock (the ticket's Review bar, P2's Add margin and
-    /// Close, Market detail's Long and Short), by screen, so a confirmation floats 8 pt above them (v2.4).
+    /// Heights of pinned bottom bars on screens without the dock (the ticket's Review bar, a position's Add margin and
+    /// Close, Market detail's Long and Short), by screen, so a confirmation floats 8 pt above them.
     var bannerClearances: [String: CGFloat] = [:]
     @ObservationIgnored private var bannerTask: Task<Void, Never>?
 
@@ -83,7 +83,7 @@ final class HomeModel {
     private(set) var bannerSerial = 0
 
     func show(_ banner: ConfirmationBanner) {
-        // An event banner is held until seen; a confirmation waits, then shows (flows.md §5 L).
+        // An event banner is held until seen; a confirmation waits, then shows.
         guard eventBanner == nil else {
             queuedBanner = banner
             return
@@ -98,7 +98,7 @@ final class HomeModel {
         }
     }
 
-    // MARK: Away events (flows.md §5 L, v2.5)
+    // MARK: Away events
 
     /// Positions the system closed, for Home's slot until View or 24 h.
     private(set) var awayEvents: [AwayEvent] = []
@@ -107,7 +107,7 @@ final class HomeModel {
     var eventBanner: AccountEvent? { events.current }
     @ObservationIgnored private var queuedBanner: ConfirmationBanner?
     /// Set only while the first marks after a closed app are applied (`-while-away`): what ended meanwhile goes to
-    /// the While you were away card instead of a banner (flows.md §5 L).
+    /// the While you were away card instead of a banner.
     @ObservationIgnored private var openingAfterAway = false
     /// The ended sentences of the While you were away card, until dismissed.
     private(set) var whileAway: [AwayEvent] = []
@@ -115,7 +115,7 @@ final class HomeModel {
     func dismissWhileAway() {
         whileAway = []
     }
-    /// Home's own slot tells the event there, so no banner on Home; nor on the position's own P2.
+    /// Home's own slot tells the event there, so no banner on Home; nor on the position's own screen.
     var isOnHome = true
     var visiblePositionID: String?
 
@@ -165,7 +165,7 @@ final class HomeModel {
         events.add(event)
     }
 
-    // MARK: Pending writes (flows.md §6, v2.5)
+    // MARK: Pending writes
 
     /// How the demo resolves an unknown write: `-resolve filled|rejected|notSent|stuck`, `-resolve-after N`.
     var resolveOutcome: PendingOutcome? = .filled
@@ -278,7 +278,7 @@ final class HomeModel {
 
     func cancel(orderID: String) {
         guard let order = account.orders.first(where: { $0.id == orderID }) else { return }
-        // No answer: the cancel is held by the account and reported by a banner when it clears (flows.md §6 v2.5).
+        // No answer: the cancel is held by the account and reported by a banner when it clears.
         if writeAnswer == .unknown {
             beginPending(.cancel(order))
             return
@@ -348,7 +348,7 @@ final class HomeModel {
             for event in events.limits { tell(.limit(event)) }
             announceAway(events.triggered)
         }
-        // Equity keeps what is reserved for orders and held while checking (flows.md §7).
+        // Equity keeps what is reserved for orders and held while checking.
         overview = HomeOverview(
             account: account.account, positions: account.positions, markets: prices.markets, ranking: prices.ranking,
             reserved: account.reserved + account.held, paidRewards: account.paidRewards

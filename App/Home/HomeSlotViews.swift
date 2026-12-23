@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Home's away event line (design-system.md §18.5): liquidated keeps the Danger triangle in risk colour; take
+/// Home's away event line: liquidated keeps the Danger triangle in risk colour; take
 /// profit and stop loss have no glyph and read in text/secondary. Trailing View; it stays until View or 24 h.
 struct AwayLineView: View {
     @Environment(\.dangerColor) private var dangerColor

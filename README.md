@@ -223,7 +223,7 @@ XcodeGen keeps the project as one short, reviewable file. All code that matters 
 
 ## Core logic
 
-Comments cite sections of the product specification and the design system (`flows.md §7`, `design-system.md §18`). Those documents are not published.
+Comments say the rule the code follows. A number such as `Figma 1495:2372` is the frame a screen was built from.
 
 * **Money is `Decimal`**, created from text (`.exact("187.01")`), never from floating point literals. Rounding happens only at display.
 * **Trading maths** for isolated margin and linear contracts, with the maintenance margin on the entry notional: size and margin from each other, quantity, liquidation price from margin and size (so adding margin moves it), unrealised and realised PnL, return on margin, take profit and stop loss price from a target return and back, largest loss before liquidation, buffer left, distance to liquidation, fees, funding, effective leverage, price move and slippage limit.

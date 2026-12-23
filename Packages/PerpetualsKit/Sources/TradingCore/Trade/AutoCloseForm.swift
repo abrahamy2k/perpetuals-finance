@@ -1,6 +1,6 @@
 import Foundation
 
-/// The Auto close sheet (T3, flows.md §6 and §8): each side takes a price or a return on margin, and
+/// The Auto close sheet: each side takes a price or a return on margin, and
 /// the two stay linked. Returns are fractions (+50% is 0.5); the stop loss return is negative.
 public struct AutoCloseBasis: Hashable, Sendable {
     public let direction: Direction
@@ -14,7 +14,7 @@ public struct AutoCloseBasis: Hashable, Sendable {
     /// An open position's entry: returns and results are measured from it, while the rules check the mark.
     /// A ticket leaves it out, since its entry is the reference price.
     public let entryPrice: Decimal?
-    /// An open position's margin now. Returns use it (S ÷ M, flows.md §7 v2.4), so a topped up position
+    /// An open position's margin now. Returns use it (S ÷ M), so a topped up position
     /// reads its return on the margin it has, not on the margin it opened with.
     public let margin: Decimal?
 

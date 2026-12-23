@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// P3 Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, or a size typed on the keypad, the
+/// Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, or a size typed on the keypad, the
 /// estimate after fees, then Close. A close that would leave under the minimum margin is not offered.
 struct CloseSheet: View {
     /// The position now.
@@ -11,7 +11,7 @@ struct CloseSheet: View {
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
     var answer = OrderAnswer.filled
-    /// The account an unknown write is handed to (flows.md §6 v2.5).
+    /// The account an unknown write is handed to.
     var session: HomeModel?
 
     @State private var write: WriteFlow?
@@ -64,9 +64,9 @@ struct CloseSheet: View {
     private func figures(share: Decimal) -> some View {
         let estimate = snapshot.closeEstimate(share: share, rules: rules)
         return VStack(spacing: Spacing.s12) {
-            // Fees first, then the result they leave, so the sheet adds up (flows.md §8).
+            // Fees first, then the result they leave, so the sheet adds up.
             FigureRow(label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
-            // The one result after fees (flows.md §7 v2.6): the open fee of the closed share counts too, as in history.
+            // The one result after fees: the open fee of the closed share counts too, as in history.
             FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(estimate.resultAfterFees))
             if share < 1 {
                 FigureRow(label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")

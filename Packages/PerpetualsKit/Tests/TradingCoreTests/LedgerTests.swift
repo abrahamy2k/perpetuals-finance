@@ -16,7 +16,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertNil(ActivityEntry(id: "r", kind: .reward, marketSymbol: "XRP-USD", amount: 5).isGain)
     }
 
-    /// Every Wallet row is the change in available it caused, with what is inside (flows.md §8 v2.6).
+    /// Every Wallet row is the change in available it caused, with what is inside.
     func testWalletListsCashMoves() {
         let rows = DemoAccount().history.compactMap(\.cash)
         XCTAssertEqual(
@@ -51,7 +51,7 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(history.first { $0.kind == .deposit }?.note, "To available")
     }
 
-    /// Seeded ledger newest first (flows.md §7 v2.4), and a new event goes on top.
+    /// Seeded ledger newest first, and a new event goes on top.
     func testActivityNewestFirst() {
         let now = Date(timeIntervalSince1970: 1_000_000)
         var account = DemoAccount(now: now)

@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Segmented / Side (design-system.md §18.3): Long or Short at the top of the ticket, built from the
+/// Segmented / Side: Long or Short at the top of the ticket, built from the
 /// Market or Limit control. Normal width, sentence case, the selected word in the brand teal; no direction
 /// colour and no glyph, the word carries the side.
 struct SidePicker: View {
@@ -42,7 +42,7 @@ struct SidePicker: View {
 }
 
 /// The track and thumb paints shared by Market or Limit and Long or Short, so the two read as one family;
-/// under Reduce Transparency both become opaque (design-system.md §18.9).
+/// under Reduce Transparency both become opaque.
 enum SegmentPaint {
     static func track(_ preferences: DisplayPreferences) -> Color {
         preferences.reduceTransparency ? .surfaceTintStrongOpaque : .surfaceGlass

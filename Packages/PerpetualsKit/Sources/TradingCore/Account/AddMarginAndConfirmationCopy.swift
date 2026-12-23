@@ -38,7 +38,7 @@ public enum AddMarginChips {
         _ position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard
     ) -> [Chip] {
         let state = position.snapshot(markPrice: markPrice, rules: rules, riskRule: riskRule).assessment.state
-        // Shown Reach Safe first, Leave Danger second (flows.md §7, v2.4); order is the only emphasis.
+        // Shown Reach Safe first, Leave Danger second; order is the only emphasis.
         var chips: [Chip] = []
         if state != .safe,
             let amount = smallest(
@@ -192,7 +192,7 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     }
 }
 
-/// The Add margin result (flows.md §5 F): the room coming back on one line,
+/// The Add margin result: the room coming back on one line,
 /// "4.3% → 6.9% to liquidation", each figure in its state's style, then the headline, the rows and the note.
 public struct AddMarginResultCopy: Hashable, Sendable {
     public let beforeFigure: String

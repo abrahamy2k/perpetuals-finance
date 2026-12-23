@@ -125,7 +125,7 @@ final class SharedVectorsTests: XCTestCase {
         try run { $0.runPendingAndAway() }
     }
 
-    /// The cash ledger, history results, the P2 chart scale and the context panel.
+    /// The cash ledger, history results, the position chart's scale and the context panel.
     func testLedgerAndChart() throws {
         try run { $0.runLedgerAndChart() }
     }

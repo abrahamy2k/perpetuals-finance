@@ -1,6 +1,6 @@
 import Foundation
 
-/// How a pending write resolves over time, by its client order ID (flows.md §6 step 5): found → filled, refused →
+/// How a pending write resolves over time, by its client order ID: found → filled, refused →
 /// rejected, no record once the expiry has passed → not sent; no lookup answer for 60 s → still checking, then
 /// slower lookups. Times in milliseconds from submit.
 public enum PendingResolver {

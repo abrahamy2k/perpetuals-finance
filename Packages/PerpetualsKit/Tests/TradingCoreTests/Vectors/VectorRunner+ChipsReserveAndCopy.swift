@@ -81,7 +81,7 @@ extension VectorRunner {
         runStateLabels()
     }
 
-    /// State labels: the full label, the row's short label and the row's line two (flows.md v2.3).
+    /// State labels: the full label, the row's short label and the row's line two.
     func runStateLabels() {
         for item in vectors["copy"]["stateLabel"].array {
             let id = item["id"].text

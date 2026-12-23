@@ -2,7 +2,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// The P2 chart references of flows.md §5 N (v2.6), on the spec's figures.
+/// The scale, gridlines and liquidation label of a position's chart, on the figures of the specification.
 final class ChartScaleTests: XCTestCase {
     private func prices(_ values: [Decimal]) -> [String] { values.map { NumberFormat.price($0) } }
 

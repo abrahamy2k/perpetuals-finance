@@ -184,7 +184,7 @@ public enum TradeDemo {
     /// How many markets the picker's Top movers list shows.
     public static let moversCount = 4
 
-    /// The picker's Top movers (flows.md §2): the markets that moved most in 24 hours either way, largest absolute
+    /// The picker's Top movers: the markets that moved most in 24 hours either way, largest absolute
     /// change first, ties in listing order, leaving out the recent ones and markets with no change. Web shares it.
     public static func topMovers(
         _ markets: [(ticker: String, change: Decimal?)], excluding recent: [String], count: Int = moversCount

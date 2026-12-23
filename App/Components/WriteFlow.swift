@@ -2,8 +2,8 @@ import Foundation
 import Observation
 import TradingCore
 
-/// The write path of Close and Add margin (flows.md §6): submitting, then filled, rejected or unknown. An unknown
-/// write is handed to the account as a pending write (v2.5), so it outlives the sheet: while the sheet stays open
+/// The write path of Close and Add margin: submitting, then filled, rejected or unknown. An unknown
+/// write is handed to the account as a pending write, so it outlives the sheet: while the sheet stays open
 /// it shows the outcome here; once the sheet closes, the account reports it with a banner. A retry always fills.
 @MainActor
 @Observable

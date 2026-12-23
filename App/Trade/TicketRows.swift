@@ -82,7 +82,7 @@ struct TicketRows: View {
             }
             .frame(minHeight: 44)
         }
-        // The rows card (design-system.md §19.4): opaque glass, radius 20, 16 sides.
+        // The rows card: opaque glass, radius 20, 16 sides.
         .padding(.horizontal, Spacing.s16)
         .padding(.vertical, Spacing.s4)
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: 20, style: .continuous))

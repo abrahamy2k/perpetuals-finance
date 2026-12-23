@@ -29,7 +29,7 @@ struct ChartReferences: Equatable {
     }
 }
 
-/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label (design-system.md §19.3).
+/// Gridlines with their prices, the dashed entry and the liquidation line or its edge label.
 /// No new colour: only the liquidation in Danger takes risk/danger.
 struct ChartReferenceLayer: View {
     @Environment(\.dangerColor) private var dangerColor

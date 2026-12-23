@@ -2,7 +2,7 @@ import XCTest
 
 /// Pending writes, Home delayed, away events and the meter figure.
 final class PendingDelayedAndAwayTests: XCTestCase {
-    /// P1: an unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
+    /// An unknown order outlives Review. It shows in Positions as Pending with its hold, then resolves.
     @MainActor
     func testUnknownOrderStaysPendingAfterReviewCloses() {
         let app = launch(["-order-answer", "unknown", "-resolve-after", "30"])
@@ -33,7 +33,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         XCTAssertEqual(banner.label, "SOL long opened after a delay.")
     }
 
-    /// P2: Home with prices delayed: the status banner, Last updated, and the line ends ", delayed".
+    /// Home with prices delayed: the status banner, Last updated, and the line ends ", delayed".
     @MainActor
     func testHomeDelayed() {
         let app = launch(["-feed", "stale"])
@@ -48,7 +48,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
     }
 
-    /// P3: DOGE liquidated while on Home takes Home's slot with the money back.
+    /// DOGE liquidated while on Home takes Home's slot with the money back.
     @MainActor
     func testLiquidationWhileOnHome() {
         let app = launch(["-mark", "DOGE=0.2100"])

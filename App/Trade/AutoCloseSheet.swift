@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// T3 Auto close (flows.md §6 and §8): each side takes a price or a return on margin, linked.
+/// Auto close: each side takes a price or a return on margin, linked.
 /// Chips set the return. The dollar result shows "before fees" once the size is known.
 /// On an open position the two lines on the chart say the same thing by hand, in the keypad's place.
 struct AutoCloseSheet: View {

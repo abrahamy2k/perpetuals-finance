@@ -3,7 +3,7 @@ import SwiftUI
 import TradingCore
 
 /// The price chart of a market or a position, with its range chips under it. On a position it also carries the scale,
-/// the entry and the liquidation price (flows.md §5 N), worked out again for each range.
+/// the entry and the liquidation price, worked out again for each range.
 struct PriceChartSection: View {
     let symbol: String
     let history: PriceHistory

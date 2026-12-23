@@ -40,7 +40,7 @@ public struct HomeOverview: Hashable, Sendable {
         public var label: String?
         public var actionTitle: String { state == .danger ? "Add margin" : "View" }
 
-        /// The line as assistive tech reads it (flows.md §9 v2.5): the state first, because the triangle has no
+        /// The line as assistive tech reads it: the state first, because the triangle has no
         /// name. `Danger. DOGE long, 1.5% to liquidation.` or `Caution, under 5% to liquidation. DOGE long, …`.
         public func accessibilityLabel(delayedFor lastUpdated: String? = nil) -> String {
             let state =
@@ -233,7 +233,7 @@ extension HomeOverview {
     }
 
     /// The demo positions for a scenario. Danger keeps every seeded position as it is, SOL's $173.28 stop
-    /// loss included (flows.md §7): the scenario moves DOGE instead.
+    /// loss included: the scenario moves DOGE instead.
     public static func demoPositions(_ scenario: Scenario) -> [Position] {
         scenario == .zeroBalance ? [] : DemoData.positions
     }

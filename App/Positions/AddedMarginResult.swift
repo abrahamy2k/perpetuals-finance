@@ -8,7 +8,7 @@ struct AddedMargin: Equatable {
     let after: PositionSnapshot
 }
 
-/// P4 Added (Figma 1737:11650): the room coming back, confirmed in the type. "4.3% → 6.9% to
+/// Added (Figma 1737:11650): the room coming back, confirmed in the type. "4.3% → 6.9% to
 /// liquidation": the before figure in its state style and text/secondary (the past), the after figure in
 /// text/primary stepping once from the before style to its own, 620 ms in: it has arrived by 360 ms, then
 /// the figure holds so the widening has something to be compared with. Then the rows and the note.

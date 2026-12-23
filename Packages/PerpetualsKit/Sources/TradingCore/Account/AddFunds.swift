@@ -1,6 +1,6 @@
 import Foundation
 
-/// Add funds (W2): simulated USDC credited instantly. Available can reach $10,000.00.
+/// Add funds: simulated USDC credited instantly. Available can reach $10,000.00.
 public enum AddFunds {
     public static let cap: Decimal = 10_000
     public static let presets: [Decimal] = [100, 500, 1_000]
@@ -34,7 +34,7 @@ extension DemoAccount {
     }
 }
 
-/// The Markets list's filters (M1): Gainers, Losers and the highest leverages, combinable.
+/// The Markets list's filters: Gainers, Losers and the highest leverages, combinable.
 public struct MarketFilter: Hashable, Sendable {
     public var gainers = false
     public var losers = false

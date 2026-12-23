@@ -3,7 +3,7 @@ import SwiftUI
 
 /// The teal primary button of sheets and results. Disabled, it turns grey and keeps its label.
 struct PrimaryButtonStyle: ButtonStyle {
-    /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
+    /// Disabled beside a disabled secondary (Add margin and Close on a position): both read the same, hollow.
     var hollowWhenDisabled = false
     /// Told when a finger lands on it and when it lifts or leaves.
     var pressed: ((Bool) -> Void)?
@@ -61,7 +61,7 @@ struct SecondaryButtonStyle: ButtonStyle {
     }
 }
 
-/// Button / Secondary, State=Disabled (design-system.md §19.2): no glass fill and no glass effect, a 1 pt
+/// Button / Secondary, State=Disabled: no glass fill and no glass effect, a 1 pt
 /// border/subtle outline, the label in text/muted (5.3:1 on canvas). The same under Reduce Transparency.
 private struct HollowDisabledLabel<Label: View>: View {
     let label: Label
@@ -138,7 +138,7 @@ struct FigureRow: View {
     }
 
     private var labelText: some View {
-        // Labels sit on glass in sheets: secondary on glass is white at 72% (design-system.md §14).
+        // Labels sit on glass in sheets: secondary on glass is white at 72%.
         Text(label).textStyle(.wideLabel).foregroundStyle(Color.textSecondaryStrong)
     }
 

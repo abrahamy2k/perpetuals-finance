@@ -1,6 +1,6 @@
 import Foundation
 
-/// A position the system closed while the person was elsewhere (flows.md §5 L, v2.5): liquidation, take profit
+/// A position the system closed while the person was elsewhere: liquidation, take profit
 /// or stop loss. It is announced by a bottom event banner held until seen, and on Home by one line until View
 /// or 24 hours.
 public struct AwayEvent: Identifiable, Hashable, Sendable {
@@ -71,7 +71,7 @@ public struct AwayEvent: Identifiable, Hashable, Sendable {
     }
 }
 
-/// What Home's one risk slot shows (flows.md §5 L): Danger first, then an unseen away event, then Caution.
+/// What Home's one risk slot shows: Danger first, then an unseen away event, then Caution.
 public enum HomeSlot: Hashable, Sendable {
     case risk(HomeOverview.SafetyLine)
     case away(AwayEvent)
@@ -94,7 +94,7 @@ public enum HomeSlot: Hashable, Sendable {
     }
 }
 
-/// Home while prices are delayed (flows.md §5 M, v2.5): the line says so and its action becomes a chevron.
+/// Home while prices are delayed: the line says so and its action becomes a chevron.
 public enum HomeDelayed {
     /// `DOGE 4.3% to liquidation, delayed`.
     public static func lineText(_ line: HomeOverview.SafetyLine, delayed: Bool) -> String {
@@ -131,7 +131,7 @@ extension TicketCopy {
     public static let autoCloseCleared = "Auto close cleared."
 }
 
-/// Switching side on the ticket (flows.md §5 B, v2.5): amount, leverage and order type stay; Auto close is cleared
+/// Switching side on the ticket: amount, leverage and order type stay; Auto close is cleared
 /// with a notice, because its prices sit on the wrong side for the other direction.
 public enum TicketSide {
     public static func switched(_ ticket: OrderTicket, to side: Direction) -> (ticket: OrderTicket, notice: String?) {
@@ -142,7 +142,7 @@ public enum TicketSide {
     }
 }
 
-/// The signature rule's numbers (design-system.md §18.1): the DistanceMeter figure's width and weight by state,
+/// The signature rule's numbers: the DistanceMeter figure's width and weight by state,
 /// stepping once per state change. The SwiftUI `DistanceFigure` maps each state to the token with these axes.
 public enum MeterStyle {
     public static let stepMilliseconds = 240

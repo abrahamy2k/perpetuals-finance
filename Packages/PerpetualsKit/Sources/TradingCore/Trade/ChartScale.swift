@@ -88,7 +88,7 @@ public struct ChartScale: Hashable, Sendable {
     }
 }
 
-/// The demo shell's context panel (flows.md §5 P): the riskiest open position, its figure at its state width and
+/// The demo shell's context panel: the riskiest open position, its figure at its state width and
 /// its full label. Web draws it at 1440; the core answers the same question on both builds.
 public struct ContextPanelReading: Hashable, Sendable {
     public let positionID: String

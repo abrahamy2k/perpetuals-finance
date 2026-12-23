@@ -4,7 +4,7 @@ extension DemoAccount {
     static func base(_ symbol: String) -> String { symbol.replacingOccurrences(of: "-USD", with: "") }
 
     /// A position the system closed: liquidation, or its stop loss or take profit at their own price. The Wallet row
-    /// is the change in available (flows.md §8 v2.6).
+    /// is the change in available.
     mutating func applyTrigger(_ trigger: Trigger, to position: Position, whileDelayedAt delayed: Date? = nil) {
         switch trigger {
         case .liquidated(let price):

@@ -203,7 +203,7 @@ extension TextStyleToken {
         size: 20, lineHeight: 24, width: 88, weight: 680,
         usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
     )
-    /// Distance/Display: the position's figure on P2, in the same three width steps.
+    /// Distance/Display: the position's figure on its own screen, in the same three width steps.
     public static let distanceDisplaySafe = TextStyleToken(
         size: 40, lineHeight: 44, width: 125, weight: 400,
         usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 64

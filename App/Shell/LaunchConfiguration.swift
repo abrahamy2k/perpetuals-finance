@@ -36,7 +36,7 @@ struct LaunchConfiguration {
     var reduceTransparency = false
     /// Forces Reduce Motion on top of the system setting.
     var reduceMotion = false
-    /// The outcome a send produces, the demo scenario setting of flows.md §6. Sent by default.
+    /// The outcome a send produces, to show each result. Sent by default.
     var sendOutcome = SendOutcome.sent
     /// How the simulated venue answers the next confirmed order. Filled by default.
     var orderAnswer = OrderAnswer.filled
@@ -45,7 +45,7 @@ struct LaunchConfiguration {
     /// `-add-funds-unknown`: Add funds gets no answer and becomes a Pending item in Wallet.
     var addFundsUnknown = false
     /// `-resolve filled|rejected|notSent|stuck` and `-resolve-after N` (2 to 120 s, default 12): how an unknown
-    /// write resolves in the demo (flows.md §6 v2.5). Stuck never resolves and reads Still checking at 20 s.
+    /// write resolves in the demo. Stuck never resolves and reads Still checking at 20 s.
     var resolveOutcome: PendingOutcome? = .filled
     var resolveAfter = 12
     /// `-while-away`: the launch marks are applied as if they arrived while the app was closed, so what ended shows
@@ -57,7 +57,7 @@ struct LaunchConfiguration {
     var marks: [String: Decimal] = [:]
     /// `-stale-after 4`: prices go Stale after this many seconds, to show open sheets turning read only.
     var staleAfter: Int?
-    /// `-fixture-move SOL=188.00`: one scripted mark after launch (the §7 price moved fixture), 10 s in, or
+    /// `-fixture-move SOL=188.00`: one scripted mark after launch (the price moved fixture), 10 s in, or
     /// `-fixture-after N` seconds in (2 to 120).
     var fixtureMove: (ticker: String, price: Decimal)?
     var fixtureAfter = 10
@@ -142,7 +142,7 @@ struct LaunchConfiguration {
         lateLiquidation = value("-late-liquidation")
     }
 
-    /// The pending write fixtures (flows.md §6 v2.5).
+    /// The pending write fixtures.
     private mutating func readPending(_ arguments: [String]) {
         addFundsUnknown = arguments.contains("-add-funds-unknown")
         whileAway = arguments.contains("-while-away")

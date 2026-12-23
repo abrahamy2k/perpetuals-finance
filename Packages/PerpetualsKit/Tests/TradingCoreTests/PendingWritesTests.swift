@@ -2,7 +2,7 @@ import XCTest
 
 @testable import TradingCore
 
-/// The pending write lifecycle of flows.md §6 v2.5, on the seeded demo account.
+/// A write with no answer, from held to resolved or still checking, on the seeded demo account.
 final class PendingWritesTests: XCTestCase {
     private let sol = DemoData.markets.first { $0.symbol == "SOL-USD" }!
 

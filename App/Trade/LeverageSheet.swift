@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The Leverage sheet (design-system.md §14.6 and §14.5, motion.md §12 rev 5.6).
+/// The Leverage sheet: the distance card, the ruler and its chips, then Done.
 /// The sheet is 586 pt in every state (AX stepper 522). At Safe the card leaves 28 pt over it, and grows up into them
 /// when the reason line arrives, on the 240 ms step. The system moves a sheet to a new height in one frame, so nothing
 /// here asks for one: the sheet, the ruler, the chips and Done never move.
@@ -16,7 +16,7 @@ struct LeverageSheet: View {
     private var usesStepper: Bool { typeSize.isAccessibilitySize }
 
     /// The measured content: 586 pt with the ruler (522 with the stepper) when the layout
-    /// matches §14.6. Measuring keeps the sheet exactly on its content, with no band above or below.
+    /// is as designed. Measuring keeps the sheet exactly on its content, with no band above or below.
     @State private var contentHeight: CGFloat = 586
 
     private var detent: PresentationDetent {

@@ -1,6 +1,6 @@
 import Foundation
 
-/// The words of the pending lifecycle (flows.md §8, v2.5).
+/// The words of the pending lifecycle.
 public enum PendingCopy {
     public static let stillChecking = "Still checking. Do not place it again."
     public static let heldRow = "Held while checking"
