@@ -134,7 +134,7 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .sent: nil
         case .notSent: "Nothing was charged.\nCheck your connection."
-        case .rejected: "The network did not accept it. Nothing was charged."
+        case .rejected: "The network did not accept it.\nNothing was charged."
         case .unknown: "It may have been sent. Follow it in Wallet."
         }
     }

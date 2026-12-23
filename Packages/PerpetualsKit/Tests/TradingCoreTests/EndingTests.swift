@@ -80,7 +80,7 @@ final class EndingTests: XCTestCase {
         // The amount that did not leave is quiet. Each sentence has its line.
         XCTAssertEqual(text(send(.notSent)), ["Not sent"] + to + ["Nothing was charged.\nCheck your connection."])
         XCTAssertEqual(
-            text(send(.rejected)), ["Not sent"] + to + ["The network did not accept it. Nothing was charged."])
+            text(send(.rejected)), ["Not sent"] + to + ["The network did not accept it.\nNothing was charged."])
         XCTAssertEqual(text(send(.unknown)), ["No answer yet"] + to + ["It may have been sent. Follow it in Wallet."])
         XCTAssertEqual(SendOutcome.allCases.map { send($0).tone }, [.plain, .quiet, .quiet, .plain])
     }
