@@ -108,6 +108,16 @@ struct PromoBanner: View {
     }
 }
 
+/// A market row that opens the market.
+struct MarketLink: View {
+    let market: Market
+
+    var body: some View {
+        NavigationLink(value: market) { MarketRow(market: market) }
+            .buttonStyle(.plain)
+    }
+}
+
 /// One market: mark, ticker with its leverage, name, price and change.
 struct MarketRow: View {
     let market: Market

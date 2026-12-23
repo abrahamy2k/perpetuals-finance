@@ -1,5 +1,6 @@
 import DesignSystem
 import SwiftUI
+import TradingCore
 
 /// The app shell: the selected screen, with the Liquid Glass dock and its trade button over it.
 struct RootView: View {
@@ -10,8 +11,13 @@ struct RootView: View {
     var body: some View {
         ZStack(alignment: .bottom) {
             AppBackground()
-            screen
-                .safeAreaPadding(.bottom, 88)
+            NavigationStack {
+                screen
+                    .safeAreaPadding(.bottom, 88)
+                    .navigationDestination(for: Market.self) { MarketDetailView(market: $0) }
+                    .navigationDestination(for: Position.self) { PositionDetailView(position: $0) }
+                    .toolbarVisibility(.hidden, for: .navigationBar)
+            }
             Dock(selection: $tab) { isPickingMarket = true }
                 .padding(.horizontal, Spacing.s16)
                 .padding(.bottom, Spacing.s8)
@@ -34,7 +40,7 @@ struct RootView: View {
         case .markets:
             MarketsView()
         case .positions:
-            PlaceholderScreen(title: "Positions")
+            PositionsView()
         case .wallet:
             PlaceholderScreen(title: "Wallet")
         }

@@ -49,7 +49,7 @@ struct HomeView: View {
             }
             .padding(.horizontal, Spacing.s16)
             ForEach(HomeContent.markets) { market in
-                MarketRow(market: market)
+                MarketLink(market: market)
             }
         }
     }

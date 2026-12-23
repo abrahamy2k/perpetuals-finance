@@ -12,7 +12,7 @@ struct MarketsView: View {
                     .foregroundStyle(Color.textPrimary)
                     .padding(.horizontal, Spacing.s16)
                 ForEach(DemoData.markets) { market in
-                    MarketRow(market: market)
+                    MarketLink(market: market)
                 }
             }
             .padding(.top, Spacing.s24)
