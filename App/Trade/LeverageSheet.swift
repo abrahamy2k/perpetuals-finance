@@ -31,6 +31,7 @@ struct LeverageSheet: View {
                 }
                 Slider(value: $value, in: 1...Double(ticket.market.maxLeverage), step: 1)
                     .tint(state.tint)
+                    .accessibilityLabel("Leverage")
                     .accessibilityValue(NumberFormat.leverage(leverage))
                 HStack {
                     Text("1X")
@@ -53,6 +54,7 @@ struct LeverageSheet: View {
                         ticket.leverage = leverage
                         dismiss()
                     }
+                    .tint(Color.fillPrimary)
                 }
             }
             .sensoryFeedback(.selection, trigger: leverage)

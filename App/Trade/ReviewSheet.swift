@@ -24,6 +24,7 @@ struct ReviewSheet: View {
             }
         }
         .presentationDetents([.large])
+        .presentationBackground(Color.bgSheet)
         .sensoryFeedback(.success, trigger: isPlaced)
     }
 

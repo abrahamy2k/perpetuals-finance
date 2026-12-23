@@ -40,6 +40,7 @@ struct AutoCloseSheet: View {
             .toolbar { toolbar }
         }
         .presentationDetents([.medium, .large])
+        .presentationBackground(Color.bgSheet)
         .onAppear {
             takeProfit = ticket.autoClose.takeProfit.map(Self.plain) ?? ""
             stopLoss = ticket.autoClose.stopLoss.map(Self.plain) ?? ""
@@ -59,6 +60,7 @@ struct AutoCloseSheet: View {
                 .textStyle(.numericDefault)
                 .foregroundStyle(Color.textPrimary)
                 .focused($focus, equals: side)
+                .tint(Color.textAccent)
                 .accessibilityLabel("\(title) price")
         }
         .frame(minHeight: 52)
@@ -89,6 +91,8 @@ struct AutoCloseSheet: View {
                 ticket.autoClose = AutoClose(takeProfit: decimal(takeProfit), stopLoss: decimal(stopLoss))
                 dismiss()
             }
+            .tint(Color.fillPrimary)
+            .disabled(!isReadable(takeProfit) || !isReadable(stopLoss))
         }
     }
 
@@ -107,7 +111,14 @@ struct AutoCloseSheet: View {
         NumberFormat.price(price).replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
     }
 
+    /// Reads a typed price. The keypad types the region's decimal mark, so a comma counts as a period.
     private func decimal(_ text: String) -> Decimal? {
-        text.isEmpty ? nil : Decimal(string: text, locale: Locale(identifier: "en_US_POSIX"))
+        let price = text.replacingOccurrences(of: ",", with: ".")
+        guard price.wholeMatch(of: /[0-9]+(\.[0-9]*)?/) != nil else { return nil }
+        return Decimal(string: price, locale: Locale(identifier: "en_US_POSIX"))
+    }
+
+    private func isReadable(_ text: String) -> Bool {
+        text.isEmpty || decimal(text) != nil
     }
 }
