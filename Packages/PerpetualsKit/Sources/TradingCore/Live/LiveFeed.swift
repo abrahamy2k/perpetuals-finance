@@ -144,7 +144,7 @@ public final class LiveFeed {
 
     /// The account placed around the prices of now.
     public func opening() -> DemoAccount? {
-        DemoAccount.opening(on: { markets[$0] }, doge: .calm)
+        DemoAccount.opening { markets[$0] }
     }
 
     /// The visit starts: the first view, with the prices the account was placed around.

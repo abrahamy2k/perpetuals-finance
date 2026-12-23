@@ -54,11 +54,11 @@ private struct LensGlass: ViewModifier {
     @Environment(\.displayPreferences) private var preferences
 
     /// How far past its edge the glass reaches for light, in points.
-    private static let bend: CGFloat = 140
+    nonisolated private static let bend: CGFloat = 140
     /// How far apart red and blue bend.
-    private static let dispersion: CGFloat = 0.3
+    nonisolated private static let dispersion: CGFloat = 0.3
     /// How much light the glass gathers, over the light of the page.
-    private static let gain: CGFloat = 2.3
+    nonisolated private static let gain: CGFloat = 2.3
 
     func body(content: Content) -> some View {
         if preferences.reduceTransparency {

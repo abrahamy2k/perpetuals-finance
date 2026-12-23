@@ -20,7 +20,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Continuous integration | Set up in `.github/workflows/ci.yml`. GitHub Actions is paused on this account, so the builds and tests ran on a Mac (see What has been verified) |
 | Live Activity, risk alerts | Not built yet |
 
-The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment, all of them Safe. Home warns when one is not: `-home-state standard` opens with DOGE in Caution and `-home-state danger` in Danger. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|

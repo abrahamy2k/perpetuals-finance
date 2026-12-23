@@ -58,8 +58,7 @@ final class HomeModel {
 
     /// A visit on the example prices: the venue's saved answer, moved by a script.
     init?(example saved: [LiveMarket]) {
-        let account = DemoAccount.opening(on: { id in saved.first { $0.id == id } }, doge: .calm)
-        guard let account else { return nil }
+        guard let account = DemoAccount.opening(on: { id in saved.first { $0.id == id } }) else { return nil }
         live = nil
         session = DemoMarketData(seed: DemoData.seed, opening: saved, stepSeconds: 3)
         self.account = account
