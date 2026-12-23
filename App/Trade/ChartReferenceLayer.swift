@@ -41,11 +41,11 @@ struct ChartReferenceLayer: View {
         ZStack(alignment: .bottomLeading) {
             reference(
                 "Entry \(NumberFormat.price(references.entry))", at: references.entry, color: .textMuted,
-                words: .textMuted, dash: [4, 4])
+                dash: [4, 4])
             if references.scale.liquidationInside {
                 let color = references.isDanger ? dangerColor : Color.textSecondary
                 let price = NumberFormat.liquidationPrice(references.liquidation, direction: references.direction)
-                reference("Liquidation \(price)", at: references.liquidation, color: color, words: color, dash: [])
+                reference("Liquidation \(price)", at: references.liquidation, color: color, dash: [])
             } else if let edgeLabel {
                 edge(edgeLabel)
             }
@@ -57,16 +57,14 @@ struct ChartReferenceLayer: View {
         .accessibilityHidden(true)
     }
 
-    private func reference(
-        _ text: String, at price: Decimal, color: Color, words: Color, dash: [CGFloat]
-    ) -> some View {
+    private func reference(_ text: String, at price: Decimal, color: Color, dash: [CGFloat]) -> some View {
         let line = plotter.y(NSDecimalNumber(decimal: price).doubleValue)
         return ZStack(alignment: .bottomLeading) {
             Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: plotter.size.width, y: line)]) }
                 .stroke(color, style: StrokeStyle(lineWidth: 1, dash: dash))
             Text(text)
                 .textStyle(.wideCaption)
-                .foregroundStyle(words)
+                .foregroundStyle(color)
                 .amountLine()
                 // On the ground's own colour, so the price passes behind the words. It ends just over the line.
                 .padding(.horizontal, Spacing.s4)
