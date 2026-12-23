@@ -66,8 +66,36 @@ final class OrderFlowTests: XCTestCase {
         let stop = try order("200.00", stopLoss: .exact("199.50"))
         XCTAssertEqual(issue(stop, at: .exact("199.20")), .stopLossWrongSide(referencePrice: .exact("199.20")))
         let text = try TicketCopy.reviewMessage(XCTUnwrap(issue(later, at: 204)), later)
-        XCTAssertTrue(text.contains("$204.00"), text)
-        XCTAssertTrue(text.hasSuffix("Edit Auto close."), text)
+        XCTAssertEqual(text, "Set the take profit above the current price, $204.00. Edit Auto close.")
+    }
+
+    /// Away from its field each line names what to set. In the field, and on the chart, it stays "it".
+    func testAnAutoCloseLineNamesItselfAwayFromItsField() {
+        func lines(_ direction: Direction, isLimit: Bool = false) -> [String?] {
+            let basis = AutoCloseBasis(
+                direction: direction, referencePrice: .exact("57.20"), leverage: 5, liquidationPrice: .exact("45.89"),
+                size: nil, isLimit: isLimit)
+            let issues: [TicketIssue] = [
+                .takeProfitWrongSide(referencePrice: .exact("57.20")),
+                .stopLossWrongSide(referencePrice: .exact("57.20")),
+                .stopLossBeyondLiquidation(liquidationPrice: .exact("45.89")),
+            ]
+            return issues.map { TicketCopy.autoCloseNotice($0, basis) }
+        }
+        XCTAssertEqual(
+            lines(.long),
+            [
+                "Set the take profit above the current price, $57.20. Edit Auto close.",
+                "Set the stop loss below the current price, $57.20. Edit Auto close.",
+                "Set the stop loss above $45.89, where the position is liquidated. Edit Auto close.",
+            ])
+        XCTAssertEqual(
+            lines(.short, isLimit: true),
+            [
+                "Set the take profit below the limit price, $57.20. Edit Auto close.",
+                "Set the stop loss above the limit price, $57.20. Edit Auto close.",
+                "Set the stop loss below $45.89, where the position is liquidated. Edit Auto close.",
+            ])
     }
 
     /// The balance and the limit are asked in the same place.

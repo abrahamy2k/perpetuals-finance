@@ -157,7 +157,7 @@ public enum TicketCopy {
         let basis = AutoCloseBasis(
             direction: preview.direction, referencePrice: reference, leverage: preview.leverage,
             liquidationPrice: preview.liquidationPrice, size: preview.size, isLimit: isLimit)
-        return AutoCloseForm.message(for: issue, basis).map { $0 + " Edit Auto close." } ?? message(for: issue)
+        return autoCloseNotice(issue, basis) ?? message(for: issue)
     }
 
     /// `SOL is already below $190.00.`

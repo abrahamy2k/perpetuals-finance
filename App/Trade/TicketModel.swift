@@ -105,7 +105,7 @@ final class TicketModel {
         if let issue = issues.first(where: { if case .belowMinimum = $0 { true } else { false } }) {
             return (TicketCopy.message(for: issue), false)
         }
-        if let message = autoCloseMessage { return (message + " Edit Auto close.", false) }
+        if let message = autoCloseMessage { return (message, false) }
         if let preview = state.preview, let notice = TicketCopy.riskNotice(preview) {
             return (notice, preview.assessment.state == .danger)
         }
@@ -124,7 +124,7 @@ final class TicketModel {
     }
 
     private var autoCloseMessage: String? {
-        AutoCloseForm.issues(autoClose, basis).first.flatMap { AutoCloseForm.message(for: $0, basis) }
+        AutoCloseForm.issues(autoClose, basis).first.flatMap { TicketCopy.autoCloseNotice($0, basis) }
     }
 
     /// The margin, or the margin with its fee, is above available: Review becomes Add funds.

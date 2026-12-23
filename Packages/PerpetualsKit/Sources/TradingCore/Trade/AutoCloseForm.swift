@@ -105,21 +105,33 @@ public enum AutoCloseForm {
 
     /// What to do about an Auto close issue: `Set it above $150.55, where it is liquidated.` A limit ticket is checked
     /// against its limit price, so the line names that price instead of the current one.
-    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis) -> String? {
+    ///
+    /// - Parameter isNamed: away from its own field "it" points at nothing, so the line names the take profit or the
+    ///   stop loss.
+    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis, isNamed: Bool = false) -> String? {
         let long = basis.direction == .long
         let reference = "the \(basis.isLimit ? "limit" : "current") price, \(NumberFormat.price(basis.referencePrice))."
         switch issue {
         case .stopLossBeyondLiquidation(let liquidation):
             let price = NumberFormat.liquidationPrice(liquidation, direction: basis.direction)
-            return "Set it \(long ? "above" : "below") \(price), where it is liquidated."
-        case .stopLossWrongSide: return "Set it \(long ? "below" : "above") " + reference
-        case .takeProfitWrongSide: return "Set it \(long ? "above" : "below") " + reference
+            return "Set \(isNamed ? "the stop loss" : "it") \(long ? "above" : "below") \(price), "
+                + "where \(isNamed ? "the position" : "it") is liquidated."
+        case .stopLossWrongSide:
+            return "Set \(isNamed ? "the stop loss" : "it") \(long ? "below" : "above") " + reference
+        case .takeProfitWrongSide:
+            return "Set \(isNamed ? "the take profit" : "it") \(long ? "above" : "below") " + reference
         default: return nil
         }
     }
 }
 
 extension TicketCopy {
+    /// An auto close that may not be sent, said away from its own field:
+    /// `Set the take profit above the current price, $57.20. Edit Auto close.`
+    public static func autoCloseNotice(_ issue: TicketIssue, _ basis: AutoCloseBasis) -> String? {
+        AutoCloseForm.message(for: issue, basis, isNamed: true).map { $0 + " Edit Auto close." }
+    }
+
     /// The notice under the line: `Caution · under 5%`, or `Opens in Danger. A 1.2% drop liquidates it.`
     public static func riskNotice(_ preview: OrderPreview) -> String? {
         guard preview.assessment.state == .danger else { return preview.assessment.rowLabel }
