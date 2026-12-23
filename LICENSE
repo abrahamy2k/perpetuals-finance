@@ -14,6 +14,7 @@ Third-party material keeps its own licence and is not covered by this notice:
   LICENSE and SOURCES.md in Resources/UIIcons/).
 * The Home background images bg1 and bg2 in App/Assets.xcassets/Home/ are used under a licence held
   by Abraham Toro Gómez for this app. They may not be reused.
-* The 3D renders render-eth, reward-xrp and reward-jup in App/Assets.xcassets/Home/, and the app icon in
-  App/Assets.xcassets/AppIcon.appiconset/ (built on bg1), are not covered by this licence. They may not
+* The other images in App/Assets.xcassets/Home/ (the 3D renders render-eth, reward-xrp, reward-jup and
+  reward-dot, and field-top), the images in App/Assets.xcassets/Splash/, and the app icon in
+  App/Assets.xcassets/AppIcon.appiconset/ (built on bg1) are not covered by this licence. They may not
   be reused.
