@@ -29,7 +29,8 @@ final class RewardGlassTests: XCTestCase {
         let low = edge(of: banner)
         drag(app, by: CGVector(dx: 0, dy: -200), from: banner)
         capture("banner-middle")
-        XCTAssertGreaterThan(difference(low, edge(of: banner)), 12, "The page moved and the glass shows the same")
+        // The banner reads the light at half its height, so it changes by less than a reward does.
+        XCTAssertGreaterThan(difference(low, edge(of: banner)), 6, "The page moved and the glass shows the same")
         drag(app, by: CGVector(dx: 0, dy: -160), from: banner)
         capture("banner-high")
     }

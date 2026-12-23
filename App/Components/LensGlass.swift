@@ -3,8 +3,12 @@ import SwiftUI
 
 extension View {
     /// The one glass of Home's cards, the rewards and the banner. `words` says which side of the card they are on.
-    func lensGlass(cornerRadius: CGFloat, words: LensWords) -> some View {
-        modifier(LensGlass(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), words: words))
+    /// `isBelowLight` is for a card that rests under the end of Home's light, where there is nothing left to bend.
+    func lensGlass(cornerRadius: CGFloat, words: LensWords, isBelowLight: Bool = false) -> some View {
+        modifier(
+            LensGlass(
+                shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous), words: words,
+                isBelowLight: isBelowLight))
     }
 }
 
@@ -50,6 +54,7 @@ enum LensWords {
 private struct LensGlass: ViewModifier {
     let shape: RoundedRectangle
     let words: LensWords
+    let isBelowLight: Bool
     @Environment(\.screenWidth) private var screenWidth
     @Environment(\.displayPreferences) private var preferences
 
@@ -59,6 +64,9 @@ private struct LensGlass: ViewModifier {
     nonisolated private static let dispersion: CGFloat = 0.3
     /// How much light the glass gathers, over the light of the page.
     nonisolated private static let gain: CGFloat = 2.3
+    /// A card below the light looks up into it: it reads the light at half its height on the screen, less this. It
+    /// rests in the same bright band as the rewards, and what it bends still changes as it scrolls.
+    nonisolated private static let lift: CGFloat = 60
 
     func body(content: Content) -> some View {
         if preferences.reduceTransparency {
@@ -81,8 +89,9 @@ private struct LensGlass: ViewModifier {
 
     private var lens: some View {
         let gain = preferences.increaseContrast ? 1 : Self.gain
-        return Rectangle().fill(Color.bgCanvas).visualEffect { [screenWidth] lens, proxy in
-            let origin = proxy.frame(in: .global).origin
+        return Rectangle().fill(Color.bgCanvas).visualEffect { [screenWidth, isBelowLight] lens, proxy in
+            var origin = proxy.frame(in: .global).origin
+            if isBelowLight { origin.y = origin.y / 2 - Self.lift }
             return lens.colorEffect(
                 ShaderLibrary.homeLens(
                     .float2(proxy.size), .float2(origin), .float(screenWidth), .float(Self.bend),

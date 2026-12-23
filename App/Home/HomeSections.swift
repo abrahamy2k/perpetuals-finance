@@ -108,7 +108,8 @@ struct TradeBanner: View {
         .padding(.trailing, Spacing.s20)
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 116)
-        .lensGlass(cornerRadius: Radius.xl, words: typeSize.isAccessibilitySize ? .across : .leading)
+        .lensGlass(
+            cornerRadius: Radius.xl, words: typeSize.isAccessibilitySize ? .across : .leading, isBelowLight: true)
         .contentShape(Rectangle())
     }
 }
