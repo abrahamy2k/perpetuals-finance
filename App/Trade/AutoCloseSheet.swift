@@ -42,8 +42,8 @@ struct AutoCloseSheet: View {
         .presentationDetents([.medium, .large])
         .presentationBackground(Color.bgSheet)
         .onAppear {
-            takeProfit = ticket.autoClose.takeProfit.map(Self.plain) ?? ""
-            stopLoss = ticket.autoClose.stopLoss.map(Self.plain) ?? ""
+            takeProfit = ticket.autoClose.takeProfit.map(PriceText.plain) ?? ""
+            stopLoss = ticket.autoClose.stopLoss.map(PriceText.plain) ?? ""
             focus = .takeProfit
         }
     }
@@ -88,7 +88,10 @@ struct AutoCloseSheet: View {
         }
         ToolbarItem(placement: .confirmationAction) {
             Button("Set", systemImage: "checkmark") {
-                ticket.autoClose = AutoClose(takeProfit: decimal(takeProfit), stopLoss: decimal(stopLoss))
+                ticket.autoClose = AutoClose(
+                    takeProfit: PriceText.decimal(takeProfit),
+                    stopLoss: PriceText.decimal(stopLoss)
+                )
                 dismiss()
             }
             .tint(Color.fillPrimary)
@@ -103,22 +106,11 @@ struct AutoCloseSheet: View {
             entryPrice: ticket.referencePrice,
             leverage: ticket.leverage
         )
-        let text = Self.plain(price)
+        let text = PriceText.plain(price)
         if target < 0 { stopLoss = text } else { takeProfit = text }
     }
 
-    private static func plain(_ price: Decimal) -> String {
-        NumberFormat.price(price).replacingOccurrences(of: "$", with: "").replacingOccurrences(of: ",", with: "")
-    }
-
-    /// Reads a typed price. The keypad types the region's decimal mark, so a comma counts as a period.
-    private func decimal(_ text: String) -> Decimal? {
-        let price = text.replacingOccurrences(of: ",", with: ".")
-        guard price.wholeMatch(of: /[0-9]+(\.[0-9]*)?/) != nil else { return nil }
-        return Decimal(string: price, locale: Locale(identifier: "en_US_POSIX"))
-    }
-
     private func isReadable(_ text: String) -> Bool {
-        text.isEmpty || decimal(text) != nil
+        text.isEmpty || PriceText.decimal(text) != nil
     }
 }

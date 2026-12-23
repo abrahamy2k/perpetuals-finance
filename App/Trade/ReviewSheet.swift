@@ -59,7 +59,7 @@ struct ReviewSheet: View {
                 onPlace()
                 withAnimation(.smooth(duration: 0.4)) { isPlaced = true }
             } label: {
-                Text(preview.direction == .long ? "Open long" : "Open short")
+                Text(placeTitle)
                     .textStyle(.bodyStrong)
                     .frame(maxWidth: .infinity, minHeight: 52)
             }
@@ -95,6 +95,11 @@ struct ReviewSheet: View {
             .buttonStyle(.glassProminent)
             .tint(Color.fillPrimary)
         }
+    }
+
+    private var placeTitle: String {
+        if isLimit { return "Place order" }
+        return preview.direction == .long ? "Open long" : "Open short"
     }
 
     private var isLimit: Bool {

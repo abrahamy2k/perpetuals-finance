@@ -2,10 +2,11 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// Order type, leverage, size and auto close, grouped on one glass block.
+/// Order type, limit price, leverage, size and auto close, grouped on one glass block.
 struct TicketRows: View {
     @Binding var ticket: OrderTicket
     let preview: OrderPreview?
+    let onLimitPrice: () -> Void
     let onLeverage: () -> Void
     let onAutoClose: () -> Void
 
@@ -25,13 +26,15 @@ struct TicketRows: View {
                 .frame(width: 160)
             }
             Divider().overlay(Color.borderSubtle)
-            Button(action: onLeverage) {
-                row("Leverage") {
-                    HStack(spacing: Spacing.s4) {
-                        Text(NumberFormat.leverage(ticket.leverage))
-                        Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
-                    }
+            if isLimit {
+                Button(action: onLimitPrice) {
+                    row("Limit price") { value(NumberFormat.price(ticket.referencePrice)) }
                 }
+                .buttonStyle(.plain)
+                Divider().overlay(Color.borderSubtle)
+            }
+            Button(action: onLeverage) {
+                row("Leverage") { value(NumberFormat.leverage(ticket.leverage)) }
             }
             .buttonStyle(.plain)
             Divider().overlay(Color.borderSubtle)
@@ -45,6 +48,14 @@ struct TicketRows: View {
         }
         .padding(.horizontal, Spacing.s16)
         .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+    }
+
+    /// A value that opens a sheet.
+    private func value(_ text: String) -> some View {
+        HStack(spacing: Spacing.s4) {
+            Text(text)
+            Image(systemName: "chevron.down").font(.system(size: 12, weight: .semibold))
+        }
     }
 
     private func row(_ title: String, @ViewBuilder trailing: () -> some View) -> some View {
@@ -61,7 +72,10 @@ struct TicketRows: View {
     private var limitBinding: Binding<Bool> {
         Binding(
             get: { isLimit },
-            set: { ticket.kind = $0 ? .limit(price: ticket.market.price) : .market }
+            set: { isLimit in
+                ticket.kind = isLimit ? .limit(price: ticket.market.price) : .market
+                if isLimit { onLimitPrice() }
+            }
         )
     }
 

@@ -6,6 +6,7 @@ import TradingCore
 struct TicketView: View {
     @State private var ticket: OrderTicket
     @State private var input = AmountInput()
+    @State private var isLimitPriceOpen = false
     @State private var isLeverageOpen = false
     @State private var isAutoCloseOpen = false
     @State private var isReviewOpen = false
@@ -30,12 +31,13 @@ struct TicketView: View {
     var body: some View {
         ZStack {
             AppBackground()
-            VStack(spacing: Spacing.s24) {
+            VStack(spacing: Spacing.s16) {
                 header
                 amountBlock
                 TicketRows(
                     ticket: $ticket,
                     preview: preview,
+                    onLimitPrice: { isLimitPriceOpen = true },
                     onLeverage: { isLeverageOpen = true },
                     onAutoClose: { isAutoCloseOpen = true }
                 )
@@ -47,6 +49,9 @@ struct TicketView: View {
             }
             .padding(.horizontal, Spacing.s16)
             .padding(.bottom, Spacing.s8)
+        }
+        .sheet(isPresented: $isLimitPriceOpen) {
+            LimitPriceSheet(ticket: $ticket)
         }
         .sheet(isPresented: $isLeverageOpen) {
             LeverageSheet(ticket: $ticket)
