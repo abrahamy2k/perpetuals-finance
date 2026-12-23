@@ -49,10 +49,7 @@ final class EventsOverSheetsTests: XCTestCase {
         XCTAssertTrue(notice.waitUntilSettled())
         let title = app.staticTexts["Long SOL opened"]
         XCTAssertLessThanOrEqual(notice.frame.maxY, title.frame.minY)
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = "opened-under-a-notice"
-        picture.lifetime = .keepAlways
-        add(picture)
+        keep(screenshot: "opened-under-a-notice")
         app.buttons["result.view"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["position.card"].waitForExistence(timeout: 5))
         XCTAssertTrue(app.buttons["position.close"].waitUntilSettled())
@@ -71,12 +68,17 @@ final class EventsOverSheetsTests: XCTestCase {
         for button in ["review.confirm", "Continue"] where app.buttons[button].exists {
             XCTAssertFalse(notice.frame.intersects(app.buttons[button].frame), button)
         }
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = screenshot
-        picture.lifetime = .keepAlways
-        add(picture)
+        keep(screenshot: screenshot)
         notice.tap()
         XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
+    }
+
+    @MainActor
+    private func keep(screenshot name: String) {
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = name
+        picture.lifetime = .keepAlways
+        add(picture)
     }
 
     @MainActor
