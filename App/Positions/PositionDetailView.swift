@@ -279,6 +279,8 @@ struct PositionDetailView: View {
         }
         // Seen where Positions says it, and heard here.
         .accessibilityElement(children: .ignore)
+        // A text and not a control: with no trait the system takes it for something to touch, and too small.
+        .accessibilityAddTraits(.isStaticText)
         .accessibilityLabel("Unrealised PnL, before fees, \(amount), \(share)")
         .accessibilityIdentifier("position.pnl")
     }
