@@ -116,7 +116,7 @@ final class FilmTests: XCTestCase {
         // 1.2 s of "Adding…", which the app waits for its answer, then the result: 0.86 s to its last step.
         rest(4.2)
         mark("result at rest")
-        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 5.5% to liquidation")
+        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 5.5% to liquidation, Safe")
         hand.tap(hand.place(of: app.buttons["addMargin.done"]))
         rest(1.8)
         mark("end")

@@ -219,6 +219,14 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     }
 }
 
+/// A figure of a position before and after it changed.
+public struct FigureChange: Hashable, Sendable, Identifiable {
+    public let name: String
+    public let before: String
+    public let after: String
+    public var id: String { name }
+}
+
 /// The Add margin result: the room coming back on one line,
 /// "4.3% → 6.9% to liquidation", each figure in its state's style, then the headline, the rows and the note.
 public struct AddMarginResultCopy: Hashable, Sendable {
@@ -233,6 +241,10 @@ public struct AddMarginResultCopy: Hashable, Sendable {
     public let marginRow: String
     public let leverageRow: String
     public let stateRow: String
+    /// Margin, leverage and liquidation price, as the screen lists them.
+    public let changes: [FigureChange]
+    /// What the screen does not write and VoiceOver says.
+    public let spoken: String
 
     public init(amount: Decimal, before: PositionSnapshot, after: PositionSnapshot) {
         beforeFigure = NumberFormat.distancePercent(
@@ -242,6 +254,20 @@ public struct AddMarginResultCopy: Hashable, Sendable {
         changeLine = "\(beforeFigure) \u{2192} \(afterFigure) to liquidation"
         headline = TicketCopy.added(
             amount, liquidation: after.liquidationPrice, direction: after.position.direction)
+        let direction = after.position.direction
+        spoken = TicketCopy.marginAdded(amount: amount, liquidation: after.liquidationPrice, direction: direction)
+        changes = [
+            FigureChange(
+                name: "Margin", before: NumberFormat.dollars(before.position.margin),
+                after: NumberFormat.dollars(after.position.margin)),
+            FigureChange(
+                name: "Leverage", before: NumberFormat.effectiveLeverage(before.effectiveLeverage),
+                after: NumberFormat.effectiveLeverage(after.effectiveLeverage)),
+            FigureChange(
+                name: "Liquidation price",
+                before: NumberFormat.liquidationPrice(before.liquidationPrice, direction: direction),
+                after: NumberFormat.liquidationPrice(after.liquidationPrice, direction: direction)),
+        ]
         note =
             "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(after.position.margin)) of margin."
         marginRow =

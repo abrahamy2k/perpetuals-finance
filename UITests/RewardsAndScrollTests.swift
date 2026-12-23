@@ -155,7 +155,7 @@ final class RewardsAndScrollTests: XCTestCase {
         confirm.tap()
         XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
         XCTAssertEqual(
-            app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 10.8% to liquidation")
+            app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 10.8% to liquidation, Safe")
         sleep(2)
         keepScreenshot(named: "position-add-margin-safe-added")
         app.buttons["addMargin.done"].tap()

@@ -41,10 +41,10 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         // The sheet shows the Added result with the room coming back.
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$50.00 added. Liquidation now $0.2060.")
-        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation")
-        XCTAssertTrue(
-            app.staticTexts["PnL in dollars stays the same. Return % now uses $250.00 of margin."].exists)
+        XCTAssertEqual(
+            result.label, "Margin added. $50.00 added. Liquidation now $0.2060. PnL in dollars stays the same.")
+        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "4.3% to 6.9% to liquidation, Safe")
+        XCTAssertTrue(app.descendants(matching: .any)["Liquidation price, $0.2118 to $0.2060"].exists)
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
         keepScreenshot(named: "positions-add-margin-added-result")
@@ -159,8 +159,11 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["addMargin.confirm"].tap()
         let result = app.staticTexts["addMargin.result"]
         XCTAssertTrue(result.waitForExistence(timeout: 5))
-        XCTAssertEqual(result.label, "$27.00 added. Liquidation now $0.2087.")
-        XCTAssertEqual(app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 2.9% to liquidation")
+        XCTAssertEqual(
+            result.label, "Margin added. $27.00 added. Liquidation now $0.2087. PnL in dollars stays the same.")
+        XCTAssertEqual(
+            app.descendants(matching: .any)["addMargin.change"].label,
+            "1.5% to 2.9% to liquidation, Caution, under 5% to liquidation")
         // The figure steps 620 to 860 ms after the result appears: capture it settled.
         sleep(1)
         keepScreenshot(named: "position-add-margin-added")
