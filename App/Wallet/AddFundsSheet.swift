@@ -42,6 +42,14 @@ struct AddFundsSheet: View {
         _input = State(initialValue: AmountInput())
     }
 
+    /// Over any screen of the visit, with the answers its launch asked for.
+    init(model: HomeModel, close: @escaping () -> Void, viewWallet: @escaping () -> Void) {
+        self.init(
+            available: model.account.available, fails: model.addFundsFails,
+            add: { if model.addFunds($0) { close() } }, close: close, viewWallet: viewWallet,
+            unknown: model.addFundsUnknown, pending: { model.beginPending(.addFunds(amount: $0)) })
+    }
+
     var body: some View {
         let state = AddFunds.evaluate(input.value, available: available)
         VStack(spacing: Spacing.s16) {

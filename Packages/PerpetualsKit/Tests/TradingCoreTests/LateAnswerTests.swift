@@ -91,7 +91,7 @@ final class LateAnswerTests: XCTestCase {
             position, amount: 300, available: .exact("1950.14"), markPrice: .exact("187.01"), rules: DemoData.rules)
         guard case .aboveSize(let maximum)? = state.issues.first else { return XCTFail("Expected above size") }
         XCTAssertEqual(
-            AddMarginState.aboveSizeText(maximum: maximum, size: position.size),
-            "You can add up to $280.00. Margin cannot be more than the $350.00 size.")
+            AddMarginState.aboveSizeText(maximum: maximum),
+            "You can add up to $280.00.")
     }
 }

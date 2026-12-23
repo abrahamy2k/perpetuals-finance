@@ -253,6 +253,9 @@ final class HomeModel {
 
     /// How the simulated venue answers writes that close their sheet or dialog (`-order-answer`).
     var writeAnswer = OrderAnswer.filled
+    /// The first Add funds fails, or gets no answer (`-add-funds-fails`, `-add-funds-unknown`).
+    var addFundsFails = false
+    var addFundsUnknown = false
 
     func cancel(orderID: String) {
         guard let order = account.orders.first(where: { $0.id == orderID }) else { return }

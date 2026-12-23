@@ -12,6 +12,8 @@ struct PositionDetailView: View {
     var answer = OrderAnswer.filled
     /// After a liquidation, Browse markets opens the Markets tab (as on web).
     var browseMarkets: () -> Void = {}
+    /// The Wallet, for funds added from here whose answer did not come.
+    var showWallet: () -> Void = {}
 
     @State private var sheet: Sheet?
     /// How far the end of a position closed on this screen has gone.
@@ -191,7 +193,8 @@ struct PositionDetailView: View {
                 confirm: { amount in model.addMargin(positionID: positionID, amount: amount, announce: false) },
                 cancel: { self.sheet = nil },
                 answer: answer,
-                session: model
+                session: model,
+                showWallet: showWallet
             )
         case .autoClose:
             AutoCloseSheet(

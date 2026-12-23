@@ -27,6 +27,8 @@ extension RiskAssessment {
 /// Add margin chips (flows.md §7): the smallest whole dollar amount whose fresh recompute clears the band of
 /// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Reach Safe: buffer > 55% and distance ≥ 5.5%.
 public enum AddMarginChips {
+    public static let reachSafe = "Reach Safe"
+
     public struct Chip: Hashable, Sendable {
         public let title: String
         public let amount: Decimal
@@ -46,7 +48,7 @@ public enum AddMarginChips {
                         && distance >= riskRule.distanceCautionBelow + riskRule.distanceBand
                 })
         {
-            chips.append(Chip(title: "Reach Safe", amount: amount))
+            chips.append(Chip(title: reachSafe, amount: amount))
         }
         if state == .danger,
             let amount = smallest(
@@ -59,6 +61,24 @@ public enum AddMarginChips {
             chips.append(Chip(title: "Leave Danger", amount: amount))
         }
         return chips
+    }
+
+    /// The chips on screen: those of the price of now, and the chosen one at the amount it stands for, even when the
+    /// price alone has changed the state meanwhile.
+    public static func shown(_ chips: [Chip], chosen: Chip?) -> [Chip] {
+        guard let chosen else { return chips }
+        guard let index = chips.firstIndex(where: { $0.title == chosen.title }) else {
+            return chosen.title == reachSafe ? [chosen] + chips : chips + [chosen]
+        }
+        var shown = chips
+        shown[index] = chosen
+        return shown
+    }
+
+    /// A chosen chip keeps its promise: when the price moves and its amount no longer gets there, it goes up to the
+    /// next one that does. It never goes down.
+    public static func following(_ chosen: Chip, _ chips: [Chip]) -> Chip {
+        chips.first { $0.title == chosen.title && $0.amount > chosen.amount } ?? chosen
     }
 
     private static func smallest(

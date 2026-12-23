@@ -26,10 +26,15 @@ public enum AddMarginState: Hashable, Sendable {
         return []
     }
 
-    /// `You can add up to $280.00. Margin cannot be more than the $350.00 size.`
-    public static func aboveSizeText(maximum: Decimal, size: Decimal) -> String {
-        "You can add up to \(NumberFormat.dollars(maximum)). "
-            + "Margin cannot be more than the \(NumberFormat.dollars(size)) size."
+    /// `You can add up to $280.00.`
+    public static func aboveSizeText(maximum: Decimal) -> String {
+        "You can add up to \(NumberFormat.dollars(maximum))."
+    }
+
+    /// Solved by adding funds: the amount fits the position and is above available.
+    public var needsFunds: Bool {
+        let above = issues.map { if case .aboveAvailable = $0 { true } else { false } }
+        return !above.isEmpty && !above.contains(false)
     }
 
     /// Evaluates adding `amount` to a position at the current mark price.

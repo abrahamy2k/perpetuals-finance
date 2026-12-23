@@ -93,17 +93,7 @@ struct RootView: View {
                 )
             }
             .sheet(isPresented: $addingFunds) {
-                AddFundsSheet(
-                    available: model.account.available,
-                    fails: configuration.addFundsFails,
-                    add: { amount in
-                        if model.addFunds(amount) { addingFunds = false }
-                    },
-                    close: { addingFunds = false },
-                    viewWallet: showWallet,
-                    unknown: configuration.addFundsUnknown,
-                    pending: { model.beginPending(.addFunds(amount: $0)) }
-                )
+                AddFundsSheet(model: model, close: { addingFunds = false }, viewWallet: showWallet)
             }
     }
 
@@ -265,7 +255,8 @@ struct RootView: View {
                 browseMarkets: {
                     path.removeAll()
                     selection = .markets
-                }
+                },
+                showWallet: showWallet
             )
         }
     }

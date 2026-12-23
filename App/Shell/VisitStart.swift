@@ -71,6 +71,8 @@ final class VisitStart {
         model.resolveOutcome = configuration.resolveOutcome
         model.resolveAfter = configuration.resolveAfter
         model.writeAnswer = configuration.orderAnswer
+        model.addFundsFails = configuration.addFundsFails
+        model.addFundsUnknown = configuration.addFundsUnknown
         self.model = model
     }
 }

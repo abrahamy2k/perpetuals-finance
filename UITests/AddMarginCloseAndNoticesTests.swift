@@ -60,7 +60,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["addMargin.chip.Reach Safe"].tap()
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addMargin.writeLine"].waitForExistence(timeout: 5))
-        XCTAssertEqual(app.staticTexts["addMargin.writeLine"].label, "Not added. Nothing was charged. Try again.")
+        XCTAssertEqual(app.staticTexts["addMargin.writeLine"].label, "Not added. Nothing was charged.")
         keepScreenshot(named: "positions-add-margin-rejected")
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
@@ -250,9 +250,37 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         for digit in "300" { app.buttons["addMargin.key.\(digit)"].tap() }
         let message = app.staticTexts["addMargin.message"]
         XCTAssertTrue(message.waitForExistence(timeout: 5))
-        XCTAssertEqual(message.label, "You can add up to $280.00. Margin cannot be more than the $350.00 size.")
+        XCTAssertEqual(message.label, "You can add up to $280.00.")
         XCTAssertFalse(app.buttons["addMargin.confirm"].isEnabled)
         keepScreenshot(named: "position-add-margin-above-size")
+    }
+
+    /// Above available the button adds funds, over the same sheet, and the amount is still there afterwards.
+    @MainActor
+    func testAddMarginOffersFunds() {
+        let app = launch()
+        app.buttons["home.action.trade"].tap()
+        app.buttons["picker.market.SOL"].tap()
+        for digit in "1500" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].waitUntilSettled()
+        app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["dock.trade"].waitForExistence(timeout: 5))
+        openDOGE(app)
+        app.buttons["position.addMargin"].tap()
+        for digit in "600" { app.buttons["addMargin.key.\(digit)"].tap() }
+        XCTAssertEqual(app.staticTexts["addMargin.message"].label, "More than you have available.")
+        XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add funds")
+        keepScreenshot(named: "position-add-margin-needs-funds")
+        app.buttons["addMargin.confirm"].tap()
+        XCTAssertTrue(app.buttons["$500"].waitForExistence(timeout: 5))
+        app.buttons["$500"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.buttons["addFunds.confirm"].waitForNonExistence(timeout: 10))
+        XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add $600")
+        XCTAssertTrue(app.buttons["addMargin.confirm"].isEnabled)
     }
 
     // MARK: Helpers
