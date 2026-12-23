@@ -69,5 +69,6 @@ private struct KeyStyle: ButtonStyle {
                         .strokeBorder(filled ? Color.glassRim : .clear, lineWidth: 0.5)
                 }
             }
+            .pressFeedback(configuration.isPressed)
     }
 }

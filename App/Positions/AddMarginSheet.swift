@@ -171,7 +171,7 @@ struct AddMarginSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                     .accessibilityIdentifier("addMargin.chip.\(chip.title)")
                 }
@@ -259,7 +259,7 @@ private struct AfterCard: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             VStack(alignment: .leading, spacing: Spacing.s8) {
                 HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    DistanceFigure(text: reading.distanceText, state: reading.state)
+                    DistanceFigure(text: reading.distanceText, state: reading.state, rolls: result != nil)
                     Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
                 }
                 .lineLimit(1)

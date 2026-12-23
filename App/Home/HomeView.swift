@@ -84,7 +84,7 @@ struct HomeView: View {
         } label: {
             TradeBanner(banner: banner)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(banner.title). \(banner.body)")
         .accessibilityHint("Opens \(banner.ticker)-USD")
         .accessibilityIdentifier("home.banner")
@@ -131,7 +131,7 @@ private struct BalanceHeader: View {
                     .frame(width: 44, height: 44)
                     .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel(isHidden ? "Show balance" : "Hide balance")
             }
             if let availableText, !isHidden {
@@ -223,7 +223,7 @@ private struct ActionButton: View {
             .frame(minWidth: isStacked ? nil : 82)
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("home.action.\(action.rawValue)")
     }
 }
@@ -257,7 +257,7 @@ private struct SafetyLineView: View {
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
@@ -294,7 +294,7 @@ private struct SafetyLineView: View {
                     .frame(minWidth: 44, minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(line.actionAccessibilityLabel)
         }
         .padding(.leading, Spacing.s16)

@@ -90,7 +90,7 @@ struct MarketPickerSheet: View {
                             .padding(.vertical, Spacing.s4)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityIdentifier("picker.market.\(market.listing.baseAsset)")
                 }
             }

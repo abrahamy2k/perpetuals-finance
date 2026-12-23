@@ -42,14 +42,44 @@ struct PositionReading {
         stateWord = snapshot.assessment.label ?? "Safe"
     }
 
+    /// The position an order has just opened: its entry is the price of now.
+    init(preview: OrderPreview) {
+        let price = NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
+        distanceText = NumberFormat.riskPercent(preview.distanceToLiquidation)
+        liquidationText = "Liquidation at " + price
+        priceText = "at " + price
+        shortState = preview.assessment.rowLabel ?? "Safe"
+        meter = MeterPosition(gap: preview.distanceToLiquidation)
+        entryFraction = meter.fraction
+        state = preview.assessment.state
+        reasonText = nil
+        stateWord = preview.assessment.label ?? "Safe"
+    }
+
     /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
     let stateWord: String
 }
 
-/// The display figure card of P2: distance at Distance/Display, the state, the meter and the liquidation price.
+/// The distance of a position on a glass card.
 struct PositionDistanceCard: View {
+    let reading: PositionReading
+
+    var body: some View {
+        DistanceReading(reading: reading)
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .glassCard()
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("position.card")
+    }
+}
+
+/// The figure in its state's width, what it is and the price it is measured to, the meter and the state. The detail
+/// of a position holds it on a card, and the result of an order shows it first, drawn once.
+struct DistanceReading: View {
     @Environment(\.dangerColor) private var dangerColor
     let reading: PositionReading
+    var birth: MeterBirth?
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s12) {
@@ -57,35 +87,48 @@ struct PositionDistanceCard: View {
                 HStack(spacing: Spacing.s12) { figure }
                 VStack(alignment: .leading, spacing: Spacing.s4) { figure }
             }
-            MeterLine(fraction: reading.meter.fraction, state: reading.state, entry: reading.entryFraction)
-                .frame(height: 20)
-            HStack(spacing: Spacing.s4) {
-                if reading.state == .danger {
-                    Image(systemName: "exclamationmark.triangle.fill")
-                        .font(.system(size: 12, weight: .semibold))
-                        .accessibilityHidden(true)
+            MeterLine(
+                fraction: reading.meter.fraction, state: reading.state, entry: reading.entryFraction, birth: birth
+            )
+            .frame(height: 20)
+            VStack(alignment: .leading, spacing: Spacing.s12) {
+                HStack(spacing: Spacing.s4) {
+                    if reading.state == .danger {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .font(.system(size: 12, weight: .semibold))
+                            .accessibilityHidden(true)
+                    }
+                    Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
                 }
-                Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
+                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
+                if reading.state == .danger, let reason = reading.reasonText {
+                    Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                }
             }
-            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
-            if reading.state == .danger, let reason = reading.reasonText {
-                Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
+            .follows(birth)
         }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .glassCard()
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("position.card")
     }
 
     @ViewBuilder private var figure: some View {
+        // Shown once, final, when the marker rests: it never counts up.
         DistanceFigure(text: reading.distanceText, state: reading.state, size: .display)
+            .opacity(birth?.hasLanded == false ? 0 : 1)
+            .animation(
+                .timingCurve(0.165, 0.84, 0.44, 1, duration: Double(OpenTimeline.figureFade) / 1_000),
+                value: birth?.hasLanded)
         VStack(alignment: .leading, spacing: 0) {
             Text("to liquidation")
             Text(reading.priceText).accessibilityLabel(reading.liquidationText)
         }
         .textStyle(.wideCaption)
         .foregroundStyle(Color.textSecondaryStrong)
+    }
+}
+
+extension View {
+    /// What comes in just after the figure of a position that has opened.
+    func follows(_ birth: MeterBirth?) -> some View {
+        opacity(birth?.isFollowed == false ? 0 : 1)
+            .animation(.easeOut(duration: Double(OpenTimeline.followFade) / 1_000), value: birth?.isFollowed)
     }
 }

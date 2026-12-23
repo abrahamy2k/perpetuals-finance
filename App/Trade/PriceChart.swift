@@ -140,7 +140,7 @@ struct PriceChartSection: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("chart.range.\(option.rawValue)")
         }

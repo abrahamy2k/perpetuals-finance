@@ -83,7 +83,7 @@ struct AddFundsSheet: View {
                             .frame(minHeight: 44)
                             .contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityAddTraits(selected ? .isSelected : [])
                 }
                 Spacer(minLength: 0)

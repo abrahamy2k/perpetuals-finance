@@ -5,7 +5,8 @@ import TradingCore
 /// P3 Close (Figma 1508:3038): 25, 50, 75 or 100% of the size, or a size typed on the keypad, the
 /// estimate after fees, then Close. A close that would leave under the minimum margin is not offered.
 struct CloseSheet: View {
-    let snapshot: PositionSnapshot
+    /// The position at the price of now.
+    let latest: PositionSnapshot
     let confirm: (Decimal) -> Void
     let cancel: () -> Void
     var answer = OrderAnswer.filled
@@ -21,9 +22,10 @@ struct CloseSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
-    private static let words: [Decimal: String] = [
-        .exact("0.25"): "A quarter of", .exact("0.5"): "Half of", .exact("0.75"): "Three quarters of", 1: "All of",
-    ]
+    /// The position as it was when the press on the button began: under a finger the figures stand still.
+    @State private var held: PositionSnapshot?
+
+    private var snapshot: PositionSnapshot { held ?? latest }
 
     private var share: Decimal {
         if let chip { return chip }
@@ -40,10 +42,23 @@ struct CloseSheet: View {
             && CloseEstimate.canClose(margin: snapshot.position.margin, share: share, rules: DemoData.rules)
     }
 
-    private var caption: String {
-        let size = NumberFormat.dollars(snapshot.position.size)
-        if let chip, let word = Self.words[chip] { return "\(word) the \(size) size" }
-        return "Of the \(size) size"
+    /// One line under the amount: what comes back, or the size that bounds it when it is not valid.
+    private func caption(_ estimate: CloseEstimate) -> String {
+        allowed
+            ? "Back to available \(NumberFormat.dollars(estimate.cashBack))"
+            : "Of the \(NumberFormat.dollars(snapshot.position.size)) size"
+    }
+
+    /// Why the amount cannot be closed, or, before anything is typed, why a chip is off.
+    private var limit: String? {
+        let margin = snapshot.position.margin
+        let leave = "Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, or close 100%."
+        if overSize { return "You can close up to \(NumberFormat.dollars(snapshot.position.size))." }
+        if share > 0 && !allowed { return leave }
+        let chipsOff = CloseEstimate.shares.contains {
+            !CloseEstimate.canClose(margin: margin, share: $0, rules: DemoData.rules)
+        }
+        return chipsOff ? leave : nil
     }
 
     var body: some View {
@@ -62,18 +77,11 @@ struct CloseSheet: View {
                         .textStyle(.wideBalance)
                         .foregroundStyle(Color.textPrimary)
                         .contentTransition(.numericText())
-                        Text(caption)
-                            .textStyle(.wideCaption)
-                            .foregroundStyle(Color.textSecondary)
-                        // The money back, directly under the amount closed (flows.md §8).
-                        Text(
-                            "Back to available "
-                                + NumberFormat.dollars(estimate.cashBack)
-                        )
-                        .textStyle(.bodyStrong)
-                        .foregroundStyle(Color.textPrimary)
-                        .padding(.top, Spacing.s4)
-                        .accessibilityIdentifier("close.backToAvailable")
+                        Text(caption(estimate))
+                            .textStyle(allowed ? .bodyStrong : .wideCaption)
+                            .foregroundStyle(allowed ? Color.textPrimary : Color.textSecondary)
+                            .frame(minHeight: 22)
+                            .accessibilityIdentifier("close.backToAvailable")
                     }
                     .accessibilityElement(children: .combine)
                     HStack(spacing: Spacing.s8) {
@@ -82,18 +90,19 @@ struct CloseSheet: View {
                         }
                     }
                     VStack(spacing: Spacing.s12) {
-                        // Fees first, then the result they leave, so the sheet adds up (flows.md §8).
+                        FigureRow(
+                            label: "Result after fees", value: NumberFormat.signedDollars(net),
+                            tone: net == 0 ? .textPrimary : net > 0 ? .textGain : .textLoss)
                         FigureRow(
                             label: CloseEstimate.feesLabel, value: NumberFormat.dollars(estimate.feesOpenAndClose))
-                        FigureRow(label: "Result after fees", value: NumberFormat.signedDollars(net))
                         if share < 1 {
                             FigureRow(
                                 label: "Left open", value: "\(NumberFormat.dollars(estimate.remaining.margin)) margin")
                             FigureRow(
                                 label: "Liquidation price",
-                                value: NumberFormat.liquidationPrice(
-                                    estimate.liquidationPrice, direction: position.direction)
-                                    + ", unchanged"
+                                value: "Still "
+                                    + NumberFormat.liquidationPrice(
+                                        estimate.liquidationPrice, direction: position.direction)
                             )
                         }
                     }
@@ -101,36 +110,26 @@ struct CloseSheet: View {
                     .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
                 }
             }
+            if let limit, writeLine == nil { InlineNotice(text: limit, identifier: "close.minimum") }
             if stale { WritesPausedLine() }
             if let line = writeLine {
                 Text(line).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .accessibilityIdentifier("close.writeLine")
             }
-            Button(writeTitle ?? estimate.confirmTitle) {
+            Button(writeTitle ?? (allowed ? estimate.closeTitle : "Close")) {
                 let flow = write ?? WriteFlow(answer: answer, session: session)
                 write = flow
                 let chosen = share
                 flow.submit(
                     pending: .close(
-                        positionID: snapshot.position.id, share: chosen, markPrice: snapshot.markPrice),
+                        positionID: snapshot.position.id, share: chosen, markPrice: latest.markPrice),
                     closeSheet: { cancel() },
                     { confirm(chosen) })
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle { held = $0 ? latest : nil })
             .disabled(!allowed || stale || write?.isBusy == true)
             .accessibilityIdentifier("close.confirm")
-            if share > 0 && !allowed {
-                Text(
-                    overSize
-                        ? "This position's size is \(NumberFormat.dollars(snapshot.position.size))."
-                        : "Leave at least \(NumberFormat.dollars(DemoData.rules.minimumMargin)) of margin, "
-                            + "or close it all."
-                )
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textPrimary)
-                .accessibilityIdentifier("close.minimum")
-            }
             Keypad(identifier: "close.key") { key in
                 if chip != nil {
                     chip = nil
@@ -169,10 +168,9 @@ struct CloseSheet: View {
         switch write?.phase {
         case .rejected?:
             return write?.resolvedText
-                ?? "Not closed. Your position is unchanged. \(base) moved more than 0.5% before it filled."
+                ?? "Not closed. \(base) moved more than 0.5%."
         case .unknown?:
-            return "We could not confirm this close. It may have gone through. Checking your position. "
-                + "You can close this. The position shows Pending until it clears."
+            return "No answer yet. It may have closed. You can leave this screen."
         case .stillChecking?: return PendingCopy.stillChecking
         default: return nil
         }
@@ -193,7 +191,7 @@ struct CloseSheet: View {
                 .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .disabled(!allowed)
         .opacity(allowed ? 1 : 0.4)
         .accessibilityAddTraits(selected ? .isSelected : [])

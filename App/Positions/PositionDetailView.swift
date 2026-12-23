@@ -157,7 +157,7 @@ struct PositionDetailView: View {
         switch sheet {
         case .close:
             CloseSheet(
-                snapshot: snapshot,
+                latest: snapshot,
                 confirm: { share in
                     model.close(positionID: positionID, share: share)
                     self.sheet = nil
@@ -187,7 +187,9 @@ struct PositionDetailView: View {
                     entryPrice: position.entryPrice,
                     margin: position.margin
                 ),
-                current: position.autoClose
+                current: position.autoClose,
+                points: model.priceHistory[position.marketSymbol]?.drawn(in: .oneDay, now: .now) ?? [],
+                isDanger: snapshot.assessment.state == .danger
             ) { set in
                 if let set { model.setAutoClose(set, positionID: positionID) }
                 self.sheet = nil
@@ -274,7 +276,7 @@ struct PositionDetailView: View {
                     Text(position.autoClose.isEmpty ? "Set" : "Edit").textStyle(.brandLink)
                         .foregroundStyle(Color.brandAccentSoft).frame(minHeight: 44).contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .disabled(model.pendingWrite(onPosition: position.id) != nil)
                 .accessibilityIdentifier("position.autoClose")
             }

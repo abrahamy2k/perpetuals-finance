@@ -131,8 +131,8 @@ struct RootView: View {
             .overlay(alignment: .bottom) { banners }
             // The banners sit outside the preferences reader, so they take the contrast's danger colour here.
             .environment(\.dangerColor, overlayDanger)
-            .animation(.snappy, value: model.banner)
-            .animation(.snappy, value: model.eventBanner)
+            .animation(.easeOut(duration: 0.2), value: model.banner)
+            .animation(.easeOut(duration: 0.2), value: model.eventBanner)
             .environment(\.pricesStale, model.isStale)
             .environment(\.bannerSpace, bannerSpaceHeight)
     }
@@ -199,6 +199,13 @@ struct RootView: View {
         )
     }
 
+    /// It rises 8 pt as it fades in over 200 ms, and only fades as it leaves, over 160.
+    private var bannerTransition: AnyTransition {
+        .asymmetric(
+            insertion: reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)),
+            removal: .opacity.animation(.easeIn(duration: 0.16)))
+    }
+
     @ViewBuilder private var banners: some View {
         if let event = model.eventBanner {
             EventBannerView(
@@ -212,14 +219,14 @@ struct RootView: View {
             .id(event.id)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
             .padding(.bottom, bannerBottom)
-            .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+            .transition(bannerTransition)
         } else if let banner = model.banner {
             ConfirmationBannerView(text: banner.text, dismiss: model.dismissBanner, isOutcome: banner.isOutcome)
                 // A new identity per confirmation, so a replacing banner is announced again.
                 .id(model.bannerSerial)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
                 .padding(.bottom, bannerBottom)
-                .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: Spacing.s8)))
+                .transition(bannerTransition)
         }
     }
 

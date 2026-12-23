@@ -170,6 +170,9 @@ public struct CloseEstimate: Hashable, Sendable {
         "Close \(PendingCopy.percent(share)) \u{00B7} about \(NumberFormat.signedDollars(resultAfterFees)) after fees"
     }
 
+    /// The action and its share, nothing else: `Close 50%`. The result is in the rows above it.
+    public var closeTitle: String { "Close \(PendingCopy.percent(share))" }
+
     /// The close fee in cents, as the Wallet row names it: `After $0.52 fee`.
     public var feeCents: Decimal { fee.cents }
 

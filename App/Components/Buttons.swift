@@ -6,6 +6,8 @@ import SwiftUI
 struct PrimaryButtonStyle: ButtonStyle {
     /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
     var hollowWhenDisabled = false
+    /// A press has begun, or is over: the figures it acts on stand still between the two.
+    var onPressing: ((Bool) -> Void)?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -30,6 +32,8 @@ struct PrimaryButtonStyle: ButtonStyle {
                 )
             )
             .contentShape(Capsule())
+            .pressFeedback(configuration.isPressed)
+            .onChange(of: configuration.isPressed) { _, pressed in onPressing?(pressed) }
     }
 }
 
@@ -56,6 +60,7 @@ struct SecondaryButtonStyle: ButtonStyle {
             )
             .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
             .contentShape(Capsule())
+            .pressFeedback(configuration.isPressed)
     }
 }
 
@@ -91,7 +96,7 @@ struct RoundGlassButton: View {
                 .contentShape(Circle())
                 .roundGlass(in: Circle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(label)
     }
 }
@@ -99,6 +104,8 @@ struct RoundGlassButton: View {
 /// A sheet header, 44 pt high: close at the leading edge, the title centred.
 struct SheetHeader: View {
     let title: String
+    /// A word at the trailing edge that changes how the sheet is used.
+    var action: TextLink?
     let close: () -> Void
 
     var body: some View {
@@ -111,6 +118,7 @@ struct SheetHeader: View {
             HStack {
                 RoundGlassButton(icon: "x", label: "Close", action: close)
                 Spacer()
+                action
             }
         }
         .frame(minHeight: 44)
@@ -121,6 +129,7 @@ struct SheetHeader: View {
 struct FigureRow: View {
     let label: String
     let value: String
+    var tone = Color.textPrimary
 
     var body: some View {
         ViewThatFits(in: .horizontal) {
@@ -143,7 +152,7 @@ struct FigureRow: View {
     }
 
     private var valueText: some View {
-        Text(value).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
+        Text(value).textStyle(.widePrice).foregroundStyle(tone)
     }
 }
 
@@ -161,7 +170,7 @@ struct TextLink: View {
                 .frame(minWidth: 44, minHeight: 44)
                 .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier(identifier ?? title)
     }
 }

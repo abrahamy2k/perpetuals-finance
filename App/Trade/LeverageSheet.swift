@@ -168,79 +168,6 @@ struct DistanceMeter: View {
     }
 }
 
-/// The meter: the liquidation line at the left, the 2% and 5% ticks, and the marker at the distance
-/// (0 to 20% of the mark). Only Danger takes colour and the taller line; Caution fills grey.
-struct MeterLine: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let fraction: Decimal
-    let state: RiskState
-    /// The reading before a change, drawn as a hollow 10 pt ring on the same track (Add margin preview).
-    var before: (fraction: Decimal, state: RiskState)?
-    /// Where the entry sits on the same track; a thin tick.
-    var entry: Decimal?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-
-    var body: some View {
-        GeometryReader { proxy in
-            let width = proxy.size.width
-            let mid = proxy.size.height / 2
-            let x = Self.centre(fraction, width: width)
-            let danger = state == .danger
-            ZStack(alignment: .topLeading) {
-                Rectangle().fill(Color.riskTrack).frame(width: width, height: 1).offset(y: mid - 0.5)
-                ForEach([0.1, 0.25], id: \.self) { tick in
-                    Rectangle().fill(Color.riskTick).frame(width: 1, height: 6)
-                        .offset(x: width * tick, y: mid - 3)
-                }
-                if let entry {
-                    Rectangle().fill(Color.riskTick).frame(width: 1, height: 12)
-                        .offset(x: Self.centre(entry, width: width), y: mid - 6)
-                }
-                Rectangle()
-                    .fill(danger ? dangerColor : Color.riskTick)
-                    .frame(width: x, height: 2)
-                    .offset(y: mid - 1)
-                Rectangle()
-                    .fill(danger ? dangerColor : Color.textPrimary)
-                    .frame(width: 2, height: danger ? 16 : 12)
-                    .offset(y: mid - (danger ? 8 : 6))
-                if let before {
-                    Circle()
-                        .strokeBorder(Self.color(before.state, danger: dangerColor), lineWidth: 1.5)
-                        .background(Circle().fill(Color.bgCanvas))
-                        .frame(width: 10, height: 10)
-                        .offset(x: Self.centre(before.fraction, width: width) - 5, y: mid - 5)
-                }
-                Circle()
-                    .fill(Color.textPrimary)
-                    .frame(width: 10, height: 10)
-                    .background(Circle().fill(Color.bgCanvas).padding(-2))
-                    .offset(x: x - 5, y: mid - 5)
-                    .animation(reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1), value: x)
-            }
-        }
-        // The dot's animation covers its whole position, not only `x`: when the line above the meter goes at the same
-        // moment, the dot travelled to the new height by itself. Grouped, the meter moves as one and only `x` animates.
-        .geometryGroup()
-        .accessibilityHidden(true)
-    }
-
-    /// The centre of a marker: the track starts after the 2 pt liquidation line.
-    private static func centre(_ fraction: Decimal, width: CGFloat) -> CGFloat {
-        2 + (width - 2) * min(CGFloat(NSDecimalNumber(decimal: fraction).doubleValue), 1)
-    }
-
-    /// The before ring's colour follows its state: Danger in risk colour, Caution grey, Safe white.
-    static func color(_ state: RiskState, danger: Color) -> Color {
-        switch state {
-        case .danger: danger
-        case .caution: .textSecondary
-        case .safe: .textPrimary
-        }
-    }
-}
-
 // MARK: - Stepper and chips
 
 /// At accessibility sizes the ruler becomes a stepper: −, the range, + (56 pt buttons).
@@ -271,7 +198,7 @@ private struct LeverageStepper: View {
                 .background(Color.fillSecondary, in: Circle())
                 .overlay(Circle().stroke(Color.borderGlass, lineWidth: 0.5))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .disabled(!enabled)
         .opacity(enabled ? 1 : 0.4)
         .accessibilityLabel(label)
@@ -310,7 +237,7 @@ private struct LeverageChips: View {
                     .background(Capsule().fill(selected ? Color.textPrimary : Color.surfaceTintStrongOpaque))
                     .overlay(Capsule().stroke(Color.borderGlass, lineWidth: selected ? 0 : 0.5))
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityAddTraits(selected ? .isSelected : [])
             .accessibilityIdentifier("leverage.chip.\(chip.title)")
         }

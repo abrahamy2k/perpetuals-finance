@@ -29,6 +29,8 @@ struct ReviewSheet: View {
     @State private var refused = false
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
+    /// The button is held, or its question waits: the figures stand still, and a new price is read after it.
+    @State private var isPressing = false
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -91,13 +93,18 @@ struct ReviewSheet: View {
                 .task(id: stepKey) { await advance() }
                 .onDisappear { if let pendingID { session?.watching.remove(pendingID) } }
                 .onChange(of: current) { _, new in
-                    if let new { state = flow.reduce(state, .priceUpdated(new)) }
+                    if let new, !isPressing { state = flow.reduce(state, .priceUpdated(new)) }
+                }
+                .onChange(of: isPressing) { _, pressing in
+                    if let current, !pressing { state = flow.reduce(state, .priceUpdated(current)) }
+                }
+                .sensoryFeedback(.impact(weight: .heavy), trigger: isSubmitting) { _, sent in
+                    sent && preview.assessment.state == .danger
                 }
         }
     }
 
     private func content(_ preview: OrderPreview) -> some View {
-        let side = preview.direction == .long ? "Long" : "Short"
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let reading = LeverageReading(
             market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
@@ -107,7 +114,7 @@ struct ReviewSheet: View {
             SheetHeader(title: "Review order", close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
                 VStack(spacing: Spacing.s16) {
-                    header(preview, side: side)
+                    ReviewHeader(ticker: market.baseAsset, preview: preview)
                     VStack(spacing: Spacing.s12) {
                         FigureRow(label: "Leverage", value: NumberFormat.leverage(preview.leverage))
                         FigureRow(label: "Size", value: NumberFormat.dollars(preview.size))
@@ -118,7 +125,7 @@ struct ReviewSheet: View {
                         )
                     }
                     ReviewDistanceCard(reading: reading)
-                    autoCloseRows(preview.autoClose)
+                    AutoCloseRows(autoClose: preview.autoClose)
                     if let note {
                         Text(note)
                             .textStyle(.wideCaption)
@@ -138,6 +145,25 @@ struct ReviewSheet: View {
             }
             secondPositionNotice
             if stale && !isBusy { WritesPausedLine() }
+            confirmButton(preview)
+            if case .unknown = state {
+                checkingLine
+            } else if case .stillChecking = state {
+                checkingLine
+            }
+        }
+    }
+
+    /// An order that opens in Danger is held until it fills. The others, and new figures to accept, take a tap.
+    @ViewBuilder private func confirmButton(_ preview: OrderPreview) -> some View {
+        if preview.assessment.state == .danger, !isBusy, !isPriceMoved {
+            HoldButton(
+                label: holdTitle(preview), confirmLabel: "Confirm: " + orderTitle(preview), order: preview,
+                onPressing: { isPressing = $0 }, send: primaryAction
+            )
+            .disabled(stale)
+            .accessibilityIdentifier("review.confirm")
+        } else {
             Button(action: primaryAction) {
                 HStack(spacing: Spacing.s8) {
                     if isBusy { ProgressView().tint(Color.textPrimary) }
@@ -148,42 +174,25 @@ struct ReviewSheet: View {
             .disabled(stale && !isBusy)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
-            if case .unknown = state {
-                checkingLine
-            } else if case .stillChecking = state {
-                checkingLine
-            }
         }
     }
 
-    private func header(_ preview: OrderPreview, side: String) -> some View {
-        HStack {
-            HStack(spacing: Spacing.s12) {
-                CoinMark(ticker: market.baseAsset, size: 32)
-                VStack(alignment: .leading, spacing: 0) {
-                    Text(preview.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                    Text(side).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                }
-            }
-            Spacer()
-            Text(NumberFormat.wholeOrCents(preview.margin))
-                .textStyle(.wideBalance)
-                .foregroundStyle(Color.textPrimary)
-        }
-        .accessibilityElement(children: .combine)
+    /// `open long · $70`, inside a sentence.
+    private func orderTitle(_ preview: OrderPreview) -> String {
+        let title = TicketCopy.reviewButton(preview)
+        return title.prefix(1).lowercased() + title.dropFirst()
     }
 
-    @ViewBuilder private func autoCloseRows(_ autoClose: AutoClose) -> some View {
-        if !autoClose.isEmpty {
-            VStack(spacing: Spacing.s12) {
-                if let tp = autoClose.takeProfit {
-                    FigureRow(label: "Take profit", value: NumberFormat.price(tp))
-                }
-                if let sl = autoClose.stopLoss {
-                    FigureRow(label: "Stop loss", value: NumberFormat.price(sl))
-                }
-            }
+    private func holdTitle(_ preview: OrderPreview) -> String {
+        switch state {
+        case .rejected, .notSent: "Hold to try again"
+        default: "Hold to " + orderTitle(preview)
         }
+    }
+
+    private var isPriceMoved: Bool {
+        if case .priceMoved = state { return true }
+        return false
     }
 
     @ViewBuilder private var secondPositionNotice: some View {
@@ -314,50 +323,6 @@ struct ReviewSheet: View {
                 state = .stillChecking(preview)
             }
             try? await Task.sleep(for: .milliseconds(300))
-        }
-    }
-}
-
-/// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
-private struct ReviewDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let reading: LeverageReading
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: Spacing.s8) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(reading.stateWord).textStyle(.bodyStrong)
-                }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
-                Spacer(minLength: Spacing.s8)
-                DistanceFigure(text: reading.distanceText, state: reading.state)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            DistanceMeter(reading: reading).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.card")
-    }
-}
-
-/// A scroll view at accessibility sizes, plain content otherwise, so a fitted sheet can measure it.
-struct ScrollIfNeeded<Content: View>: View {
-    let enabled: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if enabled {
-            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
-        } else {
-            content
         }
     }
 }

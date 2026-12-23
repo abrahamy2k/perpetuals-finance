@@ -55,7 +55,7 @@ struct AwayLineView: View {
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
         }
         .padding(.leading, Spacing.s16)
         .padding(.trailing, Spacing.s4)
@@ -123,7 +123,7 @@ struct WhileAwayCard: View {
                     .frame(minWidth: 44, minHeight: 44, alignment: .leading)
                     .contentShape(Rectangle())
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(events.count == 1 ? "View position" : "View positions")
             .accessibilityIdentifier("home.whileAway.view")
         }

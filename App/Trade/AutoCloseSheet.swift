@@ -5,10 +5,7 @@ import TradingCore
 /// Auto close: one price for each side in a grouped card. The chips under it set the active side by its return on
 /// margin. A side with a price says its return and result; a price on the wrong side says where it has to be.
 struct AutoCloseSheet: View {
-    enum Side: Hashable {
-        case takeProfit
-        case stopLoss
-    }
+    typealias Side = AutoCloseSide
 
     enum Source: Hashable {
         case price
@@ -16,18 +13,32 @@ struct AutoCloseSheet: View {
     }
 
     let basis: AutoCloseBasis
+    /// The day's price of an open position: with it the two prices are lines on a chart, moved by hand.
+    let points: [PricePoint]
+    let isDanger: Bool
     let finish: (AutoClose?) -> Void
 
     private let editing: Bool
     @State private var inputs: [Side: (source: Source, input: AmountInput)]
     @State private var active = Side.takeProfit
+    /// One place, two ways to say the same thing: the lines, or the keypad once a field is touched.
+    @State private var isTyping: Bool
     /// The sheet stands on its content, so it grows by a line when a side gets its note.
     @State private var contentHeight: CGFloat = 560
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
-    init(basis: AutoCloseBasis, current: AutoClose, finish: @escaping (AutoClose?) -> Void) {
+    init(
+        basis: AutoCloseBasis,
+        current: AutoClose,
+        points: [PricePoint] = [],
+        isDanger: Bool = false,
+        finish: @escaping (AutoClose?) -> Void
+    ) {
         self.basis = basis
+        self.points = points
+        self.isDanger = isDanger
+        _isTyping = State(initialValue: points.isEmpty)
         self.finish = finish
         editing = !current.isEmpty
         func start(_ price: Decimal?) -> (source: Source, input: AmountInput) {
@@ -107,7 +118,12 @@ struct AutoCloseSheet: View {
     }
 
     private var header: some View {
-        SheetHeader(title: "Auto close") { finish(nil) }.padding(.top, Spacing.s16)
+        SheetHeader(title: "Auto close", action: modeLink) { finish(nil) }.padding(.top, Spacing.s16)
+    }
+
+    private var modeLink: TextLink? {
+        guard !points.isEmpty else { return nil }
+        return TextLink(title: isTyping ? "Chart" : "Type", identifier: "autoClose.mode") { isTyping.toggle() }
     }
 
     private var fields: some View {
@@ -120,8 +136,21 @@ struct AutoCloseSheet: View {
             .padding(.horizontal, Spacing.s16)
             .background(Color.surfaceQuiet, in: card)
             .overlay(card.strokeBorder(Color.glassRim, lineWidth: 0.5))
-            chips
+            if isTyping { chips } else { chart.padding(.top, Spacing.s8) }
         }
+    }
+
+    private var chart: some View {
+        AutoCloseChart(
+            basis: basis, autoClose: autoClose, refused: Set(Side.allCases.filter { error($0) != nil }),
+            points: points, isDanger: isDanger
+        ) { side, price in
+            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+            input.paste(NumberFormat.fixedPlain(price, scale: NumberFormat.priceScale(for: price)))
+            inputs[side] = (.price, input)
+            active = side
+        }
+        .disabled(stale)
     }
 
     private var card: RoundedRectangle { RoundedRectangle(cornerRadius: Radius.card, style: .continuous) }
@@ -139,12 +168,14 @@ struct AutoCloseSheet: View {
                 .disabled(autoClose.isEmpty || !AutoCloseForm.issues(autoClose, basis).isEmpty || stale)
                 .accessibilityIdentifier("autoClose.set")
         }
-        Keypad(identifier: "autoClose.key") { key in
-            // Typing after a chip starts the price afresh.
-            var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
-            if let entry = inputs[active], entry.source == .price { input = entry.input }
-            input.press(key)
-            inputs[active] = (.price, input)
+        if isTyping {
+            Keypad(identifier: "autoClose.key") { key in
+                // Typing after a chip starts the price afresh.
+                var input = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+                if let entry = inputs[active], entry.source == .price { input = entry.input }
+                input.press(key)
+                inputs[active] = (.price, input)
+            }
         }
     }
 
@@ -184,10 +215,11 @@ struct AutoCloseSheet: View {
             if entry.source == .price { return entry.input.display }
             return read(side).price.map { NumberFormat.price($0) } ?? ""
         }()
-        let isActive = active == side
+        let isActive = isTyping && active == side
         let shape = RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
         return Button {
             active = side
+            isTyping = true
         } label: {
             Text(text.isEmpty ? "$0.00" : text)
                 .textStyle(.wideLabel)
@@ -202,7 +234,7 @@ struct AutoCloseSheet: View {
                 // 44 pt to the finger, 40 to the eye.
                 .contentShape(Rectangle().inset(by: -2))
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(side.title) price, \(text.isEmpty ? "empty" : text)")
         .accessibilityAddTraits(isActive ? .isSelected : [])
         .accessibilityIdentifier("autoClose.\(side.key).price")
@@ -232,16 +264,11 @@ struct AutoCloseSheet: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityAddTraits(selected ? .isSelected : [])
             }
         }
         .accessibilityElement(children: .contain)
         .accessibilityLabel("\(active.title) return")
     }
-}
-
-extension AutoCloseSheet.Side {
-    fileprivate var title: String { self == .takeProfit ? "Take profit" : "Stop loss" }
-    fileprivate var key: String { self == .takeProfit ? "tp" : "sl" }
 }

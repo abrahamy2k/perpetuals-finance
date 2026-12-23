@@ -26,7 +26,7 @@ struct Dock: View {
                         .frame(width: 64, height: 64)
                         .contentShape(Circle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .dockGlass(in: Circle())
                 .accessibilityLabel("New trade")
                 .accessibilityShowsLargeContentViewer {
@@ -84,7 +84,7 @@ private struct DockTab: View {
             }
             .contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel(tab.title)
         .accessibilityAddTraits(isSelected ? [.isSelected] : [])
         .accessibilityShowsLargeContentViewer {

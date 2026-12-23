@@ -70,25 +70,35 @@ struct ConfirmationBannerView: View {
             Label {
                 Text(text).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                // Tabler info-circle for an outcome, circle-check for a confirmation (shared/icons/ui).
+                // Tabler info-circle for an outcome, circle-check for a confirmation.
                 TablerIcon(name: isOutcome ? "info-circle" : "circle-check")
             }
-            // Figma 1741:3002: a capsule in Body/Default; opaque, as the Reduce Transparency variant 1746:28405.
-            .textStyle(.bodyDefault)
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            .bannerSurface()
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .padding(.horizontal, Spacing.s16)
         .accessibilityLabel(text)
         .accessibilityHint("Dismisses")
         .accessibilityIdentifier("banner")
         // One announcement per confirmation (flows.md §9 v2.4): this post only; the banner is not a live region.
         .onAppear { AccessibilityNotification.Announcement(text).post() }
+    }
+}
+
+extension View {
+    /// The surface of every floating banner: opaque sheet ink, a white edge at 10%, 44 pt high and more when the text
+    /// needs a second line, which a capsule would cut.
+    fileprivate func bannerSurface(trailing: CGFloat = Spacing.s16) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        return textStyle(.bodyDefault)
+            .foregroundStyle(Color.textPrimary)
+            .padding(.leading, Spacing.s16)
+            .padding(.trailing, trailing)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
+            .background(Color.bgSheet, in: shape)
+            .overlay(shape.strokeBorder(Color.glassRim, lineWidth: 1))
+            .contentShape(shape)
     }
 }
 
@@ -128,15 +138,20 @@ struct EventBannerView: View {
                     TablerIcon(name: "circle-check")
                 }
             }
-            .textStyle(.bodyDefault)
-            .foregroundStyle(Color.textPrimary)
-            .padding(.horizontal, Spacing.s16)
-            .padding(.vertical, Spacing.s12)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: Capsule())
-            .overlay(Capsule().stroke(Color.borderGlass, lineWidth: 0.5))
+            .bannerSurface(trailing: 52)
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
+        // The banner opens what it reports; the small button only lets it go.
+        .overlay(alignment: .trailing) {
+            Button(action: dismiss) {
+                Image("UI/x").resizable().frame(width: 14, height: 14)
+                    .foregroundStyle(Color.textSecondary)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.press)
+            .accessibilityHidden(true)
+        }
         .padding(.horizontal, Spacing.s16)
         .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
         .accessibilityLabel(event.bannerText)

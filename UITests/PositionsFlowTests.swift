@@ -16,7 +16,7 @@ final class PositionsFlowTests: XCTestCase {
         app.buttons["position.close"].tap()
         let confirm = app.buttons["close.confirm"]
         XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertEqual(confirm.label, "Close 50% \u{00B7} about +$4.24 after fees")
+        XCTAssertEqual(confirm.label, "Close 50%")
         keepScreenshot(named: "positions-3-close-50")
         confirm.tap()
         XCTAssertTrue(element(containing: "$35.00", in: app).waitForExistence(timeout: 5))

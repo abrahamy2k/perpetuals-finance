@@ -211,25 +211,18 @@ struct OrderTicketView: View {
                     }
                 }
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(model.mode == .margin ? "Margin" : "Size"), \(model.input.display)")
         .accessibilityIdentifier("ticket.amount")
     }
 
     private func showOutcome() {
-        outcome = outcomeAfterSheet
+        // The result is there at once and its content fades in: a slide would hide the start of its drawing.
+        var still = Transaction()
+        still.disablesAnimations = true
+        withTransaction(still) { outcome = outcomeAfterSheet }
         outcomeAfterSheet = nil
     }
-}
-
-struct ReviewItem: Identifiable {
-    let preview: OrderPreview
-    let id = UUID()
-}
-
-struct OutcomeItem: Identifiable {
-    let outcome: OrderOutcome
-    let id = UUID()
 }
 
 /// Back, and the coin with its ticker and the mark under it, "SOL / $187.01", the same two line title as P2
@@ -291,7 +284,7 @@ private struct LimitPriceField: View {
                             .stroke(model.target == .limitPrice ? Color.brandAccent : Color.borderGlass, lineWidth: 1)
                     }
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Limit price, \(model.limitInput.display)")
             .accessibilityIdentifier("ticket.limitPrice")
             Text(model.limitCaption).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
@@ -328,7 +321,7 @@ private struct TicketRows: View {
             } label: {
                 row("Leverage", NumberFormat.leverage(model.leverage), symbol: "chevron.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel("Leverage")
             .accessibilityValue(NumberFormat.leverage(model.leverage))
             .accessibilityIdentifier("ticket.leverage")
@@ -339,7 +332,7 @@ private struct TicketRows: View {
                     model.mode == .margin ? "Size" : "Margin", NumberFormat.dollars(other),
                     symbol: "arrow.up.arrow.down")
             }
-            .buttonStyle(.plain)
+            .buttonStyle(.press)
             .accessibilityLabel(model.mode == .margin ? "Size" : "Margin")
             .accessibilityValue(NumberFormat.dollars(other))
             .accessibilityHint("Type the \(model.mode == .margin ? "size" : "margin") instead")
@@ -360,7 +353,7 @@ private struct TicketRows: View {
                         Text(summary).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
                             .frame(minHeight: 44).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityHint("Edit Auto close")
                 }
                 Toggle(

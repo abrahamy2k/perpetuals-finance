@@ -41,7 +41,7 @@ struct PositionsView: View {
                             } label: {
                                 PendingRowView(write: write)
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .accessibilityIdentifier("positions.pending")
                         }
                     }
@@ -59,7 +59,7 @@ struct PositionsView: View {
                                 .frame(minHeight: 44)
                                 .contentShape(Rectangle())
                         }
-                        .buttonStyle(.plain)
+                        .buttonStyle(.press)
                         .accessibilityIdentifier("positions.browse")
                     } else {
                         // The state decides the form: a glass card for Caution and Danger, one quiet group for Safe.
@@ -104,7 +104,7 @@ struct PositionsView: View {
                                 }
                                 .contentShape(Rectangle())
                             }
-                            .buttonStyle(.plain)
+                            .buttonStyle(.press)
                             .accessibilityElement(children: .combine)
                             .accessibilityIdentifier("positions.closed.\(base(summary.marketSymbol))")
                         }
@@ -155,7 +155,7 @@ struct PositionsView: View {
                     ?? (model.sharesMarket(snapshot.position) ? entryLine(snapshot.position) : nil)
             )
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityIdentifier("positions.row.\(row.ticker)")
     }
 
