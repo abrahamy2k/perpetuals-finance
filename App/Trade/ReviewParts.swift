@@ -97,3 +97,17 @@ struct ReviewDistanceCard: View {
         .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
     }
 }
+
+/// A scroll view at accessibility sizes, plain content otherwise, so a fitted sheet can measure it.
+struct ScrollIfNeeded<Content: View>: View {
+    let enabled: Bool
+    @ViewBuilder let content: Content
+
+    var body: some View {
+        if enabled {
+            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
+        } else {
+            content
+        }
+    }
+}

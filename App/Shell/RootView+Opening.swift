@@ -12,6 +12,12 @@ struct OpeningLanding: Equatable {
     func isArriving(at id: String) -> Bool { exit == .done && positionID == id }
 }
 
+/// An order that has opened a position, which the account already holds and watches.
+struct OpenedOrder: Equatable {
+    let outcome: OrderOutcome
+    let positionID: String
+}
+
 /// The result of an opening. It lies over the navigation, in the same view tree as the screens it leads to: a cover
 /// would cut the reading off on its way.
 extension RootView {
@@ -23,16 +29,15 @@ extension RootView {
             .overlay {
                 if let opened {
                     OpenedResultView(
-                        outcome: opened, mayDraw: mayDraw, target: model.landing?.target,
+                        outcome: opened.outcome, mayDraw: mayDraw, target: model.landing?.target,
                         leave: { leaveResult(opened, to: $0) }, finished: endResult)
                 }
             }
     }
 
-    /// The account takes the position and the screen it goes to is put in place under the result, with no movement of
-    /// its own.
-    private func leaveResult(_ outcome: OrderOutcome, to exit: OpenedExit) {
-        let id = model.apply(outcome)
+    /// The screen it goes to is put in place under the result, with no movement of its own.
+    private func leaveResult(_ opened: OpenedOrder, to exit: OpenedExit) {
+        let id = opened.positionID
         model.landing = OpeningLanding(positionID: id, exit: exit)
         var transaction = Transaction()
         transaction.disablesAnimations = true

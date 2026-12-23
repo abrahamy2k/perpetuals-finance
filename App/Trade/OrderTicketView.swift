@@ -15,17 +15,19 @@ struct OrderTicketView: View {
     let answer: OrderAnswer
     let back: () -> Void
     /// A position opened: its result is drawn over the whole app, so its reading can travel to where it lives.
-    let opened: (OrderOutcome) -> Void
+    let opened: (OrderOutcome, String) -> Void
     /// Review has left the screen: an opening may be drawn.
     let reviewClosed: () -> Void
     /// A limit order placed, and whether to view it rather than return Home.
-    let finished: (OrderOutcome, Bool) -> Void
+    let finished: (Bool) -> Void
 
     @State private var showsLeverage = false
     @State private var showsAutoClose = false
     @State private var reviewing: ReviewItem?
     @State private var outcome: OutcomeItem?
     @State private var outcomeAfterSheet: OutcomeItem?
+    /// Its order is in the account: what is behind Review keeps its figures until it has left.
+    @State private var hasSent = false
 
     init(
         market: LiveMarket,
@@ -36,9 +38,9 @@ struct OrderTicketView: View {
         session: HomeModel,
         addFunds: @escaping () -> Void,
         back: @escaping () -> Void,
-        opened: @escaping (OrderOutcome) -> Void,
+        opened: @escaping (OrderOutcome, String) -> Void,
         reviewClosed: @escaping () -> Void,
-        finished: @escaping (OrderOutcome, Bool) -> Void
+        finished: @escaping (Bool) -> Void
     ) {
         _model = State(
             initialValue: TicketModel(
@@ -162,7 +164,7 @@ struct OrderTicketView: View {
             guard let new else { return }
             model.update(new.market, rules: new.rules)
         }
-        .onChange(of: session.account.available) { _, new in model.available = new }
+        .onChange(of: session.account.available) { _, new in if !hasSent { model.available = new } }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
         .onChange(of: model.state.preview, initial: true) { _, new in
             model.duplicate = new.flatMap { session.account.pendingDuplicate(of: $0) }
@@ -187,7 +189,10 @@ struct OrderTicketView: View {
                 answer: answer,
                 session: session,
                 completed: { result in
-                    if result.isLimit { outcomeAfterSheet = OutcomeItem(outcome: result) } else { opened(result) }
+                    // In the same turn as the answer, so the position is watched and its money spent from then on.
+                    hasSent = true
+                    let id = session.take(result)
+                    if result.isLimit { outcomeAfterSheet = OutcomeItem(outcome: result) } else { opened(result, id) }
                     reviewing = nil
                 },
                 close: { reviewing = nil }
@@ -198,11 +203,11 @@ struct OrderTicketView: View {
                 outcome: item.outcome,
                 done: {
                     outcome = nil
-                    finished(item.outcome, false)
+                    finished(false)
                 },
                 view: {
                     outcome = nil
-                    finished(item.outcome, true)
+                    finished(true)
                 }
             )
         }

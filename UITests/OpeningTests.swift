@@ -100,6 +100,31 @@ final class OpeningTests: XCTestCase {
         keepScreenshot(named: "opened-ax5")
     }
 
+    /// The price passes the stop loss while the result is on screen: the position is watched from its answer, not from
+    /// the moment the person leaves.
+    @MainActor
+    func testAPositionIsWatchedWhileItsResultIsOpen() {
+        let app = launch(["-fixture-move", "SOL=184.00", "-fixture-after", "45"])
+        app.buttons["dock.trade"].tap()
+        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        app.buttons["picker.market.SOL"].tap()
+        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.switches["ticket.autoClose"].tap()
+        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        app.buttons["autoClose.sl.price"].tap()
+        for digit in "185" { app.buttons["autoClose.key.\(digit)"].tap() }
+        app.buttons["autoClose.set"].tap()
+        app.buttons["ticket.review"].tap()
+        XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        // The example position keeps its own stop, at $173.28.
+        XCTAssertTrue(app.buttons["banner.event"].waitForExistence(timeout: 50))
+        app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["positions.closed.SOL"].waitForExistence(timeout: 5))
+    }
+
     @MainActor
     private func open(_ ticker: String, chip: String?, in app: XCUIApplication, sends: Bool = true) {
         app.buttons["dock.trade"].tap()

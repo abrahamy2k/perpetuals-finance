@@ -16,6 +16,22 @@ final class WholeCentsTests: XCTestCase {
         XCTAssertEqual(account.available, .exact("33.23"))
     }
 
+    /// A limit typed by its size opens with that size, and not with its margin times its leverage.
+    func testALimitTypedBySizeKeepsItsSize() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        for (size, leverage) in [(Decimal(200), 3), (500, 18), (1_001, 80)] {
+            var account = DemoAccount(available: 1_000, positions: [], history: [])
+            let ticket = OrderTicket(
+                market: sol, direction: .long, kind: .limit(price: 180), amountMode: .size, leverage: leverage)
+            let order = account.place(OrderPreview(ticket: ticket, amount: size, rules: .demo))
+            account.process(marks: ["SOL-USD": 180])
+            let position = try XCTUnwrap(account.positions.first)
+            XCTAssertEqual(position.size, size)
+            XCTAssertEqual(position.margin, order.margin)
+            XCTAssertEqual(position.leverage, leverage)
+        }
+    }
+
     /// 25% of $70 is $17.50, half of what is left $26.25, and a quarter of that rest $6.56.
     func testPartClosesStayInCents() throws {
         var account = DemoAccount(available: 0, positions: [DemoData.positions[0]], history: [])

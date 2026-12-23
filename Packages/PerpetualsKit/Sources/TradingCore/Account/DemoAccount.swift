@@ -41,6 +41,8 @@ public struct DemoAccount: Hashable, Sendable {
     public private(set) var orders: [LimitOrder]
     /// Writes whose outcome is unknown, held until they resolve (flows.md §6 v2.5).
     public internal(set) var pending: [PendingWrite] = []
+    /// Limits that ended because available could not pay their fee, which has been told.
+    var cancelledByFee: Set<String> = []
     /// Every event in recording order, oldest recorded first.
     private var log: [ActivityEntry]
     /// Newest first by event time; equal times put the later recorded event first (flows.md §7 v2.4).
@@ -183,6 +185,19 @@ public struct DemoAccount: Hashable, Sendable {
         return position
     }
 
+    /// Takes an order in the moment of its answer, so its position is watched and its money is spent from then on.
+    /// Returns the position or the resting order. One that resolved while its sheet was open was taken then.
+    @discardableResult
+    public mutating func take(_ outcome: OrderOutcome, resolved: [PendingResolution] = []) -> String {
+        switch outcome {
+        case .openedAfterDelay(let preview):
+            let known = resolved.first { $0.outcome == .filled && $0.write.kind == .open(preview) }?.resultID
+            return known ?? open(preview).id
+        case .positionOpened(let preview): return open(preview).id
+        case .limitOrderPlaced(let preview): return place(preview).id
+        }
+    }
+
     /// The Home reward of a market, paid once on the first position opened in it while its card is unpaid: a step of
     /// its own after the open and its fee. Closing, losing or liquidation never takes it back.
     private mutating func payReward(for symbol: String) {
@@ -298,17 +313,10 @@ public struct DemoAccount: Hashable, Sendable {
             guard let mark = marks[order.marketSymbol] else { continue }
             let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
             guard reached else { continue }
-            let market = Market(
-                symbol: order.marketSymbol, baseAsset: order.marketSymbol.replacingOccurrences(of: "-USD", with: ""),
-                name: order.marketSymbol, price: order.limitPrice, change24h: 0, maxLeverage: order.leverage
-            )
-            let ticket = OrderTicket(
-                market: market, direction: order.direction, kind: .limit(price: order.limitPrice),
-                leverage: order.leverage, autoClose: order.autoClose
-            )
-            let preview = OrderPreview(ticket: ticket, amount: order.margin, rules: rules(order.marketSymbol))
+            let preview = OrderPreview(order, rules: rules(order.marketSymbol))
             guard preview.fee.cents <= available else {
                 cancel(orderID: order.id)
+                cancelledByFee.insert(order.id)
                 events.limits.append(LimitEvent(order: order, positionID: nil, fee: preview.fee.cents))
                 continue
             }

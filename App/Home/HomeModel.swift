@@ -60,24 +60,11 @@ final class HomeModel {
         snapshots.first { $0.position.id == positionID }
     }
 
-    /// Applies an order outcome. Returns the new position's or order's identifier.
+    /// Takes an order in the same turn as its answer. Returns the new position's or order's identifier.
     @discardableResult
-    func apply(_ outcome: OrderOutcome) -> String {
+    func take(_ outcome: OrderOutcome) -> String {
         defer { refresh() }
-        switch outcome {
-        case .openedAfterDelay(let preview):
-            // Resolved by the account while Review was open: it already opened; never a second order.
-            if let resolved = resolutions.values.first(where: {
-                $0.outcome == .filled && $0.write.kind == .open(preview)
-            }),
-                let id = resolved.resultID
-            {
-                return id
-            }
-            return account.open(preview).id
-        case .positionOpened(let preview): return account.open(preview).id
-        case .limitOrderPlaced(let preview): return account.place(preview).id
-        }
+        return account.take(outcome, resolved: Array(resolutions.values))
     }
 
     /// The confirmation banner shown on the screen a write returns to (flows.md §6). Leaves after 4 s.
@@ -167,7 +154,9 @@ final class HomeModel {
     }
 
     private func tell(_ event: AccountEvent) {
-        banner = nil
+        // A confirmation that was showing comes back when the events have been seen.
+        if let showing = banner, queuedBanner == nil { queuedBanner = showing }
+        dismissBanner()
         events.add(event)
     }
 
@@ -213,15 +202,40 @@ final class HomeModel {
         refresh()
         Task { [weak self] in
             try? await Task.sleep(for: .milliseconds(1_200))
-            self?.resolve(id, outcome)
+            self?.resolveAtPriceOfNow(id, kind, outcome)
         }
     }
 
-    func resolve(_ id: String, _ outcome: PendingOutcome) {
-        guard let resolution = account.resolvePending(id, outcome: outcome, rules: { prices.rules($0) }) else { return }
+    /// The order opens by the same rules as in Review, at the price of its answer.
+    private func resolveAtPriceOfNow(_ id: String, _ kind: PendingWrite.Kind, _ outcome: PendingOutcome) {
+        guard case .open(let sent) = kind, outcome == .filled, let market = prices.market(sent.marketSymbol)
+        else {
+            resolve(id, outcome)
+            return
+        }
+        let decision = OrderReview.decide(
+            sent, marketPrice: market.markPrice, available: account.available + PendingWrite.held(kind),
+            ticker: market.listing.baseAsset, rules: market.rules)
+        switch decision {
+        case .success(let opened): resolve(id, .filled, opened: opened)
+        case .failure: resolve(id, .rejected)
+        }
+    }
+
+    func resolve(_ id: String, _ outcome: PendingOutcome, opened: OrderPreview? = nil) {
+        guard
+            let resolution = account.resolvePending(
+                id, outcome: outcome, opened: opened, rules: { prices.rules($0) })
+        else { return }
         resolutions[id] = resolution
         refresh()
         if !watching.contains(id) { report(resolution) }
+    }
+
+    /// The sheet of a write has gone. An answer that came just before, and that nothing has shown, is reported here.
+    func stopWatching(_ id: String) {
+        guard watching.remove(id) != nil, let resolution = resolutions[id] else { return }
+        report(resolution)
     }
 
     /// The one banner of a resolution. A close whose position had already ended has none.

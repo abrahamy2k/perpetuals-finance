@@ -3,6 +3,24 @@ import XCTest
 @testable import TradingCore
 
 final class EventQueueTests: XCTestCase {
+    /// A cancel is being checked when the order ends by its fee. The banner of the fee has told it: the answer adds
+    /// nothing. An order that filled is still told.
+    func testACancelOfAnOrderThatEndedByItsFeeSaysNothing() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        for (available, isTold) in [("70.10", true), ("70.18", false)] {
+            var account = DemoAccount(available: .exact(available), positions: [], history: [])
+            let ticket = OrderTicket(market: sol, direction: .long, kind: .limit(price: 180), leverage: 5)
+            let order = account.place(OrderPreview(ticket: ticket, amount: 70, rules: DemoData.rules))
+            let write = account.beginPending(.cancel(order))
+            account.process(marks: ["SOL-USD": 180])
+            let rows = account.history.count
+            let resolution = account.resolvePending(write.id, outcome: .filled, rules: { _ in DemoData.rules })
+            XCTAssertEqual(
+                resolution?.bannerText, isTold ? nil : "Not cancelled. Your SOL limit long filled first.")
+            XCTAssertEqual(account.history.count, isTold ? rows : rows + 1)
+        }
+    }
+
     /// SOL's take profit and two limits at one price of which available can pay one fee, all on the same mark.
     func testEventsWaitTheirTurn() throws {
         let sol = try XCTUnwrap(DemoData.market("SOL-USD"))

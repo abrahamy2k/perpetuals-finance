@@ -13,7 +13,7 @@ struct RootView: View {
     @State private var resultAfterSheet: SendResult?
     @State var path: [TradeRoute] = []
     /// The result of an opening, over the whole app, and whether Review has left so it may be drawn.
-    @State var opened: OrderOutcome?
+    @State var opened: OpenedOrder?
     @State var mayDraw = false
     @State private var picking = false
     @State private var pickedAfterSheet: String?
@@ -237,10 +237,9 @@ struct RootView: View {
                     session: model,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
-                    opened: { opened = $0 },
+                    opened: { opened = OpenedOrder(outcome: $0, positionID: $1) },
                     reviewClosed: { mayDraw = opened != nil },
-                    finished: { outcome, view in
-                        model.apply(outcome)
+                    finished: { view in
                         path.removeAll()
                         // A placed limit has opened nothing: Done goes home, View order to where it waits.
                         selection = view ? .positions : .home

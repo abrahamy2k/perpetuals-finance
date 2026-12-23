@@ -83,11 +83,7 @@ final class WriteFlow {
             self.sending = nil
             session.finish(sending, answer: venueAnswer)
         }
-        // An answer that came just before the sheet left, and that nothing has shown yet, is reported here.
-        guard let session, let pendingID, session.watching.remove(pendingID) != nil,
-            let resolution = session.resolutions[pendingID]
-        else { return }
-        session.report(resolution)
+        if let pendingID { session?.stopWatching(pendingID) }
     }
 
     private func follow(

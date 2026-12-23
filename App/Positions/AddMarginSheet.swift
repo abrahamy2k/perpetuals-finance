@@ -27,6 +27,8 @@ struct AddMarginSheet: View {
     /// A finger is on Add, and for a moment after it lifts: the amount stands still, so its action sends what it landed
     /// on whichever is reported first.
     @State private var isStill = false
+    /// Whether that button was Add funds.
+    @State private var landedOnFunds: Bool?
     @State private var forget: Task<Void, Never>?
     @State private var addingFunds = false
     @State private var contentHeight: CGFloat = 640
@@ -142,6 +144,8 @@ struct AddMarginSheet: View {
                     .accessibilityIdentifier("addMargin.writeLine")
             }
             Button(writeTitle ?? (state.needsFunds ? "Add funds" : addTitle)) {
+                // Money can come in under the finger: the button it landed on is the only one that acts.
+                if let landedOnFunds, landedOnFunds != state.needsFunds { return }
                 if state.needsFunds, write?.isBusy != true {
                     addingFunds = true
                     return
@@ -251,12 +255,14 @@ struct AddMarginSheet: View {
         forget?.cancel()
         guard !isDown else {
             isStill = true
+            landedOnFunds = state.needsFunds
             return
         }
         forget = Task {
             try? await Task.sleep(for: .milliseconds(250))
             guard !Task.isCancelled else { return }
             isStill = false
+            landedOnFunds = nil
             follow()
         }
     }

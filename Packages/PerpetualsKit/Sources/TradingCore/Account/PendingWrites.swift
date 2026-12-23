@@ -131,11 +131,12 @@ extension DemoAccount {
         pending[index].stillChecking = true
     }
 
+    /// `opened` is the order at the price of its answer, when that is not the one it was sent at.
     /// Resolves a pending write by its client order ID. Filled releases the hold and applies the write; rejected
     /// and not sent release it and record the outcome.
     @discardableResult
     public mutating func resolvePending(
-        _ id: String, outcome: PendingOutcome, rules: RulesByMarket
+        _ id: String, outcome: PendingOutcome, opened: OrderPreview? = nil, rules: RulesByMarket
     ) -> PendingResolution? {
         guard let index = pending.firstIndex(where: { $0.id == id }) else { return nil }
         let write = pending.remove(at: index)
@@ -147,14 +148,17 @@ extension DemoAccount {
                 write: write, outcome: outcome, resultID: nil,
                 bannerText: PendingCopy.resolution(write, outcome: outcome), foundNothingLeft: false)
         }
-        return applyFill(write, rules: rules)
+        return applyFill(write, opened: opened, rules: rules)
     }
 
-    private mutating func applyFill(_ write: PendingWrite, rules: RulesByMarket) -> PendingResolution {
+    private mutating func applyFill(
+        _ write: PendingWrite, opened: OrderPreview?, rules: RulesByMarket
+    ) -> PendingResolution {
         var resultID: String?
         var text = PendingCopy.resolution(write, outcome: .filled)
         switch write.kind {
-        case .open(let preview):
+        case .open(let sent):
+            let preview = opened ?? sent
             if case .limit = preview.kind { resultID = place(preview).id } else { resultID = open(preview).id }
         case .close(let positionID, let share, let markPrice):
             if let symbol = positions.first(where: { $0.id == positionID })?.marketSymbol,
@@ -188,7 +192,10 @@ extension DemoAccount {
     /// The hold is already back. A close adds nothing, because the ending was already reported; added margin and a
     /// cancel say what happened first, and keep a row at $0.00.
     private mutating func resolveNothingLeft(_ write: PendingWrite, outcome: PendingOutcome) -> PendingResolution {
-        let text = PendingCopy.nothingLeft(write, ended: write.positionID.flatMap { closed[$0] })
+        // A limit cancelled by its fee said so when it happened: the answer to a cancel adds nothing.
+        var isTold = false
+        if case .cancel(let order) = write.kind { isTold = cancelledByFee.contains(order.id) }
+        let text = isTold ? nil : PendingCopy.nothingLeft(write, ended: write.positionID.flatMap { closed[$0] })
         if text != nil { recordNotCompleted(write, outcome: .rejected) }
         return PendingResolution(
             write: write, outcome: outcome, resultID: nil, bannerText: text, foundNothingLeft: true)

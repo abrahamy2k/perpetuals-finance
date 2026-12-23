@@ -31,7 +31,8 @@ struct CloseSheet: View {
         if let chip { return chip }
         let size = snapshot.position.size
         guard let amount = typed.value, size > 0 else { return 0 }
-        return amount / size
+        // The size as it is shown is all of it, also when it carries parts of a cent.
+        return amount == size.cents ? 1 : amount / size
     }
 
     /// A typed size above the position's size is not a close (as on web).

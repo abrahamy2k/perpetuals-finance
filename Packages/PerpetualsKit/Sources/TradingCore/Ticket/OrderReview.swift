@@ -16,7 +16,7 @@ public struct OrderReview: Hashable, Sendable {
     }
 
     /// Why an order was refused here when its answer came.
-    public enum Refusal: Hashable, Sendable {
+    public enum Refusal: Error, Hashable, Sendable {
         /// The price went against the person by more than the order accepts.
         case moved
         case issue(TicketIssue)
@@ -115,18 +115,18 @@ public struct OrderReview: Hashable, Sendable {
         _ answer: Answer, marketPrice: Decimal, available: Decimal, ticker: String, rules: TradingRules
     ) {
         guard case .submitting(let sent, _) = state else { return }
-        var opened = sent
         refusal = nil
-        if case .market = sent.kind, answer != .none {
-            if flow.isPastTolerance(sent, marketPrice: marketPrice) { refusal = .moved }
-            opened = sent.opened(at: marketPrice, rules: rules)
+        var opened = sent
+        // A request that never left met no price.
+        if answer != .notSent {
+            let decision = Self.decide(
+                sent, isAnswered: answer != .none, marketPrice: marketPrice, available: available, ticker: ticker,
+                rules: rules)
+            switch decision {
+            case .success(let order): opened = order
+            case .failure(let reason): refusal = reason
+            }
         }
-        if refusal == nil {
-            let issue = TicketValidator.reviewIssue(
-                opened, marketPrice: marketPrice, available: available, ticker: ticker)
-            refusal = issue.map(Refusal.issue)
-        }
-        if case .issue(.limitWrongSide)? = refusal, answer == .none { refusal = nil }
         switch refusal == nil ? answer : .rejected {
         case .filled:
             if case .market = sent.kind { state = .completed(.positionOpened(opened)) } else { apply(.filled) }
@@ -135,6 +135,26 @@ public struct OrderReview: Hashable, Sendable {
         case .none: apply(.timedOut)
         }
         follow()
+    }
+
+    /// What becomes of an order at the price and with the balance of its answer: the order as it opens, or why not. One
+    /// with no answer keeps the price it was sent at, and a limit that was right then is on its way.
+    public static func decide(
+        _ sent: OrderPreview,
+        isAnswered: Bool = true,
+        marketPrice: Decimal,
+        available: Decimal,
+        ticker: String,
+        rules: TradingRules
+    ) -> Result<OrderPreview, Refusal> {
+        var opened = sent
+        if case .market = sent.kind, isAnswered {
+            if OrderFlow().isPastTolerance(sent, marketPrice: marketPrice) { return .failure(.moved) }
+            opened = sent.opened(at: marketPrice, rules: rules)
+        }
+        let issue = TicketValidator.reviewIssue(opened, marketPrice: marketPrice, available: available, ticker: ticker)
+        if case .limitWrongSide? = issue, !isAnswered { return .success(opened) }
+        return issue.map { .failure(.issue($0)) } ?? .success(opened)
     }
 
     /// The account found out what became of an order with no answer.

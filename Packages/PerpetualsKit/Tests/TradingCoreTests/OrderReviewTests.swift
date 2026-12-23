@@ -85,6 +85,43 @@ final class OrderReviewTests: XCTestCase {
         XCTAssertEqual(review.state, .completed(.openedAfterDelay(reviewed)))
     }
 
+    /// From its answer the position is watched and its money is spent, whatever screen is open.
+    func testAnAnsweredOrderIsInTheAccountAtOnce() throws {
+        var review = OrderReview(order("200.00", autoClose: AutoClose(stopLoss: 198)))
+        review.act()
+        answer(&review, at: "200.00")
+        guard case .completed(let outcome) = review.state else { return XCTFail("\(review.state)") }
+        var account = DemoAccount(available: 100, positions: [], history: [])
+        let id = account.take(outcome)
+        XCTAssertEqual(account.available, .exact("29.82"))
+        // The price passes the stop and comes back while its result is still on screen.
+        XCTAssertEqual(account.process(marks: ["SOL-USD": .exact("197.50")]).triggered, [id])
+        account.process(marks: ["SOL-USD": 201])
+        XCTAssertEqual(account.closed[id]?.kind, .stopLoss)
+        XCTAssertTrue(account.positions.isEmpty)
+    }
+
+    /// A sheet that went while sending ends by the same rules, and a request that never left met no price.
+    func testAnOrderWithNoSheetFollowsTheSameRules() throws {
+        let sent = order("200.00")
+        func decide(_ price: String) -> Result<OrderPreview, OrderReview.Refusal> {
+            OrderReview.decide(
+                sent, marketPrice: .exact(price), available: 1_000, ticker: "SOL", rules: .demo)
+        }
+        XCTAssertEqual(decide("201.01"), .failure(.moved))
+        XCTAssertEqual(decide("199.00"), .success(order("199.00")))
+        var account = DemoAccount(available: 1_000, positions: [], history: [])
+        let write = account.beginPending(.open(sent))
+        account.resolvePending(write.id, outcome: .filled, opened: order("199.00"), rules: { _ in .demo })
+        XCTAssertEqual(account.positions.first?.entryPrice, 199)
+
+        var review = OrderReview(sent)
+        review.act()
+        answer(&review, .notSent, at: "230.00")
+        XCTAssertEqual(review.state, .notSent(sent))
+        XCTAssertNil(review.refusal)
+    }
+
     // MARK: A press
 
     /// The price crosses 0.50% under the finger on Try again: nothing is sent, and the figures follow it afterwards.

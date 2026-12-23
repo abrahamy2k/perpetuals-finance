@@ -79,7 +79,10 @@ struct ReviewSheet: View {
             preview
         case .priceMoved(_, let current):
             current
-        case .editing, .completed:
+        case .completed(let outcome):
+            // It keeps its figures while it leaves.
+            outcome.preview
+        case .editing:
             nil
         }
     }
@@ -104,7 +107,7 @@ struct ReviewSheet: View {
                 .interactiveDismissDisabled(isSubmitting)
                 .task(id: stepKey) { await advance() }
                 .onDisappear {
-                    if let pendingID { session?.watching.remove(pendingID) }
+                    if let pendingID { session?.stopWatching(pendingID) }
                     // Taken away while it was being sent: the order was sent all the same.
                     if case .submitting(let preview, _) = state { session?.finish(.open(preview), answer: venueAnswer) }
                 }
@@ -194,9 +197,12 @@ struct ReviewSheet: View {
         }
     }
 
+    /// On its way, or answered while the sheet leaves.
     private var isSubmitting: Bool {
-        if case .submitting = state { return true }
-        return false
+        switch state {
+        case .submitting, .completed: true
+        default: false
+        }
     }
 
     private var checkingLine: some View {
@@ -221,7 +227,7 @@ struct ReviewSheet: View {
 
     private var isBusy: Bool {
         switch state {
-        case .submitting, .unknown, .stillChecking: true
+        case .submitting, .unknown, .stillChecking, .completed: true
         default: false
         }
     }
@@ -254,7 +260,7 @@ struct ReviewSheet: View {
         switch state {
         case .priceMoved: return "Accept new price"
         case .rejected, .notSent: return "Try again"
-        case .submitting:
+        case .submitting, .completed:
             if case .limit = preview.kind { return "Placing limit \(side)\u{2026}" }
             return "Opening \(side)\u{2026}"
         case .unknown, .stillChecking: return "Checking\u{2026}"
@@ -273,12 +279,17 @@ struct ReviewSheet: View {
             if !Task.isCancelled { review.pressForgotten() }
         }
     }
+}
 
+// MARK: - Sending
+
+extension ReviewSheet {
     /// One timer per step: the answer after submitting, the lookup after an unknown outcome.
     private var stepKey: String {
         switch state {
         case .submitting: "submitting"
         case .unknown, .stillChecking: "unknown"
+        case .completed: "completed"
         default: "idle"
         }
     }
@@ -290,21 +301,29 @@ struct ReviewSheet: View {
             guard !Task.isCancelled else { return }
             let venue = venueAnswer
             answered = true
+            // A new try is a new order: the one that did not go through no longer speaks for it.
+            pendingID = nil
             // The price and the balance as they are now. This view's own market is the one of when the order was sent.
             review.answered(
                 Self.reviewed(venue), marketPrice: price(of: preview), available: available(for: preview),
                 ticker: market.baseAsset, rules: rules)
+            report()
         case .unknown, .stillChecking:
             guard let session, let preview = shown else {
                 try? await Task.sleep(for: Self.lookupDelay)
                 guard !Task.isCancelled else { return }
                 review.resolved(.filled)
-                break
+                report()
+                return
             }
             await follow(session, preview)
         default:
             break
         }
+    }
+
+    /// Tells the ticket, once, in the same turn as the answer.
+    private func report() {
         if case .completed(let outcome) = state { completed(outcome) }
     }
 
@@ -358,26 +377,13 @@ struct ReviewSheet: View {
             if let resolution = session.resolutions[id] {
                 session.watching.remove(id)
                 review.resolved(resolution.outcome)
+                report()
                 return
             }
             if session.account.pending.first(where: { $0.id == id })?.stillChecking == true {
                 review.stillUnanswered()
             }
             try? await Task.sleep(for: .milliseconds(300))
-        }
-    }
-}
-
-/// A scroll view at accessibility sizes, plain content otherwise, so a fitted sheet can measure it.
-struct ScrollIfNeeded<Content: View>: View {
-    let enabled: Bool
-    @ViewBuilder let content: Content
-
-    var body: some View {
-        if enabled {
-            ScrollView { content }.scrollBounceBehavior(.basedOnSize)
-        } else {
-            content
         }
     }
 }

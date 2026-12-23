@@ -129,6 +129,14 @@ public struct OrderPreview: Hashable, Sendable {
         OrderPreview(order: order, entryPrice: price, rules: rules)
     }
 
+    /// A resting limit as it was placed, opened at its price.
+    init(_ limit: LimitOrder, rules: TradingRules) {
+        let order = Order(
+            marketSymbol: limit.marketSymbol, direction: limit.direction, kind: .limit(price: limit.limitPrice),
+            margin: limit.margin, size: limit.size, leverage: limit.leverage, autoClose: limit.autoClose)
+        self.init(order: order, entryPrice: limit.limitPrice, rules: rules)
+    }
+
     private init(order: Order, entryPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
         let (direction, margin, size) = (order.direction, order.margin, order.size)
         let liquidationPrice = rules.liquidationPrice(
