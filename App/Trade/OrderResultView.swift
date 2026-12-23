@@ -19,6 +19,7 @@ struct OrderResultView: View {
                         .foregroundStyle(Color.brandAccentSoft)
                         .frame(width: 52, height: 52)
                         .background(Color.surfaceTintStrongOpaque, in: Circle())
+                        .keepsEventsAbove()
                         .padding(.bottom, Spacing.s8)
                         .accessibilityHidden(true)
                     Text(TicketCopy.resultTitle(outcome))

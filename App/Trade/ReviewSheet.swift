@@ -102,7 +102,7 @@ struct ReviewSheet: View {
                 }
                 .frame(maxHeight: .infinity, alignment: .top)
                 .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-                .sheetMaterial()
+                .sheetMaterial(isSending: isSubmitting)
                 .presentationCornerRadius(Radius.sheet)
                 // Unknown can be closed: the pending write belongs to the account, not to this sheet.
                 .interactiveDismissDisabled(isSubmitting)

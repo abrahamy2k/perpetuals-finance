@@ -140,7 +140,7 @@ struct AddFundsSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .sheetMaterial()
+        .sheetMaterial(isSending: isAdding)
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(isAdding)
     }

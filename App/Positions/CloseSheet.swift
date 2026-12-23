@@ -167,7 +167,7 @@ struct CloseSheet: View {
         }
         .frame(maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .sheetMaterial()
+        .sheetMaterial(isSending: write?.isSubmitting == true)
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(write?.isSubmitting == true)
         .onDisappear { write?.detach() }

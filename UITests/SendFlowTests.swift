@@ -149,6 +149,27 @@ final class SendFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["home.available"].label, "$1,803.95 available")
     }
 
+    /// SOL's take profit fills with the sheet open: it is told above it, a tap only dismisses it, and what was typed
+    /// stays.
+    @MainActor
+    func testAnEventIsToldOverTheSheet() {
+        let app = launch(extra: ["-fixture-move", "SOL=201", "-fixture-after", "15"])
+        openSend(in: app)
+        type("250", in: app)
+        let event = app.buttons["banner.event"]
+        XCTAssertTrue(event.waitForExistence(timeout: 30))
+        XCTAssertTrue(event.waitUntilSettled())
+        XCTAssertTrue(event.isHittable)
+        XCTAssertLessThan(event.frame.maxY, app.staticTexts["Send USDC"].frame.minY)
+        XCTAssertEqual(app.staticTexts["send.amount"].label, "Amount, $250")
+        keepScreenshot(named: "send-event-over-the-sheet")
+        event.tap()
+        XCTAssertTrue(event.waitForNonExistence(timeout: 5))
+        XCTAssertEqual(app.staticTexts["send.amount"].label, "Amount, $250")
+        app.buttons["Continue"].tap()
+        XCTAssertTrue(app.staticTexts["Arbitrum address"].waitForExistence(timeout: 5))
+    }
+
     // MARK: Helpers
 
     @MainActor

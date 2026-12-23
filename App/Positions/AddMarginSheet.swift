@@ -59,7 +59,7 @@ struct AddMarginSheet: View {
         // The outgoing form never makes the stack taller than the sheet, so the result does not move when it leaves.
         .frame(minHeight: 0, maxHeight: .infinity, alignment: .top)
         .presentationDetents([typeSize.isAccessibilitySize ? .large : .height(contentHeight)])
-        .sheetMaterial()
+        .sheetMaterial(isSending: write?.isSubmitting == true)
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(write?.isSubmitting == true)
         .onChange(of: markPrice) { _, _ in follow() }

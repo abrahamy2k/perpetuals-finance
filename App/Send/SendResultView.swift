@@ -38,6 +38,7 @@ struct SendResultView: View {
                         .foregroundStyle(outcome == .sent ? Color.brandAccentSoft : Color.iconPrimary)
                         .frame(width: 56, height: 56)
                         .background(Color.surfaceTintStrongOpaque, in: Circle())
+                        .keepsEventsAbove()
                         .accessibilityHidden(true)
 
                     VStack(spacing: Spacing.s8) {

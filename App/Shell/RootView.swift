@@ -20,7 +20,9 @@ struct RootView: View {
     @State private var addingFunds = false
     @State private var dockHeight: CGFloat = 0
     @State private var bannerHeight: CGFloat = 0
-    @Environment(\.reducesMotion) private var reduceMotion
+    /// Where events are told while something covers the tabs.
+    @State var stage = EventStage()
+    @Environment(\.reducesMotion) var reduceMotion
     @Environment(\.colorSchemeContrast) private var contrast
 
     init(configuration: LaunchConfiguration, model: HomeModel) {
@@ -29,7 +31,7 @@ struct RootView: View {
     }
 
     var body: some View {
-        tracked(withBanners(screens))
+        tracked(withEventsOverSheets(withBanners(screens)))
             .task { await model.prices.follow() }
             .task {
                 if let seconds = configuration.staleAfter {
@@ -182,11 +184,10 @@ struct RootView: View {
     }
 
     @ViewBuilder private var banners: some View {
-        if let event = model.eventBanner {
+        if let event = model.eventBanner, !stage.isCovered {
             EventBannerView(
-                event: event,
-                open: { openEvent(event) },
-                dismiss: model.dismissEvent
+                event: event, open: { openEvent(event) }, dismiss: model.dismissEvent,
+                isNews: { stage.isNews(event.id) }
             )
             .id(event.id)
             .onGeometryChange(for: CGFloat.self, of: \.size.height) { bannerHeight = $0 }
@@ -383,7 +384,7 @@ extension RootView {
         return clearance + Spacing.s8
     }
 
-    private var overlayDanger: Color {
+    var overlayDanger: Color {
         let increased: Bool = configuration.increaseContrast || contrast == .increased
         return increased ? .riskDangerIncreasedContrast : .riskDanger
     }

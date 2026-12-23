@@ -80,6 +80,8 @@ struct OpenedResultView: View {
                 .foregroundStyle(Color.textPrimary)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
+                // Nothing comes over the draw, nor over the way out.
+                .keepsEventsAbove(waits: exit != nil || !(hasFollowed || reduceMotion))
                 .opacity(isReceiptGone ? 0 : 1)
             reading
             rows

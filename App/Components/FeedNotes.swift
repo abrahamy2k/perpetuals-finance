@@ -121,8 +121,13 @@ struct InlineNotice: View {
 struct EventBannerView: View {
     @Environment(\.dangerColor) private var dangerColor
     let event: AccountEvent
-    let open: () -> Void
+    /// Nothing over a sheet or a result: there a tap only dismisses it.
+    var open: (() -> Void)?
     let dismiss: () -> Void
+    /// False while it waits for its turn, laid out and unseen.
+    var isTold = true
+    /// VoiceOver says it once, at default priority, wherever it is told first.
+    let isNews: () -> Bool
 
     private var isLiquidated: Bool {
         if case .away(let away) = event { return away.kind == .liquidated }
@@ -130,7 +135,7 @@ struct EventBannerView: View {
     }
 
     var body: some View {
-        Button(action: open) {
+        Button(action: open ?? dismiss) {
             Label {
                 Text(event.text).fixedSize(horizontal: false, vertical: true)
             } icon: {
@@ -152,11 +157,12 @@ struct EventBannerView: View {
         .padding(.horizontal, Spacing.s16)
         .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
         .accessibilityLabel(event.text)
-        .accessibilityHint(event.positionID == nil ? "Dismisses" : "Opens the position")
+        .accessibilityHint(event.positionID == nil || open == nil ? "Dismisses" : "Opens the position")
         .accessibilityAction(named: "Dismiss", dismiss)
         .accessibilityIdentifier("banner.event")
-        // One announcement per event, at default priority.
-        .onAppear { AccessibilityNotification.Announcement(event.text).post() }
+        .onChange(of: isTold, initial: true) { _, told in
+            if told, isNews() { AccessibilityNotification.Announcement(event.text).post() }
+        }
     }
 }
 

@@ -41,7 +41,7 @@ struct SendSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .animation(.snappy, value: model.step)
         .presentationDetents([detent])
-        .sheetMaterial()
+        .sheetMaterial(isSending: model.isSending)
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(model.isSending)
         .sheet(isPresented: $addingFunds) {

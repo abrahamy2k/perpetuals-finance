@@ -113,7 +113,7 @@ struct AutoCloseSheet: View {
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s8)
         .presentationDetents([.large])
-        .sheetMaterial()
+        .sheetMaterial(scrolls: true)
         .presentationCornerRadius(Radius.sheet)
     }
 

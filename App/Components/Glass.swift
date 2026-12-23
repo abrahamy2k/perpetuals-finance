@@ -33,20 +33,25 @@ private struct DockGlass<S: Shape>: ViewModifier {
 
 extension View {
     /// Sheets use the system's Liquid Glass sheet material on iOS 26. Under Reduce Transparency they are
-    /// the solid sheet colour.
-    func sheetMaterial() -> some View {
-        modifier(SheetMaterial())
+    /// the solid sheet colour. An event may be told over any of them, but not while it sends.
+    func sheetMaterial(isSending: Bool = false, scrolls: Bool = false) -> some View {
+        modifier(SheetMaterial(isSending: isSending, scrolls: scrolls))
     }
 }
 
 private struct SheetMaterial: ViewModifier {
+    let isSending: Bool
+    let scrolls: Bool
     @Environment(\.displayPreferences) private var preferences
+    @Environment(\.dynamicTypeSize) private var typeSize
 
     func body(content: Content) -> some View {
+        // At accessibility sizes every sheet is full height and its text scrolls.
+        let sheet = content.coversEvents(isSending: isSending, makesRoom: scrolls || typeSize.isAccessibilitySize)
         if preferences.reduceTransparency {
-            content.presentationBackground(Color.bgSheet)
+            sheet.presentationBackground(Color.bgSheet)
         } else {
-            content
+            sheet
         }
     }
 }
