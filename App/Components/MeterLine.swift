@@ -33,8 +33,9 @@ struct MeterLine: View {
     var isEmpty = false
     /// The position is opening now: the fill and the marker travel to the distance once.
     var opening: MeterOpening?
-    /// The reading is on its way to its card, a little narrower: the marker rides with it.
-    var glide: Animation?
+    /// The reading is on its way to its card, a little narrower: the marker follows the width as the fill does, with no
+    /// animation of its own.
+    var glide = false
 
     @Environment(\.reducesMotion) private var reduceMotion
 
@@ -64,9 +65,7 @@ struct MeterLine: View {
                         }
                         .offset(x: place(before.fraction, in: width, least: 3) - 7, y: mid - 7)
                 }
-                Self.dot(Color.textPrimary)
-                    .offset(x: x - 7, y: mid - 7)
-                    .animation(dotAnimation, value: x)
+                marker(x: x, mid: mid)
                     .opacity(isEmpty ? 0 : 1)
             }
         }
@@ -76,9 +75,13 @@ struct MeterLine: View {
         .accessibilityHidden(true)
     }
 
+    @ViewBuilder private func marker(x: CGFloat, mid: CGFloat) -> some View {
+        let dot = Self.dot(Color.textPrimary).offset(x: x - 7, y: mid - 7)
+        if glide { dot } else { dot.animation(dotAnimation, value: x) }
+    }
+
     private var dotAnimation: Animation? {
         if let opening { return opening.travel }
-        if let glide { return glide }
         return reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1)
     }
 

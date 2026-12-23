@@ -2,9 +2,6 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// How everything ends, on a screen of its own: the field, what it says, and its buttons at the foot. What does not fit
-/// scrolls under them.
-struct EndingScreen: View {
     let ending: Ending
     let done: EndingButton
     var primary: EndingButton?

@@ -72,8 +72,8 @@ extension View {
     }
 
     /// What an ending says, from its title down: an event is told above it, and it moves down as far as it has to.
-    func keepsEventsAbove(waits: Bool = false) -> some View {
-        modifier(TitleCover(waits: waits))
+    func keepsEventsAbove(waits: Bool = false, holds: Bool = false) -> some View {
+        modifier(TitleCover(waits: waits, holds: holds))
     }
 }
 
@@ -118,7 +118,10 @@ private struct SheetCover: ViewModifier {
 
 private struct TitleCover: ViewModifier {
     let waits: Bool
+    /// On its way out it keeps the room it has: what travels was measured with it.
+    let holds: Bool
 
+    @State private var kept: CGFloat = 0
     @State private var id = UUID().uuidString
     @State private var top: CGFloat = 0
     @State private var isGone = false
@@ -126,10 +129,12 @@ private struct TitleCover: ViewModifier {
     @Environment(\.reducesMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
-        let room: CGFloat = stage?.room(for: id) ?? 0
+        let asked: CGFloat = stage?.room(for: id) ?? 0
+        let room: CGFloat = holds ? kept : asked
         content
             .padding(.top, room)
             .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: room)
+            .onChange(of: asked) { _, new in if !holds { kept = new } }
             .onGeometryChange(for: CGFloat.self) {
                 $0.frame(in: .global).minY + Spacing.s8
             } action: {
@@ -149,6 +154,6 @@ private struct TitleCover: ViewModifier {
 
     private func update() {
         guard !isGone else { return }
-        stage?.set(.screen(titleTop: top), isBusy: waits, for: id)
+        stage?.set(.screen(titleTop: top), isBusy: waits || top == 0, for: id)
     }
 }

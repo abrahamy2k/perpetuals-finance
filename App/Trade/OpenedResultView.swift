@@ -79,7 +79,7 @@ struct OpenedResultView: View {
             .scrollBounceBehavior(.basedOnSize)
             .bottomScrollEdge(padding: Spacing.s24)
             // Nothing comes over the draw, nor over the way out.
-            .keepsEventsAbove(waits: exit != nil || !(hasFollowed || reduceMotion))
+            .keepsEventsAbove(waits: exit != nil || !(hasFollowed || reduceMotion), holds: exit != nil)
             EndingButtons(
                 done: EndingButton(title: "Done", identifier: "result.done") { go(.done) },
                 primary: hasTurned
@@ -120,7 +120,7 @@ struct OpenedResultView: View {
     private var reading: some View {
         let reading = PositionReading(preview: preview)
         return DistanceReadingView(
-            reading: reading, opening: reduceMotion ? nil : opening, glide: exit == .view ? Self.travelling : nil,
+            reading: reading, opening: reduceMotion ? nil : opening, glide: exit == .view,
             showsFigure: hasLanded || reduceMotion, showsWords: hasFollowed || reduceMotion
         )
         .onGeometryChange(for: CGRect.self) {
@@ -142,8 +142,10 @@ struct OpenedResultView: View {
 extension OpenedResultView {
     /// Follows the timeline: each threshold passed is a light tick, the rest is the firm one.
     private func draw() async {
-        guard exit == nil, !hasTurned else { return }
+        guard exit == nil else { return }
+        // Review has gone: VoiceOver starts from the title, also when the position ended behind it.
         UIAccessibility.post(notification: .screenChanged, argument: nil)
+        guard !hasTurned else { return }
         guard !reduceMotion, let moment = opening?.moment else {
             firmTicks += 1
             return

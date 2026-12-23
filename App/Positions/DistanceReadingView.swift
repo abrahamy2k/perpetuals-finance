@@ -89,7 +89,7 @@ struct DistanceReadingView: View {
     /// The card of the Leverage sheet has no state at Safe.
     var showsState = true
     var opening: MeterOpening?
-    var glide: Animation?
+    var glide = false
     /// While a position opens the figure waits for the marker, and the state for the figure.
     var showsFigure = true
     var showsWords = true

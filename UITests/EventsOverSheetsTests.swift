@@ -37,6 +37,28 @@ final class EventsOverSheetsTests: XCTestCase {
         XCTAssertFalse(app.buttons["banner.event"].exists)
     }
 
+    /// View position with the notice still over the result: the reading lands in its card and not above it.
+    @MainActor
+    func testViewPositionUnderANotice() {
+        let app = launch(after: "35")
+        openReview(app)
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
+        let notice = app.buttons["banner.event"]
+        XCTAssertTrue(notice.waitForExistence(timeout: 60))
+        XCTAssertTrue(notice.waitUntilSettled())
+        let title = app.staticTexts["Long SOL opened"]
+        XCTAssertLessThanOrEqual(notice.frame.maxY, title.frame.minY)
+        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        picture.name = "opened-under-a-notice"
+        picture.lifetime = .keepAlways
+        add(picture)
+        app.buttons["result.view"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["position.card"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.close"].waitUntilSettled())
+        XCTAssertFalse(app.buttons["result.view"].exists)
+    }
+
     // MARK: Helpers
 
     @MainActor
