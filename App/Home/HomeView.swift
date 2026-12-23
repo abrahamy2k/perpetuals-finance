@@ -327,9 +327,8 @@ private struct SafetyLineView: View {
         let danger = line.state == .danger
         let distance = line.distanceText + (delayed ? ", delayed" : "")
         if typeSize.isAccessibilitySize {
-            // At accessibility sizes the triangle sits above, and the ticker and distance are one text that
-            // wraps only between words, across the full width.
-            VStack(alignment: .leading, spacing: Spacing.s4) {
+            // The ticker and the distance are one text that wraps only between words, with the triangle beside it.
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
                 if danger { triangle }
                 Text(line.ticker + " " + distance)
                     .textStyle(.wideLabel)
