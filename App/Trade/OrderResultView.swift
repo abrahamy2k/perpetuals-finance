@@ -1,72 +1,14 @@
-import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// A limit order placed: nothing has opened yet. The calm receipt, and when it opens.
+/// A limit that has been placed. It has opened nothing, so it draws no meter, and Done goes to where it waits.
 struct OrderResultView: View {
     let outcome: OrderOutcome
     let done: () -> Void
 
-    private var preview: OrderPreview { outcome.preview }
-
-    private var distance: String {
-        NumberFormat.distancePercent(preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
-    }
-
     var body: some View {
-        let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
-        VStack(spacing: 0) {
-            ScrollView {
-                VStack(spacing: Spacing.s8) {
-                    Image(systemName: "checkmark")
-                        .font(.system(size: 22, weight: .medium))
-                        .foregroundStyle(Color.brandAccentSoft)
-                        .frame(width: 52, height: 52)
-                        .background(Color.surfaceTintStrongOpaque, in: Circle())
-                        .keepsEventsAbove()
-                        .padding(.bottom, Spacing.s8)
-                        .accessibilityHidden(true)
-                    Text(TicketCopy.resultTitle(outcome))
-                        .textStyle(.brandButton)
-                        .foregroundStyle(Color.textPrimary)
-                        .accessibilityAddTraits(.isHeader)
-                    Text("Opens if \(base) reaches \(NumberFormat.price(preview.entryPrice))")
-                        .textStyle(.wideCaption)
-                        .foregroundStyle(Color.textSecondary)
-                    Text("Size").textStyle(.wideLabel).foregroundStyle(Color.textSecondary).padding(.top, Spacing.s8)
-                    Text(NumberFormat.dollars(preview.size))
-                        .textStyle(.wideBalance)
-                        .foregroundStyle(Color.textPrimary)
-                        .lineLimit(1)
-                        .minimumScaleFactor(0.5)
-                    VStack(spacing: Spacing.s16) {
-                        FigureRow(label: "Margin", value: NumberFormat.dollars(preview.margin))
-                        FigureRow(label: "Limit price", value: NumberFormat.price(preview.entryPrice))
-                        FigureRow(label: "Fee at the fill", value: NumberFormat.dollars(preview.fee))
-                        FigureRow(
-                            label: "Liquidation price",
-                            value: NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
-                        )
-                        // A label and value row like the rows above it, as on web.
-                        FigureRow(label: "Distance to liquidation", value: distance)
-                            .accessibilityLabel("\(distance) to liquidation")
-                            .accessibilityIdentifier("result.toLiquidation")
-                    }
-                    .padding(.top, Spacing.s24)
-                }
-                .multilineTextAlignment(.center)
-                .padding(.horizontal, Spacing.s16)
-                .padding(.top, Spacing.s48)
-            }
-            .scrollBounceBehavior(.basedOnSize)
-            .defaultScrollAnchor(.center)
-            Button("Done", action: Haptics.acting(done))
-                .buttonStyle(SecondaryButtonStyle())
-                .accessibilityIdentifier("result.done")
-                .padding(.horizontal, Spacing.s16)
-                .padding(.bottom, Spacing.s8)
-        }
-        // On the grain field, as every full screen.
-        .background { GrainField().ignoresSafeArea() }
+        EndingScreen(
+            ending: Ending(placed: outcome.preview),
+            done: EndingButton(title: "Done", identifier: "result.done", action: done))
     }
 }

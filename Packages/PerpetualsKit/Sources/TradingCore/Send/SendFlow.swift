@@ -122,10 +122,9 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
     case rejected
     case unknown
 
-    /// The result title: `$250.00 sent` when it went through.
-    public func title(amount: Decimal) -> String {
+    public var title: String {
         switch self {
-        case .sent: NumberFormat.dollars(amount) + " sent"
+        case .sent: "USDC sent"
         case .notSent, .rejected: "Not sent"
         case .unknown: "No answer yet"
         }
@@ -134,7 +133,7 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
     public var body: String? {
         switch self {
         case .sent: nil
-        case .notSent: "Nothing was charged. Check your connection."
+        case .notSent: "Nothing was charged.\nCheck your connection."
         case .rejected: "The network did not accept it. Nothing was charged."
         case .unknown: "It may have been sent. Follow it in Wallet."
         }

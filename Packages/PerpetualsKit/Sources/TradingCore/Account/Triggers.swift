@@ -44,29 +44,13 @@ public struct ClosedSummary: Hashable, Sendable {
     /// Liquidated while prices were delayed, found when they came back.
     public var whileDelayed = false
 
-    /// `Closed by take profit`, `Closed by stop loss`, `Liquidated` or `Closed`.
+    /// Its row in the list: `Closed by take profit`, `Closed by stop loss`, `Liquidated` or `Closed`.
     public var title: String {
         switch kind {
         case .closed: "Closed"
         case .liquidated: "Liquidated"
         case .takeProfit: "Closed by take profit"
         case .stopLoss: "Closed by stop loss"
-        }
-    }
-
-    /// The summary line under the title.
-    public var body: String {
-        let side = direction == .long ? "long" : "short"
-        let base = marketSymbol.replacingOccurrences(of: "-USD", with: "")
-        switch kind {
-        case .liquidated:
-            let at = NumberFormat.liquidationPrice(price, direction: direction)
-            return "\(base) \(side) was liquidated at \(at)\(whileDelayed ? " while prices were delayed" : ""). "
-                + "You lost the \(NumberFormat.dollars(margin)) margin on this position. "
-                + "Your other funds were not affected."
-        default:
-            let back = NumberFormat.dollars(returned)
-            return "Result \(NumberFormat.signedDollars(result)) after fees. \(back) back to available."
         }
     }
 }

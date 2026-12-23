@@ -89,6 +89,7 @@ struct DistanceReadingView: View {
     /// The card of the Leverage sheet has no state at Safe.
     var showsState = true
     var opening: MeterOpening?
+    var glide: Animation?
     /// While a position opens the figure waits for the marker, and the state for the figure.
     var showsFigure = true
     var showsWords = true
@@ -102,7 +103,8 @@ struct DistanceReadingView: View {
             headline
             MeterLine(
                 fraction: reading.meter.fraction, state: reading.state, before: reading.before,
-                entry: reading.entry?.fraction, isEmpty: hasEnded, opening: opening
+                entry: reading.entry?.fraction, isEmpty: hasEnded, opening: opening,
+                glide: glide
             )
             // A tap ends the draw where it is final: a new meter, already there.
             .id(opening == nil)

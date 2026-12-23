@@ -30,6 +30,7 @@ extension RootView {
                 if let opened {
                     OpenedResultView(
                         outcome: opened.outcome, mayDraw: mayDraw, target: model.landing?.target,
+                        ended: model.account.closed[opened.positionID],
                         leave: { leaveResult(opened, to: $0) }, finished: endResult)
                 }
             }
@@ -38,7 +39,9 @@ extension RootView {
     /// The screen it goes to is put in place under the result, with no movement of its own.
     private func leaveResult(_ opened: OpenedOrder, to exit: OpenedExit) {
         let id = opened.positionID
-        model.landing = OpeningLanding(positionID: id, exit: exit)
+        model.resultID = nil
+        // One that has ended has no row to arrive at.
+        if model.account.closed[id] == nil { model.landing = OpeningLanding(positionID: id, exit: exit) }
         var transaction = Transaction()
         transaction.disablesAnimations = true
         withTransaction(transaction) {
@@ -49,6 +52,7 @@ extension RootView {
 
     private func endResult() {
         opened = nil
+        model.resultID = nil
         mayDraw = false
         model.landing = nil
     }

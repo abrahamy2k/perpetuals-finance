@@ -39,9 +39,8 @@ final class VenueRulesTests: XCTestCase {
         XCTAssertEqual(account.history.first?.at, at)
         XCTAssertEqual(account.available, DemoData.account.available)
         XCTAssertEqual(
-            account.closed["demo-doge-long"]?.body,
-            "DOGE long was liquidated at $0.045358 while prices were delayed. "
-                + "You lost the $200.00 margin on this position. Your other funds were not affected.")
+            account.closed["demo-doge-long"].map { Ending($0).notes },
+            ["It happened while prices were delayed.", "Your other funds were not affected."])
     }
 
     /// The order goes by the last minute; the figures are the ones of now.

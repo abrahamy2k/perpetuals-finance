@@ -18,10 +18,14 @@ struct OpenedResultView: View {
     let mayDraw: Bool
     /// Where the detail holds the reading, once it is known.
     let target: CGRect?
+    /// How the position ended, if it did while this was on screen: the screen turns into its ending.
+    let ended: ClosedSummary?
     let leave: (OpenedExit) -> Void
     let finished: () -> Void
 
     @State private var isShown = false
+    /// It ended before anyone left: on its way out the screen stays as it was.
+    @State private var hasTurned = false
     @State private var opening: MeterOpening?
     @State private var hasLanded = false
     @State private var hasFollowed = false
@@ -29,6 +33,8 @@ struct OpenedResultView: View {
     @State private var isReceiptGone = false
     @State private var isGroundGone = false
     @State private var travel: CGFloat = 0
+    /// The card holds the reading 16 pt further in than this screen does.
+    @State private var inset: CGFloat = 0
     @State private var place = CGRect.zero
     @State private var lightTicks = 0
     @State private var firmTicks = 0
@@ -40,12 +46,14 @@ struct OpenedResultView: View {
         outcome: OrderOutcome,
         mayDraw: Bool,
         target: CGRect?,
+        ended: ClosedSummary?,
         leave: @escaping (OpenedExit) -> Void,
         finished: @escaping () -> Void
     ) {
         self.outcome = outcome
         self.mayDraw = mayDraw
         self.target = target
+        self.ended = ended
         self.leave = leave
         self.finished = finished
         _opening = State(
@@ -54,10 +62,30 @@ struct OpenedResultView: View {
 
     var body: some View {
         VStack(spacing: 0) {
-            ScrollView { content }
-                .scrollBounceBehavior(.basedOnSize)
-                .defaultScrollAnchor(.center, for: .alignment)
-            buttons
+            ScrollView {
+                ZStack(alignment: .top) {
+                    if let ended, hasTurned {
+                        let ending = Ending(ended)
+                        EndingContent(title: ending.title, rows: ending.rows, notes: ending.notes) {
+                            EndingFigure(ending: ending)
+                        }
+                        .opacity(isReceiptGone ? 0 : 1)
+                        .transition(.opacity)
+                    } else {
+                        content.transition(.opacity)
+                    }
+                }
+            }
+            .scrollBounceBehavior(.basedOnSize)
+            .bottomScrollEdge(padding: Spacing.s24)
+            // Nothing comes over the draw, nor over the way out.
+            .keepsEventsAbove(waits: exit != nil || !(hasFollowed || reduceMotion))
+            EndingButtons(
+                done: EndingButton(title: "Done", identifier: "result.done") { go(.done) },
+                primary: hasTurned
+                    ? nil : EndingButton(title: "View position", identifier: "result.view") { go(.view) }
+            )
+            .opacity(isReceiptGone ? 0 : 1)
         }
         .opacity(isShown ? 1 : 0)
         .background {
@@ -68,35 +96,31 @@ struct OpenedResultView: View {
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: firmTicks)
         .onAppear { withAnimation(.easeOut(duration: reduceMotion ? 0.12 : 0.24)) { isShown = true } }
         .task(id: mayDraw) { if mayDraw { await draw() } }
+        .animation(reduceMotion ? nil : .easeOut(duration: 0.24), value: hasTurned)
+        .onChange(of: ended != nil, initial: true) { _, hasEnded in if hasEnded, exit == nil { turn() } }
         .onChange(of: target) { _, new in
             if let new { move(to: new) }
         }
     }
 
     private var content: some View {
-        VStack(spacing: Spacing.s32) {
-            Text(TicketCopy.resultTitle(outcome))
-                .textStyle(.brandButton)
-                .foregroundStyle(Color.textPrimary)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                // Nothing comes over the draw, nor over the way out.
-                .keepsEventsAbove(waits: exit != nil || !(hasFollowed || reduceMotion))
-                .opacity(isReceiptGone ? 0 : 1)
-            reading
-            rows
-                .opacity(isReceiptGone || !(hasFollowed || reduceMotion) ? 0 : 1)
-        }
-        .padding(.horizontal, Spacing.s16)
-        .padding(.top, Spacing.s48)
-        .padding(.bottom, Spacing.s24)
+        EndingContent(
+            title: TicketCopy.resultTitle(outcome),
+            rows: [
+                Ending.Row("Size", NumberFormat.dollars(preview.size)),
+                Ending.Row("Margin", NumberFormat.dollars(preview.margin)),
+                Ending.Row("Entry price", NumberFormat.price(preview.entryPrice)),
+                Ending.Row("Fee", NumberFormat.dollars(preview.fee)),
+            ],
+            titleOpacity: isReceiptGone ? 0 : 1,
+            rowsOpacity: isReceiptGone || !(hasFollowed || reduceMotion) ? 0 : 1
+        ) { reading }
     }
 
-    /// Inset as the detail's card holds it, so View position moves it and changes nothing in it.
     private var reading: some View {
         let reading = PositionReading(preview: preview)
         return DistanceReadingView(
-            reading: reading, opening: reduceMotion ? nil : opening,
+            reading: reading, opening: reduceMotion ? nil : opening, glide: exit == .view ? Self.travelling : nil,
             showsFigure: hasLanded || reduceMotion, showsWords: hasFollowed || reduceMotion
         )
         .onGeometryChange(for: CGRect.self) {
@@ -104,39 +128,12 @@ struct OpenedResultView: View {
         } action: {
             if exit == nil { place = $0 }
         }
+        .padding(.horizontal, inset)
         .offset(y: travel)
-        .padding(.horizontal, Spacing.s16)
         .opacity(isReceiptGone && (exit == .done || reduceMotion) ? 0 : 1)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("\(reading.figure) to liquidation, \(reading.spokenState)")
         .accessibilityIdentifier("result.toLiquidation")
-    }
-
-    private var rows: some View {
-        VStack(spacing: Spacing.s16) {
-            FigureRow(label: "Size", value: NumberFormat.dollars(preview.size))
-            FigureRow(label: "Margin", value: NumberFormat.dollars(preview.margin))
-            FigureRow(label: "Entry price", value: NumberFormat.price(preview.entryPrice))
-            FigureRow(label: "Fee", value: NumberFormat.dollars(preview.fee))
-        }
-        .padding(.top, Spacing.s24)
-        .overlay(alignment: .top) { Rectangle().fill(Color.borderSubtle).frame(height: 1) }
-        .padding(.horizontal, Spacing.s16)
-    }
-
-    private var buttons: some View {
-        HStack(spacing: Spacing.s12) {
-            Button("Done", action: Haptics.acting { go(.done) })
-                .buttonStyle(SecondaryButtonStyle())
-                .frame(maxWidth: 140)
-                .accessibilityIdentifier("result.done")
-            Button("View position") { go(.view) }
-                .buttonStyle(PrimaryButtonStyle())
-                .accessibilityIdentifier("result.view")
-        }
-        .padding(.horizontal, Spacing.s16)
-        .padding(.bottom, Spacing.s8)
-        .opacity(isReceiptGone ? 0 : 1)
     }
 }
 
@@ -145,7 +142,7 @@ struct OpenedResultView: View {
 extension OpenedResultView {
     /// Follows the timeline: each threshold passed is a light tick, the rest is the firm one.
     private func draw() async {
-        guard exit == nil else { return }
+        guard exit == nil, !hasTurned else { return }
         UIAccessibility.post(notification: .screenChanged, argument: nil)
         guard !reduceMotion, let moment = opening?.moment else {
             firmTicks += 1
@@ -155,10 +152,19 @@ extension OpenedResultView {
         var now = 0
         for step in moment.steps {
             try? await Task.sleep(for: .milliseconds(step.at - now))
-            guard !Task.isCancelled, exit == nil else { return }
+            guard !Task.isCancelled, exit == nil, !hasTurned else { return }
             now = step.at
             play(step.event)
         }
+    }
+
+    /// The position ended: a draw stops where it is, with nothing more to feel, and VoiceOver starts from the title.
+    private func turn() {
+        hasTurned = true
+        opening = nil
+        hasLanded = true
+        hasFollowed = true
+        UIAccessibility.post(notification: .screenChanged, argument: nil)
     }
 
     private func play(_ event: OpenMoment.Event) {
@@ -214,11 +220,17 @@ extension OpenedResultView {
 
     private func move(to target: CGRect) {
         guard exit == .view, !reduceMotion else { return }
+        withAnimation(Self.travelling) {
+            travel = target.minY - place.minY
+            inset = Spacing.s16
+        }
+    }
+
+    private static var travelling: Animation {
         let curve = LeaveMoment.travelCurve
-        let seconds = Double(LeaveMoment.travel) / 1_000
-        withAnimation(
-            .timingCurve(curve.x1, curve.y1, curve.x2, curve.y2, duration: seconds)
-                .delay(Double(LeaveMoment.travelDelay) / 1_000)
-        ) { travel = target.minY - place.minY }
+        return .timingCurve(
+            curve.x1, curve.y1, curve.x2, curve.y2, duration: Double(LeaveMoment.travel) / 1_000
+        )
+        .delay(Double(LeaveMoment.travelDelay) / 1_000)
     }
 }

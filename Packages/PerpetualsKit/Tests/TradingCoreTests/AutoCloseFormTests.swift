@@ -63,8 +63,8 @@ final class AutoCloseFormTests: XCTestCase {
             amount: 70, rules: DemoData.rules
         )
         XCTAssertEqual(TicketCopy.reviewButton(limit), "Place limit long \u{00B7} $70")
-        XCTAssertEqual(TicketCopy.resultTitle(.limitOrderPlaced(limit)), "Limit long placed")
-        XCTAssertEqual(TicketCopy.resultTitle(.openedAfterDelay(limit)), "Limit long placed")
+        XCTAssertEqual(TicketCopy.resultTitle(.limitOrderPlaced(limit)), "SOL limit long placed")
+        XCTAssertEqual(TicketCopy.resultTitle(.openedAfterDelay(limit)), "SOL limit long placed")
         XCTAssertEqual(NumberFormat.liquidationPrice(limit.liquidationPrice, direction: .long), "$144.90")
         let high = OrderPreview(
             ticket: OrderTicket(market: sol, direction: .long, leverage: 25), amount: 70, rules: DemoData.rules

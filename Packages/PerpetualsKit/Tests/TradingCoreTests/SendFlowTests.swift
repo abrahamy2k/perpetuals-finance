@@ -62,7 +62,7 @@ final class SendFlowTests: XCTestCase {
     }
 
     func testOutcomesFollowTheTruthRules() {
-        XCTAssertEqual(SendOutcome.sent.title(amount: 250), "$250.00 sent")
+        XCTAssertEqual(SendOutcome.sent.title, "USDC sent")
         XCTAssertTrue(SendOutcome.sent.movesFunds)
         XCTAssertEqual(SendOutcome.allCases.filter(\.movesFunds), [.sent])
         XCTAssertEqual(SendOutcome.allCases.filter(\.canRetry), [.notSent, .rejected])

@@ -118,6 +118,8 @@ final class HomeModel {
     /// Home's own slot tells the event there, so no banner on Home; nor on the position's own screen.
     var isOnHome = true
     var visiblePositionID: String?
+    /// The position whose opening is on screen as a result: if it ends there, that screen says so.
+    var resultID: String?
 
     /// Home's one slot: Danger, then an unseen away event, then Caution.
     var homeSlot: HomeSlot? {
@@ -164,6 +166,7 @@ final class HomeModel {
                 whileAway.append(event)
                 continue
             }
+            if id == resultID { continue }
             awayEvents.append(event)
             if !isOnHome || isCovered, visiblePositionID != id {
                 tell(.away(event))

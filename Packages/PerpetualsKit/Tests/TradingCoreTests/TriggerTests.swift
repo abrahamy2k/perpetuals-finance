@@ -30,18 +30,12 @@ final class TriggerTests: XCTestCase {
         XCTAssertEqual(events.triggered, ["demo-sol-long"])
         let summary = try XCTUnwrap(account.closed["demo-sol-long"])
         XCTAssertEqual(summary.title, "Closed by take profit")
-        XCTAssertEqual(summary.body, "Result +$34.63 after fees. $104.81 back to available.")
         XCTAssertEqual(NumberFormat.dollars(account.available), "$2,054.95")
 
         var liquidated = DemoAccount()
         liquidated.process(marks: ["DOGE-USD": .exact("0.2100")])
         let doge = try XCTUnwrap(liquidated.closed["demo-doge-long"])
         XCTAssertEqual(doge.title, "Liquidated")
-        XCTAssertEqual(
-            doge.body,
-            "DOGE long was liquidated at $0.2118. You lost the $200.00 margin on this position. "
-                + "Your other funds were not affected."
-        )
         XCTAssertEqual(liquidated.available, DemoData.account.available)
     }
 

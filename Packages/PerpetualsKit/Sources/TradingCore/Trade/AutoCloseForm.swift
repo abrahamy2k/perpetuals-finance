@@ -176,9 +176,9 @@ extension TicketCopy {
         return moved + " Liquidation now at \(liquidation)."
     }
 
-    /// The result title: `Long SOL opened`, `Limit long placed`, `Long SOL opened after a delay`.
+    /// The result title: `Long SOL opened`, `SOL limit long placed`, `Long SOL opened after a delay`.
     public static func resultTitle(_ outcome: OrderOutcome) -> String {
-        if outcome.isLimit { return "Limit \(sideWord(outcome.preview).lowercased()) placed" }
+        if outcome.isLimit { return "\(base(outcome.preview)) limit \(outcome.preview.direction.rawValue) placed" }
         return switch outcome {
         case .positionOpened(let preview), .limitOrderPlaced(let preview):
             "\(sideWord(preview)) \(base(preview)) opened"

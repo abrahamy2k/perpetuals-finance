@@ -248,7 +248,10 @@ struct RootView: View {
                     session: model,
                     addFunds: { addingFunds = true },
                     back: { path.removeLast() },
-                    opened: { opened = OpenedOrder(outcome: $0, positionID: $1) },
+                    opened: {
+                        // Its own ending is told by its result, and by nothing else.
+                        (opened, model.resultID) = (OpenedOrder(outcome: $0, positionID: $1), $1)
+                    },
                     reviewClosed: { mayDraw = opened != nil },
                     finished: {
                         // A placed limit has opened nothing: Done goes to where it waits.
@@ -299,10 +302,8 @@ struct RootView: View {
     private func primary(for result: SendResult) {
         self.result = nil
         switch result.outcome {
-        case .sent:
-            selection = .positions
-        case .unknown:
-            selection = .wallet
+        case .sent: break
+        case .unknown: selection = .wallet
         case .notSent, .rejected:
             let retry = makeSend()
             retry.restore(from: result.quote)

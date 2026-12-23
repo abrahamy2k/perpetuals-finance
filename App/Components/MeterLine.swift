@@ -33,6 +33,8 @@ struct MeterLine: View {
     var isEmpty = false
     /// The position is opening now: the fill and the marker travel to the distance once.
     var opening: MeterOpening?
+    /// The reading is on its way to its card, a little narrower: the marker rides with it.
+    var glide: Animation?
 
     @Environment(\.reducesMotion) private var reduceMotion
 
@@ -76,6 +78,7 @@ struct MeterLine: View {
 
     private var dotAnimation: Animation? {
         if let opening { return opening.travel }
+        if let glide { return glide }
         return reduceMotion ? nil : .spring(response: 0.35, dampingFraction: 1)
     }
 

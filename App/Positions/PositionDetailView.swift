@@ -45,26 +45,33 @@ struct PositionDetailView: View {
             content(snapshot, market: market)
                 .task(id: ending != nil) { if ending != nil { await playEnd() } }
         } else {
+            ended.toolbar(.hidden, for: .navigationBar).transition(.opacity)
+        }
+    }
+
+    @ViewBuilder private var ended: some View {
+        if let summary = model.account.closed[positionID] {
+            // Done alone, however it ended: nobody is sent to the next trade.
+            EndingScreen(
+                ending: Ending(summary), done: EndingButton(title: "Done", identifier: "closed.done", action: back),
+                reportFoot: { model.bannerClearances["position.\(positionID)"] = $0 }
+            )
+            .accessibilityElement(children: .contain)
+            .accessibilityIdentifier("position.closed")
+            // Read here, however the person came: nothing tells it again.
+            .onAppear { model.markSeen(positionID) }
+        } else {
             VStack(spacing: Spacing.s16) {
                 HStack {
                     BackButton(action: back)
                     Spacer()
                 }
                 Spacer()
-                if let summary = model.account.closed[positionID] {
-                    ClosedSummaryView(summary: summary)
-                        // Read here, however the person came: nothing tells it again.
-                        .onAppear { model.markSeen(positionID) }
-                } else {
-                    Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
-                }
+                Text("This position is closed.").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
                 Spacer()
-                closedFooter.padding(.bottom, Spacing.s8)
             }
             .padding(.horizontal, Spacing.s16)
             .background(Color.bgCanvas.ignoresSafeArea())
-            .toolbar(.hidden, for: .navigationBar)
-            .transition(.opacity)
         }
     }
 
@@ -323,13 +330,6 @@ struct PositionDetailView: View {
 
 /// How a position that was closed on this screen ends.
 extension PositionDetailView {
-    /// Done alone, however it ended: nobody is sent to the next trade.
-    private var closedFooter: some View {
-        Button("Done", action: Haptics.acting(back))
-            .buttonStyle(SecondaryButtonStyle())
-            .accessibilityIdentifier("closed.done")
-    }
-
     /// The line of the distance fades as the sheet leaves, then the rest, and the summary takes its place.
     private func playEnd() async {
         guard !reduceMotion else {

@@ -11,7 +11,8 @@ final class FeedAndTriggerTests: XCTestCase {
         XCTAssertFalse(app.buttons["positions.row.SOL"].exists)
         keepScreenshot(named: "positions-closed-this-session")
         closed.tap()
-        XCTAssertTrue(element(containing: "Closed by take profit", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["SOL take profit filled"].waitForExistence(timeout: 5))
+        XCTAssertEqual(app.descendants(matching: .any)["ending.figure"].label, "+$34.63, result after fees")
         keepScreenshot(named: "positions-closed-by-take-profit")
     }
 
@@ -22,7 +23,9 @@ final class FeedAndTriggerTests: XCTestCase {
         let closed = app.buttons["positions.closed.DOGE"]
         XCTAssertTrue(closed.waitForExistence(timeout: 5))
         closed.tap()
-        XCTAssertTrue(element(containing: "liquidated at $0.2118", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["DOGE long liquidated"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "$0.2118", in: app).exists)
+        XCTAssertFalse(element(containing: "$0.00", in: app).exists)
         keepScreenshot(named: "positions-liquidated")
     }
 

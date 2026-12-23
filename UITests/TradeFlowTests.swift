@@ -139,7 +139,7 @@ final class TradeFlowTests: XCTestCase {
         app.buttons["ticket.review"].tap()
         XCTAssertEqual(app.buttons["review.confirm"].label, "Place limit long \u{00B7} $70")
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 10))
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         keepScreenshot(named: "trade-result-limit")
     }
@@ -191,7 +191,7 @@ final class TradeFlowTests: XCTestCase {
         type("70", in: app)
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.staticTexts["Limit long placed"].waitForExistence(timeout: 20))
+        XCTAssertTrue(app.staticTexts["SOL limit long placed"].waitForExistence(timeout: 20))
         XCTAssertTrue(app.buttons["result.done"].waitUntilSettled())
         app.buttons["result.done"].tap()
         let cancel = app.buttons.matching(identifier: "positions.order.cancel")

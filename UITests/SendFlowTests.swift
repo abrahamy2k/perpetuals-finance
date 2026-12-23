@@ -30,8 +30,8 @@ final class SendFlowTests: XCTestCase {
 
         app.buttons["send.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["$250.00 sent"].exists)
-        XCTAssertTrue(app.staticTexts["$1,699.14"].exists)
+        XCTAssertTrue(app.staticTexts["USDC sent"].exists)
+        XCTAssertTrue(element(containing: "$1,699.14", in: app).exists)
         keepScreenshot(named: "send-6-sent")
 
         app.buttons["Done"].tap()
@@ -90,7 +90,11 @@ final class SendFlowTests: XCTestCase {
         app.buttons["send.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["send.result.unknown"].waitForExistence(timeout: 10))
         XCTAssertFalse(app.buttons["Try again"].exists)
+        XCTAssertFalse(app.buttons["Done"].exists)
+        XCTAssertTrue(app.staticTexts["No answer yet"].exists)
         keepScreenshot(named: "send-result-unknown")
+        app.buttons["View wallet"].tap()
+        XCTAssertTrue(app.descendants(matching: .any)["wallet.pending"].waitForExistence(timeout: 5))
     }
 
     @MainActor
@@ -145,7 +149,7 @@ final class SendFlowTests: XCTestCase {
         fillToReview(in: app)
         app.buttons["send.submit"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
-        XCTAssertTrue(app.staticTexts["$1,803.95"].waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "$1,803.95", in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "send-sent-after-fill")
         app.buttons["Done"].tap()
         XCTAssertTrue(app.staticTexts["home.available"].waitForExistence(timeout: 5))
