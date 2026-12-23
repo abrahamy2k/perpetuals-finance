@@ -29,6 +29,7 @@ struct HomeView: View {
 
     /// One switch for Home and Wallet, kept for the visit.
     @Binding var isBalanceHidden: Bool
+    @State private var width: CGFloat = 402
 
     var body: some View {
         ScrollView {
@@ -92,6 +93,8 @@ struct HomeView: View {
         .topScrollEdge()
         .bannerScrollSpace()
         .homeBackground()
+        .onGeometryChange(for: CGFloat.self, of: \.size.width) { width = $0 }
+        .environment(\.screenWidth, width)
     }
 
     private func banner(_ banner: HomeOverview.Banner) -> some View {

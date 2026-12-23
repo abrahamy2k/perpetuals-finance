@@ -100,7 +100,7 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 * Xcode 26.6 or later with the iOS 26 SDK (the version CI builds with), on macOS Tahoe 26 or later
 * [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the Xcode project
-* The Metal Toolchain, for the glass of the rewards: `xcodebuild -downloadComponent MetalToolchain`
+* The Metal Toolchain, for the glass of the rewards and the banner: `xcodebuild -downloadComponent MetalToolchain`
 * For the core on Linux: a Swift 6 toolchain
 
 ## Build and test

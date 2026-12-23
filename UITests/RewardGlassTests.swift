@@ -1,7 +1,7 @@
 import XCTest
 
-/// The rewards are a lens over the light of Home, which stands still: what a card shows at its edge depends on where
-/// the card is, on both axes.
+/// The rewards and the banner are one lens over the light of Home, which stands still: what a card shows at its edge
+/// depends on where the card is, on both axes.
 final class RewardGlassTests: XCTestCase {
     @MainActor
     func testTheGlassBendsAnotherPartOfTheLightAsItMoves() {
@@ -19,6 +19,22 @@ final class RewardGlassTests: XCTestCase {
     }
 
     @MainActor
+    func testTheBannerBendsTheLightAsTheRewardsDo() {
+        let app = launch([])
+        let card = app.buttons["home.reward.JUP"]
+        let banner = app.buttons["home.banner"]
+        drag(app, by: CGVector(dx: 0, dy: -240), from: card)
+        XCTAssertTrue(banner.isHittable)
+        capture("banner-low")
+        let low = edge(of: banner)
+        drag(app, by: CGVector(dx: 0, dy: -200), from: banner)
+        capture("banner-middle")
+        XCTAssertGreaterThan(difference(low, edge(of: banner)), 12, "The page moved and the glass shows the same")
+        drag(app, by: CGVector(dx: 0, dy: -160), from: banner)
+        capture("banner-high")
+    }
+
+    @MainActor
     func testTheCardIsSolidWithReduceTransparency() {
         let app = launch(["-reduce-transparency"])
         let card = app.buttons["home.reward.JUP"]
@@ -28,6 +44,15 @@ final class RewardGlassTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    /// Kept with the results, to look at.
+    @MainActor
+    private func capture(_ name: String) {
+        let shot = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
+        shot.name = name
+        shot.lifetime = .keepAlways
+        add(shot)
+    }
 
     @MainActor
     private func launch(_ arguments: [String]) -> XCUIApplication {
