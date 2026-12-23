@@ -23,21 +23,27 @@ ROOT = Path(__file__).resolve().parent.parent
 
 # A class, or one test of a class. A test named by itself leaves the group of its class.
 GROUPS = {
+    # One capture of each screen that is looked at before anything else.
+    "look": [
+        "HomeScreenshotTests/testDefault",
+        "PositionsFlowTests/testListDetailAndCloseHalf",
+        "PositionsFlowTests/testOpenedResultViewsThePosition",
+        "PositionsFlowTests/testClosingInFullHasAnEnding",
+        "TradeFlowTests/testSOLLongToLeverageMax",
+        "TradeFlowTests/testBTCFromThePlusReachesDanger",
+        "OpeningTests/testDangerOpensAndLeadsToItsPosition",
+        "AutoCloseChartTests/testLinesThatAreClose",
+        "RewardsAndScrollTests/testAddMarginFromDangerToSafe",
+        "EndingsTests/testALiquidationOnItsOwnScreen",
+        "SendFlowTests/testSendTwoHundredFifty",
+        "SplashTests/testSplashOnScreen",
+    ],
     "screens": ["EndingsTests", "EventsOverSheetsTests", "OpeningTests", "LivePricesTests", "SplashTests"],
     "trade": ["TradeFlowTests", "AutoCloseChartTests", "PriceChartTests", "LargeTextTests"],
     "positions": ["PositionsFlowTests", "AddMarginCloseAndNoticesTests", "HomeScreenshotTests"],
     "accessibility": ["AccessibilityAuditTests"],
     "send": ["SendFlowTests", "StaleSheetsTests", "PendingDelayedAndAwayTests"],
     "browse": ["RewardsAndScrollTests", "MarketsWalletTests", "FeedAndTriggerTests", "HomeMarketLinksTests"],
-    # Long waits for a scripted price, each a second case of something an earlier group has already shown.
-    "slow": [
-        "EndingsTests/testAnOpeningTurnsIntoItsStopLoss",
-        "EndingsTests/testAnOpeningTurnsIntoItsTakeProfit",
-        "EventsOverSheetsTests/testALiquidationOverReviewAtAccessibility5",
-        "PendingDelayedAndAwayTests/testUnknownOrderStaysPendingAfterReviewCloses",
-        "PendingDelayedAndAwayTests/testAddedMarginComesBackAfterALiquidation",
-        "PendingDelayedAndAwayTests/testAnOrderThatEndsTakesOnlyItsOwnScreen",
-    ],
 }
 # Recorded by scripts/record-films.sh, never run as tests.
 NOT_TESTS = {"FilmTests"}

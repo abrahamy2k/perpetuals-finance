@@ -27,21 +27,9 @@ final class HomeMarketLinksTests: XCTestCase {
         }
     }
 
+    /// Three movers across at 402 pt, the last one whole: its change ends inside the 16 pt side. Then View all.
     @MainActor
-    func testViewAllOpensTheMarketsTab() {
-        let app = launch()
-        let link = app.buttons["home.viewAll"]
-        XCTAssertTrue(link.appears(within: 5))
-        XCTAssertEqual(link.label, "View all markets")
-        scrollIntoView(link, in: app)
-        keepScreenshot(named: "home-movers-banner")
-        link.tap()
-        XCTAssertTrue(app.buttons["markets.market.BTC"].appears(within: 5))
-    }
-
-    /// Three movers across at 402 pt, the last one whole: its change ends inside the 16 pt side.
-    @MainActor
-    func testMoversFitAcross() {
+    func testMoversFitAcrossAndViewAllOpensTheMarketsTab() {
         let app = launch()
         let right = app.windows.firstMatch.frame.maxX
         for (first, last) in [("SUI", "NEAR"), ("RENDER", "TIA")] {
@@ -51,6 +39,13 @@ final class HomeMarketLinksTests: XCTestCase {
             XCTAssertEqual(start.frame.midY, end.frame.midY, accuracy: 1, last)
             XCTAssertLessThanOrEqual(end.frame.maxX, right - 15, last)
         }
+        let link = app.buttons["home.viewAll"]
+        XCTAssertTrue(link.appears(within: 5))
+        XCTAssertEqual(link.label, "View all markets")
+        scrollIntoView(link, in: app)
+        keepScreenshot(named: "home-movers-banner")
+        link.tap()
+        XCTAssertTrue(app.buttons["markets.market.BTC"].appears(within: 5))
     }
 
     // MARK: Helpers

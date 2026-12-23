@@ -106,6 +106,11 @@ final class RewardsAndScrollTests: XCTestCase {
     func testContentFadesUnderTheStatusBar() {
         let app = launch()
         app.buttons["Positions"].tap()
+        app.buttons["positions.row.SOL"].tap()
+        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
+        app.swipeUp(velocity: .slow)
+        keepScreenshot(named: "position-detail-scrolled")
+        app.buttons["Back"].firstMatch.tap()
         XCTAssertTrue(app.buttons["positions.row.SOL"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "positions-scrolled")
@@ -123,16 +128,6 @@ final class RewardsAndScrollTests: XCTestCase {
         XCTAssertTrue(app.buttons["markets.market.SOL"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "markets-scrolled")
-    }
-
-    @MainActor
-    func testPositionDetailFadesUnderTheStatusBar() {
-        let app = launch()
-        app.buttons["Positions"].tap()
-        app.buttons["positions.row.SOL"].tap()
-        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
-        app.swipeUp(velocity: .slow)
-        keepScreenshot(named: "position-detail-scrolled")
     }
 
     /// Add margin from Danger to Safe, at a pace that can be watched: CI records the Simulator while this runs, to see

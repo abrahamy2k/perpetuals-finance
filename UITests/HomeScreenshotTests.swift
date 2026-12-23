@@ -13,6 +13,10 @@ final class HomeScreenshotTests: XCTestCase {
         XCTAssertTrue(app.staticTexts["home.available"].exists)
         XCTAssertEqual(app.buttons["dock.trade"].label, "Trade")
         keepScreenshot(named: "home-default")
+        app.swipeUp()
+        app.swipeUp()
+        XCTAssertTrue(app.buttons["home.market.LTC"].appears(within: 5))
+        keepScreenshot(named: "home-default-markets")
     }
 
     @MainActor
@@ -82,16 +86,6 @@ final class HomeScreenshotTests: XCTestCase {
         let app = launch(state: "standard", extra: ["-reduce-transparency"])
         XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         keepScreenshot(named: "home-default-reduce-transparency")
-    }
-
-    @MainActor
-    func testDefaultScrolledToMarkets() {
-        let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
-        app.swipeUp()
-        app.swipeUp()
-        XCTAssertTrue(app.buttons["home.market.LTC"].appears(within: 5))
-        keepScreenshot(named: "home-default-markets")
     }
 
     @MainActor

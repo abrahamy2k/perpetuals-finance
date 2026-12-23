@@ -100,17 +100,6 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
     }
 
     @MainActor
-    func testSecondPositionNotice() {
-        let app = launch()
-        app.buttons["home.action.trade"].tap()
-        app.buttons["picker.market.SOL"].tap()
-        let notice = app.staticTexts["ticket.secondPosition"]
-        XCTAssertTrue(notice.appears(within: 5))
-        XCTAssertEqual(notice.label, "This opens a second SOL long.")
-        keepScreenshot(named: "trade-ticket-second-position")
-    }
-
-    @MainActor
     func testLimitReservesInWallet() {
         let app = launch()
         app.buttons["home.action.trade"].tap()
@@ -221,12 +210,16 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         keepScreenshot(named: "position-closed-part-banner")
     }
 
-    /// Two open SOL longs read the count.
+    /// The second SOL long says so, and with two open the notice counts them.
     @MainActor
-    func testThirdPositionNoticeCounts() {
+    func testSecondAndThirdPositionNotices() {
         let app = launch()
         app.buttons["home.action.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
+        let notice = app.staticTexts["ticket.secondPosition"]
+        XCTAssertTrue(notice.appears(within: 5))
+        XCTAssertEqual(notice.label, "This opens a second SOL long.")
+        keepScreenshot(named: "trade-ticket-second-position")
         for digit in "50" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
@@ -237,7 +230,6 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["dock.trade"].waitUntilSettled()
         app.buttons["dock.trade"].tap()
         app.buttons["picker.market.SOL"].tap()
-        let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.appears(within: 5))
         XCTAssertEqual(notice.label, "You have 2 SOL longs. This opens another.")
         keepScreenshot(named: "trade-ticket-third-position")

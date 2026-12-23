@@ -38,6 +38,25 @@ final class AutoCloseChartTests: XCTestCase {
         XCTAssertTrue(row.appears(within: 5), price)
     }
 
+    /// Both lines beside the price of now: the grips stand apart, and each is still its own.
+    @MainActor
+    func testLinesThatAreClose() {
+        let app = launch()
+        openAutoClose("SOL", in: app)
+        let take = line("tp", in: app)
+        let stop = line("sl", in: app)
+        XCTAssertTrue(take.appears(within: 5))
+        drag(take, by: 200)
+        drag(stop, by: -170)
+        XCTAssertLessThan(abs(take.frame.midY - stop.frame.midY), 28)
+        keepScreenshot(named: "autoclose-lines-close")
+        let gains = value(of: take)
+        let before = value(of: stop)
+        drag(stop, by: 60)
+        XCTAssertNotEqual(value(of: stop), before)
+        XCTAssertEqual(value(of: take), gains)
+    }
+
     /// Type brings the keypad in the same place, and a field does too. Closing sends nothing.
     @MainActor
     func testTypeBringsTheKeypadBack() {
