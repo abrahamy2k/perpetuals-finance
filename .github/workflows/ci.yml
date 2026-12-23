@@ -1,7 +1,7 @@
 name: CI
 
-# Lint and the core on Linux run on every push. The macOS job costs far more a minute, so it runs only when a pull
-# request opens or by hand (see the `apple` job).
+# Lint and the core on Linux run on every push. The macOS job takes up to 30 minutes, so it runs only when a
+# pull request opens or by hand (see the `apple` job).
 on:
   # Every branch, so a feature branch gets the Linux checks without a pull request.
   push:
@@ -14,7 +14,7 @@ permissions:
 
 concurrency:
   group: ci-${{ github.ref }}
-  # A pull request's run includes the paid macOS job: a later push waits, it never cancels it.
+  # A pull request's run includes the macOS job: a later push waits, it never cancels it.
   cancel-in-progress: ${{ github.event_name == 'push' }}
 
 env:
@@ -89,7 +89,7 @@ jobs:
           xcodegen --version | grep -q "2.49.1"
           xcodegen generate
       - name: Test package on macOS
-        # Seconds in a normal run. A hung test stops here, before the Simulator is paid for.
+        # Seconds in a normal run. A hung test stops here, before the Simulator starts.
         timeout-minutes: 5
         run: swift test --package-path "$PACKAGE_PATH" --parallel
       - name: Pick a simulator

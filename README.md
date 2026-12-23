@@ -4,6 +4,16 @@ A native iOS app for trading perpetual futures: markets, long and short position
 
 Wherever the app shows leverage, it shows the liquidation price and the distance to it: before you commit, while you hold, when you exit.
 
+| Home | Market | Leverage |
+|---|---|---|
+| <img src="docs/screenshots/app-home.jpg" width="260" alt="Home: total equity, the position closest to liquidation, and the rewards on glass that bends the light behind them"> | <img src="docs/screenshots/app-market.jpg" width="260" alt="Solana market: price, one day chart, and the open position with its distance to liquidation"> | <img src="docs/screenshots/app-leverage.jpg" width="260" alt="Leverage at 5X, with 17.9% to liquidation above the ruler"> |
+
+| Review | Positions | Auto close |
+|---|---|---|
+| <img src="docs/screenshots/app-review.jpg" width="260" alt="Review of a $70 long on Solana: size, price, fee and distance to liquidation before the order"> | <img src="docs/screenshots/app-positions.jpg" width="260" alt="Positions, the one closest to liquidation first, and the history"> | <img src="docs/screenshots/app-auto-close.jpg" width="260" alt="Auto close: take profit and stop loss as lines to drag on the chart"> |
+
+Live prices, simulated money.
+
 Designed and built by Abraham Toro Gómez.
 
 The design story, decisions and trade-offs are on the case page at [abrahamux.com](https://abrahamux.com).
@@ -17,7 +27,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Design tokens and typography | In place, mirrored from Figma |
 | Interface: Home (Default, Danger, $0) with rewards that pay and links to every market it names, Send USDC, New trade, Search with Recent and Top movers, market detail, a price chart with five ranges, 1m to 1d, the order ticket (market and limit, size switch), Leverage sheet, Auto close, Review and result, Positions (list with Orders, detail, Close, Add margin), Markets, Wallet and Add funds | In place, with a UI test for each flow |
 | Live prices from Hyperliquid's public API, with charts, delayed prices and the gap check | In place. Money, orders and positions are simulated |
-| Continuous integration | Set up in `.github/workflows/ci.yml`. GitHub Actions is paused on this account, so the builds and tests ran on a Mac (see What has been verified) |
+| Continuous integration | GitHub Actions, in `.github/workflows/ci.yml`: lint and the core on Linux on every push, the app and every test on macOS when a pull request opens |
 | Live Activity, risk alerts | Not built yet |
 
 The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
@@ -45,8 +55,9 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 * **On a Mac, with Xcode 27.3 and the iPhone 17 Simulator (402 × 874 pt), on 23 December 2026:** the app build and the whole suite of 463 tests: 461 passed, 0 failed, 2 skipped. One of the two skipped opens the app on the venue itself and runs only when asked for; it passed when run by hand.
 * **The suite:** 355 package tests (348 of `TradingCore`, 7 of `DesignSystem`) and 108 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
-* **Set up in CI, paused for now:** the workflow runs the lint, format and hash checks and the `TradingCore` tests on Linux on every push, and the app build with every test on macOS when a pull request opens. GitHub Actions is paused on this account, so it has not run on the latest changes.
-* **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
+* **In CI, on GitHub:** the lint, format and hash checks and the `TradingCore` tests on Linux on every push, and the app build with every test on macOS when a pull request opens.
+* **Measured on an iPhone 17 Pro:** Home scrolls at 82 frames a second on average, on the carousel and on the page, with live prices and a debug build. One or two frames arrived late in some runs.
+* **Not verified on a device:** haptics and VoiceOver.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
 * The accessibility audit fails the suite on hit areas, labels and traits. Its contrast check is **report only**: Xcode's heuristic misreads text on glass and Archivo, and every flag so far measured above 4.5:1 on the composited captures. Each flag is printed in the `A11Y-CONTRAST` section of the test log, marked reviewed with its measured ratio or new. A new flag is measured, and anything under 4.5:1 is fixed.
 
@@ -142,7 +153,7 @@ swiftlint lint --strict
 swift format lint --strict --recursive App UITests Packages/PerpetualsKit/Sources Packages/PerpetualsKit/Tests
 ```
 
-The CI workflow has three jobs. It is paused for now; this is what it runs when GitHub Actions is on. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a macOS runner costs about ten times a Linux one. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
+The CI workflow has three jobs. The first two run on every push. The macOS job starts only when a pull request opens (or reopens) or when the workflow is run by hand, because a full run takes up to 30 minutes. A push never starts it, not even to a branch with an open pull request, and it waits for the other two jobs to pass:
 * **Lint:** SwiftLint, from an image pinned by digest.
 * **Core on Linux** (Swift 6.2):
   * the swift-format check;
@@ -190,7 +201,7 @@ xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
 xcrun xcresulttool export attachments --path delta-round/Tests.xcresult --output-path delta-round/captures
 ```
 
-The UI tests keep about 150 captures, one for each state. Four before and after pairs and the main flows are in `docs/screenshots/`.
+The UI tests keep about 150 captures, one for each state. The six at the top, four before and after pairs and the main flows are in `docs/screenshots/`.
 
 ## Shared test vectors
 
