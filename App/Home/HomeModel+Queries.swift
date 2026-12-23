@@ -26,7 +26,7 @@ extension HomeModel {
 
     /// Whether a market and side already has an open position (the second position notice).
     /// The count aware notice for a ticket (v2.4): one open reads "a second position", two or more
-    /// "You already have 2 SOL longs. This opens another position."; nothing when none is open.
+    /// "You have 2 SOL longs. This opens another."; nothing when none is open.
     func secondPositionNotice(_ market: Market, _ direction: Direction) -> String? {
         let open = account.openCount(symbol: market.symbol, direction: direction)
         return open == 0 ? nil : TicketCopy.secondPosition(base: market.baseAsset, direction: direction, count: open)

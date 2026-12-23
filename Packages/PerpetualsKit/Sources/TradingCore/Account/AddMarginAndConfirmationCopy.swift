@@ -77,24 +77,22 @@ public enum AddMarginChips {
 }
 
 extension TicketCopy {
-    /// The second position notice (T1 and T4), count aware (v2.4): one open reads "You already have a SOL long.
-    /// This opens a second position."; two or more read "You already have 2 SOL longs. This opens another position."
+    /// The second position notice, count aware: `This opens a second SOL long.` with one open, and
+    /// `You have 2 SOL longs. This opens another.` with two or more.
     public static func secondPosition(base: String, direction: Direction, count: Int = 1) -> String {
         count >= 2
-            ? "You already have \(count) \(base) \(direction.rawValue)s. This opens another position."
-            : "You already have a \(base) \(direction.rawValue). This opens a second position."
+            ? "You have \(count) \(base) \(direction.rawValue)s. This opens another."
+            : "This opens a second \(base) \(direction.rawValue)."
     }
 
     /// Safe's rule, shown only under the Add margin preview when Reach Safe is chosen.
     public static let safeRule = "Safe needs at least 5.5% to liquidation and under 45% lost"
 
-    /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same. Return % now uses $227.00 of margin.`
-    public static func marginAdded(
-        amount: Decimal, liquidation: Decimal, direction: Direction, margin: Decimal
-    ) -> String {
+    /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same.`
+    public static func marginAdded(amount: Decimal, liquidation: Decimal, direction: Direction) -> String {
         "\(NumberFormat.dollars(amount)) added. Liquidation now "
             + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)). "
-            + "PnL in dollars stays the same. Return % now uses \(NumberFormat.dollars(margin)) of margin."
+            + "PnL in dollars stays the same."
     }
 }
 
@@ -140,7 +138,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
 public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 1, `2.9% to liquidation`, never broken inside the phrase.
     public let distanceLine: String
-    /// Line 2, the full after label on its own line; `nil` at Safe.
+    /// Line 2, the after label on its own line, short because line 1 says "to liquidation"; `nil` at Safe.
     public let stateLine: String?
     /// `Liquidation at $0.2087`.
     public let liquidationLine: String
@@ -157,7 +155,7 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     public init(_ result: AddMarginResult, reachSafeChosen: Bool) {
         let after = result.after
         distanceLine = NumberFormat.riskPercent(after.risk.distanceToLiquidation) + " to liquidation"
-        stateLine = after.assessment.label
+        stateLine = after.assessment.rowLabel
         liquidationLine =
             "Liquidation at "
             + NumberFormat.liquidationPrice(after.liquidationPrice, direction: result.position.direction)

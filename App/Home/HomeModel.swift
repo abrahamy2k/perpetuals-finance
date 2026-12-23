@@ -110,8 +110,9 @@ final class HomeModel {
 
     /// Positions the system closed, for Home's slot until View or 24 h.
     private(set) var awayEvents: [AwayEvent] = []
-    /// The bottom event banner, held until tapped or dismissed.
-    private(set) var eventBanner: AwayEvent?
+    /// What the bottom event banner has to tell, one at a time, each held until tapped or dismissed.
+    private var events = EventQueue()
+    var eventBanner: AccountEvent? { events.current }
     @ObservationIgnored private var queuedBanner: ConfirmationBanner?
     /// Set only while the first marks after a closed app are applied (`-while-away`): what ended meanwhile goes to
     /// the While you were away card instead of a banner (flows.md §5 L).
@@ -132,8 +133,12 @@ final class HomeModel {
     }
 
     func dismissEvent() {
-        eventBanner = nil
-        if let queued = queuedBanner {
+        events.dismissCurrent()
+        showQueuedBanner()
+    }
+
+    private func showQueuedBanner() {
+        if eventBanner == nil, let queued = queuedBanner {
             queuedBanner = nil
             show(queued)
         }
@@ -142,7 +147,8 @@ final class HomeModel {
     /// View on Home's line, or the event banner tapped: the event is seen.
     func markSeen(_ id: String? = nil) {
         if let id { awayEvents.removeAll { $0.id == id } } else { awayEvents.removeAll() }
-        if eventBanner?.id == id || id == nil { dismissEvent() }
+        events.removeAway(id)
+        showQueuedBanner()
     }
 
     private func announceAway(_ ended: [String], at time: Date = Date()) {
@@ -155,10 +161,14 @@ final class HomeModel {
             }
             awayEvents.append(event)
             if !isOnHome && visiblePositionID != id {
-                banner = nil
-                eventBanner = event
+                tell(.away(event))
             }
         }
+    }
+
+    private func tell(_ event: AccountEvent) {
+        banner = nil
+        events.add(event)
     }
 
     // MARK: Pending writes (flows.md §6, v2.5)
@@ -270,7 +280,7 @@ final class HomeModel {
                 .marginAdded(
                     TicketCopy.marginAdded(
                         amount: amount, liquidation: snapshot.liquidationPrice,
-                        direction: snapshot.position.direction, margin: snapshot.position.margin
+                        direction: snapshot.position.direction
                     )
                 )
             )
@@ -297,6 +307,8 @@ final class HomeModel {
         if !marks.isEmpty {
             let events = account.process(
                 marks: Dictionary(marks, uniquingKeysWith: { first, _ in first }), rules: { prices.rules($0) })
+            // A limit that reached its price is told on every screen, Home included.
+            for event in events.limits { tell(.limit(event)) }
             announceAway(events.triggered)
         }
         // Equity keeps what is reserved for orders and held while checking (flows.md §7).

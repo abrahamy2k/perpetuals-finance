@@ -109,10 +109,10 @@ public enum TicketCopy {
     public static func message(for issue: TicketIssue) -> String {
         switch issue {
         case .aboveAvailable(let available):
-            "You have \(NumberFormat.dollars(available)) available. Add funds or lower the amount."
+            "You have \(NumberFormat.dollars(available)) available."
         case .aboveAvailableWithFee(let available, let needed):
             "You have \(NumberFormat.dollars(available)) available. "
-                + "This order needs \(NumberFormat.dollars(needed)) with its fee. Add funds or lower the amount."
+                + "This order needs \(NumberFormat.dollars(needed)) with its fee."
         case .belowMinimum(let minimum):
             "The smallest margin is \(NumberFormat.dollars(minimum))."
         case .leverageOutOfRange(let maximum):
@@ -133,22 +133,17 @@ public enum TicketCopy {
 
     /// The line of a reviewed order that may not be sent now. An auto close price is edited on the ticket.
     public static func reviewMessage(_ issue: TicketIssue, _ preview: OrderPreview) -> String {
-        let price: Decimal?
         let reference: Decimal
         switch issue {
-        case .takeProfitWrongSide(let current): (price, reference) = (preview.autoClose.takeProfit, current)
-        case .stopLossWrongSide(let current): (price, reference) = (preview.autoClose.stopLoss, current)
-        case .stopLossBeyondLiquidation: (price, reference) = (preview.autoClose.stopLoss, preview.entryPrice)
+        case .takeProfitWrongSide(let current), .stopLossWrongSide(let current): reference = current
+        case .stopLossBeyondLiquidation: reference = preview.entryPrice
         default: return message(for: issue)
         }
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
         let basis = AutoCloseBasis(
             direction: preview.direction, referencePrice: reference, leverage: preview.leverage,
             liquidationPrice: preview.liquidationPrice, size: preview.size, isLimit: isLimit)
-        guard let price, let line = AutoCloseForm.message(for: issue, basis, at: price) else {
-            return message(for: issue)
-        }
-        return line + " Edit Auto close."
+        return AutoCloseForm.message(for: issue, basis).map { $0 + " Edit Auto close." } ?? message(for: issue)
     }
 
     /// `SOL is already below $190.00.`

@@ -80,8 +80,8 @@ struct AutoCloseSheet: View {
             default: false
             }
         }
-        guard let issue, let price = read(side).price else { return nil }
-        return AutoCloseForm.message(for: issue, basis, at: price)
+        guard let issue else { return nil }
+        return AutoCloseForm.message(for: issue, basis)
     }
 
     var body: some View {

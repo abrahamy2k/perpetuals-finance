@@ -277,13 +277,17 @@ public struct DemoAccount: Hashable, Sendable {
 
     /// What happened on new marks: filled limit orders and triggered positions.
     public struct Events: Hashable, Sendable {
-        public var filled: [String] = []
+        /// Limit orders that ended, in the order they were placed.
+        public var limits: [LimitEvent] = []
         public var triggered: [String] = []
-        public var isEmpty: Bool { filled.isEmpty && triggered.isEmpty }
+        public var isEmpty: Bool { limits.isEmpty && triggered.isEmpty }
+        public var filled: [String] { limits.filter { $0.positionID != nil }.map(\.id) }
+        public var cancelled: [String] { limits.filter { $0.positionID == nil }.map(\.id) }
     }
 
-    /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then),
-    /// then each position checks liquidation first, then its stop loss and take profit.
+    /// Applies new marks: a limit fills when the mark reaches its price (the fee is charged then), or is cancelled when
+    /// available cannot pay that fee. Orders settle as they were placed, each against what is available at that moment.
+    /// Then each position checks liquidation first, then its stop loss and take profit.
     @discardableResult
     public mutating func process(
         marks: [String: Decimal], rules: RulesByMarket, fillIDs: [String] = []
@@ -294,8 +298,6 @@ public struct DemoAccount: Hashable, Sendable {
             guard let mark = marks[order.marketSymbol] else { continue }
             let reached = order.direction == .long ? mark <= order.limitPrice : mark >= order.limitPrice
             guard reached else { continue }
-            orders.removeAll { $0.id == order.id }
-            available += order.margin
             let market = Market(
                 symbol: order.marketSymbol, baseAsset: order.marketSymbol.replacingOccurrences(of: "-USD", with: ""),
                 name: order.marketSymbol, price: order.limitPrice, change24h: 0, maxLeverage: order.leverage
@@ -304,11 +306,17 @@ public struct DemoAccount: Hashable, Sendable {
                 market: market, direction: order.direction, kind: .limit(price: order.limitPrice),
                 leverage: order.leverage, autoClose: order.autoClose
             )
+            let preview = OrderPreview(ticket: ticket, amount: order.margin, rules: rules(order.marketSymbol))
+            guard preview.fee.cents <= available else {
+                cancel(orderID: order.id)
+                events.limits.append(LimitEvent(order: order, positionID: nil, fee: preview.fee.cents))
+                continue
+            }
+            orders.removeAll { $0.id == order.id }
+            available += order.margin
             let id = fillIDs.isEmpty ? nil : fillIDs.removeFirst()
-            open(
-                OrderPreview(ticket: ticket, amount: order.margin, rules: rules(order.marketSymbol)), id: id,
-                fromLimit: true)
-            events.filled.append(order.id)
+            let position = open(preview, id: id, fromLimit: true)
+            events.limits.append(LimitEvent(order: order, positionID: position.id, fee: preview.fee.cents))
         }
         for position in positions {
             guard let mark = marks[position.marketSymbol],

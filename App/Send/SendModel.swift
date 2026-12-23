@@ -24,7 +24,7 @@ final class SendModel: Identifiable {
     /// The account's check for a send still being checked: same amount to the same address is blocked (flows.md §6).
     @ObservationIgnored var pendingDuplicate: (Decimal, ArbitrumAddress) -> String? = { _, _ in nil }
 
-    /// `A $250.00 send to 0x8f3C…A91e is still being checked. Wait until it clears.`
+    /// `Your $250.00 send to 0x8f3C…A91e is still being checked. Wait for it.`
     var duplicateNotice: String? {
         guard let amount = input.value, let address = addressState.address else { return nil }
         return pendingDuplicate(amount, address)

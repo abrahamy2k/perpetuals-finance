@@ -22,7 +22,7 @@ final class FeedAndTriggerTests: XCTestCase {
         let closed = app.buttons["positions.closed.DOGE"]
         XCTAssertTrue(closed.waitForExistence(timeout: 5))
         closed.tap()
-        XCTAssertTrue(element(containing: "was liquidated at $0.2118", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "liquidated at $0.2118", in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "positions-liquidated")
     }
 

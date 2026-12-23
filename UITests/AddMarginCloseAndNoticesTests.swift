@@ -106,7 +106,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have a SOL long. This opens a second position.")
+        XCTAssertEqual(notice.label, "This opens a second SOL long.")
         keepScreenshot(named: "trade-ticket-second-position")
     }
 
@@ -236,7 +236,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["picker.market.SOL"].tap()
         let notice = app.staticTexts["ticket.secondPosition"]
         XCTAssertTrue(notice.waitForExistence(timeout: 5))
-        XCTAssertEqual(notice.label, "You already have 2 SOL longs. This opens another position.")
+        XCTAssertEqual(notice.label, "You have 2 SOL longs. This opens another.")
         keepScreenshot(named: "trade-ticket-third-position")
     }
 

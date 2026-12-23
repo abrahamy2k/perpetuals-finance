@@ -80,7 +80,7 @@ public enum PendingCopy {
 
     /// The one bottom banner line for a resolution.
     public static func resolution(_ write: PendingWrite, outcome: PendingOutcome) -> String {
-        let back = "Nothing was charged. \(NumberFormat.dollars(write.held)) back to available."
+        let back = "\(NumberFormat.dollars(write.held)) back to available."
         switch write.kind {
         case .open(let preview): return openResolution(preview, outcome, back: back)
         case .close(_, let share, _): return closeResolution(share, outcome)
@@ -95,11 +95,11 @@ public enum PendingCopy {
         case .send(let quote):
             return pick(
                 outcome, "\(NumberFormat.dollars(quote.amount)) sent after a delay.",
-                "Send not accepted. \(back)", "Send not sent. \(back)")
+                "USDC not sent. \(back)", "USDC not sent. \(back)")
         case .addFunds(let amount):
             return pick(
                 outcome, "\(NumberFormat.dollars(amount)) added after a delay.",
-                "Funds not added. Nothing was added.", "Add funds not sent. Nothing was added.")
+                "Funds not added.", "Funds not added.")
         }
     }
 

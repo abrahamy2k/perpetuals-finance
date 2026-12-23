@@ -56,7 +56,11 @@ public enum AutoCloseDrag {
 
     private static func issue(_ side: AutoCloseSide, at price: Decimal, _ basis: AutoCloseBasis) -> TicketIssue? {
         let form = side == .takeProfit ? AutoClose(takeProfit: price) : AutoClose(stopLoss: price)
-        return AutoCloseForm.issues(form, basis).first
+        if let issue = AutoCloseForm.issues(form, basis).first { return issue }
+        // A stop that reads as the liquidation price is not a stop.
+        let liquidation = NumberFormat.liquidationPrice(basis.liquidationPrice, direction: basis.direction)
+        guard side == .stopLoss, NumberFormat.price(price) == liquidation else { return nil }
+        return .stopLossBeyondLiquidation(liquidationPrice: basis.liquidationPrice)
     }
 
     /// Where the line may rest: a take profit on the far side of the current price, a stop loss between the current
@@ -97,7 +101,7 @@ public enum AutoCloseDrag {
         return Stop(
             step: step,
             against: side == .stopLoss && wanted < step ? .liquidation : .current,
-            reason: issue(side, at: refused, basis).flatMap { AutoCloseForm.message(for: $0, basis, at: refused) })
+            reason: issue(side, at: refused, basis).flatMap { AutoCloseForm.message(for: $0, basis) })
     }
 
     /// Where a line that is not set waits: near the entry, on its own side, two steps clear of the current price.
@@ -107,7 +111,7 @@ public enum AutoCloseDrag {
     }
 
     /// Said when a stop has no step to rest on, as close to liquidation.
-    public static let noStep = "No 5% step fits a stop loss here. Type its price."
+    public static let noStep = "Too close to drag a stop loss. Type it."
 
     /// One adjustment, as VoiceOver asks for it: up is a higher return. It goes to the next step whose price is another
     /// price, since at high leverage several steps can round to the same one. A line that is not set takes the step it
@@ -157,20 +161,16 @@ public struct AutoCloseGrip: Hashable, Sendable {
 /// The still scale the lines move on: from liquidation, with room for its label, to the top step. Heights are shares of
 /// the plot, 0 at its top. On a short the winning side is down, as the price is.
 public struct AutoCloseScale: Hashable, Sendable {
-    /// A typed take profit past this return waits at the top edge, so it does not flatten the rest.
-    private static let typedTop = 3.0
-
     private let best: Double
     private let worst: Double
     private let isLong: Bool
     private let base: Double
     private let leverage: Double
 
-    public init(_ basis: AutoCloseBasis, takeProfit: Decimal? = nil) {
-        let top = AutoCloseDrag.returnStep.asDouble * Double(AutoCloseDrag.topStep(basis))
-        let typed = takeProfit.map { AutoCloseForm.returnOnMargin(atPrice: $0, basis).asDouble } ?? 0
-        // Room past the highest return for the whole grip, and past liquidation for its label.
-        best = max(top, min(Self.typedTop, typed)) + 0.15
+    /// Room past the highest return for the whole grip, and past liquidation for its label. A take profit typed past
+    /// the top waits at the edge.
+    public init(_ basis: AutoCloseBasis) {
+        best = AutoCloseDrag.returnStep.asDouble * Double(AutoCloseDrag.topStep(basis)) + 0.15
         worst = AutoCloseForm.returnOnMargin(atPrice: basis.liquidationPrice, basis).asDouble - 0.22
         isLong = basis.direction == .long
         base = basis.returnBase.asDouble

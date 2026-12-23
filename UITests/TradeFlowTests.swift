@@ -232,7 +232,7 @@ final class TradeFlowTests: XCTestCase {
         type("2500", in: app)
         let note = app.descendants(matching: .any)["ticket.note"]
         XCTAssertTrue(note.waitForExistence(timeout: 5))
-        XCTAssertTrue(note.label.contains("You have $1,950.14 available. Add funds or lower the amount."))
+        XCTAssertTrue(note.label.contains("You have $1,950.14 available."))
         // Add funds takes Review's place, once.
         XCTAssertEqual(app.buttons.matching(identifier: "ticket.addFunds").count, 1)
         XCTAssertFalse(app.buttons["ticket.review"].exists)
@@ -249,8 +249,7 @@ final class TradeFlowTests: XCTestCase {
         XCTAssertTrue(note.waitForExistence(timeout: 5))
         XCTAssertTrue(
             note.label.contains(
-                "You have $1,950.14 available. This order needs $1,954.88 with its fee. "
-                    + "Add funds or lower the amount."))
+                "You have $1,950.14 available. This order needs $1,954.88 with its fee."))
         XCTAssertTrue(app.buttons["ticket.addFunds"].isEnabled)
         XCTAssertFalse(app.buttons["ticket.review"].exists)
         keepScreenshot(named: "trade-ticket-fee-above-available")

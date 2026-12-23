@@ -53,7 +53,9 @@ extension VectorRunner {
         ).rewards
     }
 
-    private func applyReward(_ step: JSON, to account: inout DemoAccount, _ label: String) {
+    /// Applies a step. The events are those of new marks.
+    @discardableResult
+    func applyReward(_ step: JSON, to account: inout DemoAccount, _ label: String) -> DemoAccount.Events? {
         switch step["op"].text {
         case "open":
             account.open(
@@ -62,7 +64,7 @@ extension VectorRunner {
             let kind = OrderKind.limit(price: decimal(step["limitPrice"]))
             account.place(accountPreview(step, kind: kind, price: step["limitPrice"].text), id: step["orderId"].text)
         case "marks":
-            account.process(
+            return account.process(
                 marks: step["marks"].object.mapValues { decimal($0) }, rules: rules,
                 fillIDs: step["newPositionIds"].array.map(\.text))
         case "close":
@@ -85,9 +87,10 @@ extension VectorRunner {
         default:
             expect(step["op"].text, "a known op", label)
         }
+        return nil
     }
 
-    private func expectRewardStep(
+    func expectRewardStep(
         _ account: DemoAccount, added: [ActivityEntry], _ expected: JSON, _ label: String
     ) {
         expectScaled(account.available, expected["available"], "\(label) available")

@@ -91,7 +91,7 @@ struct AutoCloseChart: View {
     // MARK: Drawing
 
     private func plot(width: CGFloat) -> some View {
-        let scale = held?.scale ?? AutoCloseScale(basis, takeProfit: values[.takeProfit])
+        let scale = held?.scale ?? AutoCloseScale(basis)
         let plotWidth = max(0, width - Self.grips)
         return ZStack(alignment: .topLeading) {
             AutoCloseBackdrop(

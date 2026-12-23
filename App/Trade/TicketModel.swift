@@ -18,7 +18,7 @@ final class TicketModel {
     private(set) var rules: TradingRules
     /// Long or Short, switchable on the ticket.
     private(set) var direction: Direction
-    /// `Auto close cleared. Set it again for this short.` after a side switch cleared it.
+    /// `Auto close cleared.` after a side switch cleared it.
     private(set) var sideNotice: String?
     /// The same order pending (blocked) or another in this market and side pending (warned), flows.md §6.
     var duplicate: PendingDuplicate?
@@ -37,7 +37,7 @@ final class TicketModel {
     /// Typed by the person. Until then the limit price starts 0.5% from the market and follows it.
     private var isLimitEdited = false
     private var limitFollows = false
-    /// `You already have a SOL long. This opens a second position.`, when one is open.
+    /// `This opens a second SOL long.`, when one is open.
     var secondPosition: String?
 
     init(market: Market, rules: TradingRules, direction: Direction, available: Decimal, lastLeverage: Int?) {
@@ -124,15 +124,7 @@ final class TicketModel {
     }
 
     private var autoCloseMessage: String? {
-        for issue in AutoCloseForm.issues(autoClose, basis) {
-            let at: Decimal? =
-                switch issue {
-                case .takeProfitWrongSide: autoClose.takeProfit
-                default: autoClose.stopLoss
-                }
-            if let at, let message = AutoCloseForm.message(for: issue, basis, at: at) { return message }
-        }
-        return nil
+        AutoCloseForm.issues(autoClose, basis).first.flatMap { AutoCloseForm.message(for: $0, basis) }
     }
 
     /// The margin, or the margin with its fee, is above available: Review becomes Add funds.

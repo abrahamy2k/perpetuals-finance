@@ -85,7 +85,7 @@ final class CopyFiguresTests: XCTestCase {
         XCTAssertEqual(NumberFormat.dollars(rules.minimumMargin), "$10.00")
     }
 
-    /// "This position is liquidated at $150.55, before this stop loss. Set it above $150.55."
+    /// "Set it above $150.55, where it is liquidated."
     func testStopLossTooFar() throws {
         let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
         let ticket = OrderTicket(
@@ -98,7 +98,7 @@ final class CopyFiguresTests: XCTestCase {
         XCTAssertEqual(NumberFormat.liquidationPrice(line, direction: .long), "$150.55")
     }
 
-    /// "A stop loss on a long must be below the current price, $0.2214. At $0.2300 it would close at once."
+    /// "Set it below the current price, $0.2214."
     func testStopLossWrongSide() throws {
         let doge = try snapshot("demo-doge-long")
         let result = TicketValidator.checkPositionAutoClose(doge, autoClose: AutoClose(stopLoss: .exact("0.2300")))

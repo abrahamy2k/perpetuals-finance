@@ -110,8 +110,8 @@ struct WhileAwayCard: View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
             Text("While you were away").textStyle(.wideCardTitle).foregroundStyle(Color.textPrimary)
                 .accessibilityAddTraits(.isHeader)
-            ForEach(events) { event in
-                Text(event.whileAwayText)
+            if let text = AwayEvent.whileAwayText(events) {
+                Text(text)
                     .textStyle(.wideLabel)
                     .foregroundStyle(Color.textSecondary)
                     .fixedSize(horizontal: false, vertical: true)

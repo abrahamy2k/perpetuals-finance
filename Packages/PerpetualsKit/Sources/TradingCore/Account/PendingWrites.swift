@@ -211,9 +211,9 @@ extension DemoAccount {
         if same.contains(where: {
             isLimit($0) == isLimit(preview) && $0.margin == preview.margin && $0.leverage == preview.leverage
         }) {
-            return .blocked("A \(base) \(side) like this one is still being checked. Wait until it clears.")
+            return .blocked("Your \(base) \(side) is still being checked. Wait for it.")
         }
-        return .warned("A \(base) \(side) is still being checked. If it opened, this opens another position.")
+        return .warned("Your \(base) \(side) is still being checked. If it opened, this opens another.")
     }
 
     /// Any write on a position with a pending close or margin is blocked until it clears.
@@ -234,8 +234,8 @@ extension DemoAccount {
         .first
         guard let quote = match else { return nil }
         // The notice names the address as it was sent.
-        return "A \(NumberFormat.dollars(amount)) send to \(quote.address.short) is still being checked. "
-            + "Wait until it clears."
+        return "Your \(NumberFormat.dollars(amount)) send to \(quote.address.short) is still being checked. "
+            + "Wait for it."
     }
 }
 

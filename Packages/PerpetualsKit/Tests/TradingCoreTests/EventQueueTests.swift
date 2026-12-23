@@ -1,0 +1,40 @@
+import XCTest
+
+@testable import TradingCore
+
+final class EventQueueTests: XCTestCase {
+    /// SOL's take profit and two limits at one price of which available can pay one fee, all on the same mark.
+    func testEventsWaitTheirTurn() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        var account = DemoAccount(available: .exact("140.20"), positions: [DemoData.positions[0]], history: [])
+        for _ in 0..<2 {
+            let ticket = OrderTicket(market: sol, direction: .short, kind: .limit(price: 201), leverage: 5)
+            account.place(OrderPreview(ticket: ticket, amount: 70, rules: DemoData.rules))
+        }
+        let events = account.process(marks: ["SOL-USD": 201])
+        XCTAssertEqual(events.filled.count, 1)
+        XCTAssertEqual(events.cancelled.count, 1)
+        XCTAssertEqual(events.triggered, ["demo-sol-long"])
+
+        var queue = EventQueue()
+        for event in events.limits { queue.add(.limit(event)) }
+        let summary = try XCTUnwrap(account.closed["demo-sol-long"])
+        let away = try XCTUnwrap(AwayEvent(positionID: "demo-sol-long", summary: summary, at: Date()))
+        queue.add(.away(away))
+
+        XCTAssertEqual(queue.current?.text, "SOL limit short filled at $201.00.")
+        XCTAssertNotNil(queue.current?.positionID)
+        queue.dismissCurrent()
+        XCTAssertEqual(
+            queue.current?.text,
+            "SOL limit short cancelled. Not enough available for its $0.18 fee. $70.00 back to available.")
+        XCTAssertNil(queue.current?.positionID)
+        queue.dismissCurrent()
+        XCTAssertEqual(queue.current?.positionID, "demo-sol-long")
+        // Seen on its own screen meanwhile: it is not told again.
+        queue.removeAway("demo-sol-long")
+        XCTAssertNil(queue.current)
+        queue.dismissCurrent()
+        XCTAssertNil(queue.current)
+    }
+}

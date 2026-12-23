@@ -70,7 +70,7 @@ final class LeverageReadingTests: XCTestCase {
     func testTicketCopy() {
         XCTAssertEqual(
             TicketCopy.message(for: .aboveAvailable(available: DemoData.account.available)),
-            "You have $1,950.14 available. Add funds or lower the amount."
+            "You have $1,950.14 available."
         )
         XCTAssertEqual(TicketCopy.message(for: .belowMinimum(minimumMargin: 10)), "The smallest margin is $10.00.")
         XCTAssertEqual(TicketCopy.subtitle(direction: .long, price: Decimal.exact("187.01")), "Long \u{00B7} $187.01")

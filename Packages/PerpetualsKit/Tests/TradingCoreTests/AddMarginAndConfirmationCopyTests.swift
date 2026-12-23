@@ -47,8 +47,8 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
         XCTAssertEqual(row.returnText, "\u{2212}43.08%")
         XCTAssertEqual(
             TicketCopy.marginAdded(
-                amount: 50, liquidation: snapshot.liquidationPrice, direction: .long, margin: doge.margin),
-            "$50.00 added. Liquidation now $0.2060. PnL in dollars stays the same. Return % now uses $250.00 of margin."
+                amount: 50, liquidation: snapshot.liquidationPrice, direction: .long),
+            "$50.00 added. Liquidation now $0.2060. PnL in dollars stays the same."
         )
     }
 
@@ -81,7 +81,7 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
         XCTAssertEqual(TicketCopy.riskNotice(preview), "At 25X, a 3.5% drop liquidates this position.")
         XCTAssertEqual(
             TicketCopy.secondPosition(base: "SOL", direction: .long),
-            "You already have a SOL long. This opens a second position."
+            "This opens a second SOL long."
         )
     }
 }

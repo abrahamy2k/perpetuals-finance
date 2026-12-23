@@ -38,24 +38,16 @@ final class AutoCloseFormTests: XCTestCase {
     }
 
     func testMessages() {
-        let basis = solBasis()
-        let below = AutoClose(stopLoss: .exact("140"))
-        let issue = AutoCloseForm.issues(below, basis).first
+        func message(_ form: AutoClose, _ basis: AutoCloseBasis) -> String? {
+            AutoCloseForm.issues(form, basis).first.flatMap { AutoCloseForm.message(for: $0, basis) }
+        }
         XCTAssertEqual(
-            issue.flatMap { AutoCloseForm.message(for: $0, basis, at: .exact("140")) },
-            "This position is liquidated at $150.55, before this stop loss. Set it above $150.55.")
-        let wrong = AutoClose(stopLoss: .exact("190"))
-        let wrongIssue = AutoCloseForm.issues(wrong, basis).first
+            message(AutoClose(stopLoss: 140), solBasis()), "Set it above $150.55, where it is liquidated.")
+        XCTAssertEqual(message(AutoClose(stopLoss: 190), solBasis()), "Set it below the current price, $187.01.")
+        XCTAssertEqual(message(AutoClose(takeProfit: 180), solBasis()), "Set it above the current price, $187.01.")
         XCTAssertEqual(
-            wrongIssue.flatMap { AutoCloseForm.message(for: $0, basis, at: .exact("190")) },
-            "A stop loss on a long must be below the current price, $187.01. At $190.00 it would close at once.")
-        let tp = AutoClose(takeProfit: .exact("180"))
-        let tpIssue = AutoCloseForm.issues(tp, solBasis(isLimit: true)).first
-        XCTAssertEqual(
-            tpIssue.flatMap { AutoCloseForm.message(for: $0, solBasis(isLimit: true), at: .exact("180")) },
-            "A take profit on a long must be above the limit price, $187.01.")
-        XCTAssertTrue(
-            AutoCloseForm.issues(AutoClose(takeProfit: .exact("205.71"), stopLoss: .exact("177.66")), basis).isEmpty)
+            message(AutoClose(takeProfit: 180), solBasis(isLimit: true)), "Set it above the limit price, $187.01.")
+        XCTAssertNil(message(AutoClose(takeProfit: .exact("205.71"), stopLoss: .exact("177.66")), solBasis()))
     }
 
     func testReviewCopy() throws {

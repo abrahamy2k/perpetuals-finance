@@ -103,25 +103,18 @@ public enum AutoCloseForm {
         )
     }
 
-    /// The message for an Auto close issue (flows.md §8). `at` is the typed price. A limit ticket is
-    /// checked against its limit price, so the message names that price instead of the current one.
-    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis, at price: Decimal) -> String? {
+    /// What to do about an Auto close issue: `Set it above $150.55, where it is liquidated.` A limit ticket is checked
+    /// against its limit price, so the line names that price instead of the current one.
+    public static func message(for issue: TicketIssue, _ basis: AutoCloseBasis) -> String? {
         let long = basis.direction == .long
-        let side = long ? "long" : "short"
-        let reference =
-            (basis.isLimit ? "the limit price, " : "the current price, ") + NumberFormat.price(basis.referencePrice)
+        let reference = "the \(basis.isLimit ? "limit" : "current") price, \(NumberFormat.price(basis.referencePrice))."
         switch issue {
         case .stopLossBeyondLiquidation(let liquidation):
-            let liq = NumberFormat.liquidationPrice(liquidation, direction: basis.direction)
-            let side = long ? "above" : "below"
-            return "This position is liquidated at \(liq), before this stop loss. Set it \(side) \(liq)."
-        case .stopLossWrongSide:
-            return "A stop loss on a \(side) must be \(long ? "below" : "above") \(reference). "
-                + "At \(NumberFormat.price(price)) it would close at once."
-        case .takeProfitWrongSide:
-            return "A take profit on a \(side) must be \(long ? "above" : "below") \(reference)."
-        default:
-            return nil
+            let price = NumberFormat.liquidationPrice(liquidation, direction: basis.direction)
+            return "Set it \(long ? "above" : "below") \(price), where it is liquidated."
+        case .stopLossWrongSide: return "Set it \(long ? "below" : "above") " + reference
+        case .takeProfitWrongSide: return "Set it \(long ? "above" : "below") " + reference
+        default: return nil
         }
     }
 }

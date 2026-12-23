@@ -80,10 +80,10 @@ final class LedgerTests: XCTestCase {
         XCTAssertEqual(account.openCount(symbol: "SOL-USD", direction: .long), 2)
         XCTAssertEqual(
             TicketCopy.secondPosition(base: "SOL", direction: .long, count: 2),
-            "You already have 2 SOL longs. This opens another position.")
+            "You have 2 SOL longs. This opens another.")
         XCTAssertEqual(
             TicketCopy.secondPosition(base: "SOL", direction: .long, count: 1),
-            "You already have a SOL long. This opens a second position.")
+            "This opens a second SOL long.")
     }
 
     func testSharedSeed() {

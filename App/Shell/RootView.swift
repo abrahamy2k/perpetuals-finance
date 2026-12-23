@@ -188,10 +188,7 @@ struct RootView: View {
         if let event = model.eventBanner {
             EventBannerView(
                 event: event,
-                open: {
-                    model.markSeen(event.id)
-                    path.append(.position(event.id))
-                },
+                open: { openEvent(event) },
                 dismiss: model.dismissEvent
             )
             .id(event.id)
@@ -348,6 +345,12 @@ extension RootView {
     private var chartSymbol: String? {
         if case .ticket? = path.last { return nil }
         return topSymbol
+    }
+
+    /// A tap on an event: it is seen, and it opens its position if it has one.
+    private func openEvent(_ event: AccountEvent) {
+        if case .away(let away) = event { model.markSeen(away.id) } else { model.dismissEvent() }
+        if let id = event.positionID { path.append(.position(id)) }
     }
 
     private func viewAway(_ slot: HomeSlot) {

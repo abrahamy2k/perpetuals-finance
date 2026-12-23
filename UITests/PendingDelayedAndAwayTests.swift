@@ -54,9 +54,33 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         let app = launch(["-mark", "DOGE=0.2100"])
         let line = app.descendants(matching: .any)["home.awayLine"]
         XCTAssertTrue(line.waitForExistence(timeout: 5))
-        XCTAssertTrue(line.staticTexts["DOGE liquidated \u{00B7} $0.00 back"].exists)
+        XCTAssertTrue(line.staticTexts["DOGE liquidated \u{00B7} margin lost"].exists)
         XCTAssertTrue(app.staticTexts["Total equity, $2,199.44"].exists)
         keepScreenshot(named: "home-away-liquidated")
+    }
+
+    /// A limit that fills says so wherever the person is, Home included, and a tap opens its position.
+    @MainActor
+    func testALimitThatFillsSaysSo() {
+        let app = launch(["-fixture-move", "SOL=179.50", "-fixture-after", "30"])
+        app.buttons["home.action.trade"].tap()
+        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["ticket.kind.Limit"].tap()
+        for digit in "180" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.amount"].tap()
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        let banner = app.buttons["banner.event"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 40))
+        XCTAssertEqual(banner.label, "SOL limit long filled at $180.00.")
+        keepScreenshot(named: "home-limit-filled")
+        banner.tap()
+        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
     }
 
     /// The app was closed while DOGE was liquidated: Home opens on While you were away with the sentence.
@@ -66,7 +90,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         let card = app.descendants(matching: .any)["home.whileAway"]
         XCTAssertTrue(card.waitForExistence(timeout: 5))
         XCTAssertTrue(
-            card.staticTexts["While the app was closed, DOGE long was liquidated at $0.2118. $0.00 back to available."]
+            card.staticTexts["DOGE long liquidated at $0.2118. Its margin is lost."]
                 .exists)
         keepScreenshot(named: "home-while-away-ended")
         // View opens how the position ended and takes the card away.

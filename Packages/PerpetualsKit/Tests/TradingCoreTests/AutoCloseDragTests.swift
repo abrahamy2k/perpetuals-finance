@@ -31,7 +31,9 @@ final class AutoCloseDragTests: XCTestCase {
         func isAllowed(_ step: Int) -> Bool {
             let price = AutoCloseDrag.price(atStep: step, basis)
             let form = side == .takeProfit ? AutoClose(takeProfit: price) : AutoClose(stopLoss: price)
-            return price > 0 && AutoCloseForm.issues(form, basis).isEmpty
+            let liquidation = NumberFormat.liquidationPrice(basis.liquidationPrice, direction: basis.direction)
+            let readsAsLiquidation = side == .stopLoss && NumberFormat.price(price) == liquidation
+            return price > 0 && !readsAsLiquidation && AutoCloseForm.issues(form, basis).isEmpty
         }
         XCTAssertTrue(range.allSatisfy(isAllowed), name, line: line)
         if range.lowerBound > -20 { XCTAssertFalse(isAllowed(range.lowerBound - 1), name, line: line) }
@@ -64,9 +66,8 @@ final class AutoCloseDragTests: XCTestCase {
         XCTAssertLessThan(scale.share(ofPrice: eth.returnBase), scale.share(ofReturn: 1))
         XCTAssertEqual(
             AutoCloseDrag.stop(.stopLoss, at: -3, eth, in: stop).reason,
-            "This position is liquidated at \(NumberFormat.liquidationPrice(eth.liquidationPrice, direction: .short)), "
-                + "before this stop loss. Set it below "
-                + "\(NumberFormat.liquidationPrice(eth.liquidationPrice, direction: .short)).")
+            "Set it below \(NumberFormat.liquidationPrice(eth.liquidationPrice, direction: .short)), "
+                + "where it is liquidated.")
     }
 
     func testALosingPosition() throws {
@@ -139,18 +140,15 @@ final class AutoCloseDragTests: XCTestCase {
         let up = AutoCloseDrag.stop(.stopLoss, at: 0.2, sol, in: stop)
         XCTAssertEqual(up.step, 2)
         XCTAssertEqual(up.against, .current)
-        XCTAssertEqual(
-            up.reason,
-            "A stop loss on a long must be below the current price, $187.01. At $187.87 it would close at once.")
+        XCTAssertEqual(up.reason, "Set it below the current price, $187.01.")
         XCTAssertEqual(AutoCloseDrag.stop(.stopLoss, at: 3, sol, in: stop), up)
         let down = AutoCloseDrag.stop(.stopLoss, at: -2, sol, in: stop)
         XCTAssertEqual(down.step, stop.lowerBound)
         XCTAssertEqual(down.against, .liquidation)
-        XCTAssertEqual(
-            down.reason, "This position is liquidated at $146.84, before this stop loss. Set it above $146.84.")
+        XCTAssertEqual(down.reason, "Set it above $146.84, where it is liquidated.")
         XCTAssertEqual(
             AutoCloseDrag.stop(.takeProfit, at: 0, sol, in: take).reason,
-            "A take profit on a long must be above the current price, $187.01.")
+            "Set it above the current price, $187.01.")
         // The top of the scale is no rule: a higher one is typed.
         XCTAssertEqual(
             AutoCloseDrag.stop(.takeProfit, at: 4, sol, in: take), .init(step: 20, against: nil, reason: nil))
@@ -192,13 +190,6 @@ final class AutoCloseDragTests: XCTestCase {
         for value in stride(from: -0.8, through: 1, by: 0.2) {
             XCTAssertEqual(scale.returnValue(atShare: scale.share(ofReturn: value)), value, accuracy: 1e-9)
         }
-        // A typed take profit past the top makes room for itself, up to +300%.
-        let typed = AutoCloseDrag.price(atStep: 30, sol)
-        XCTAssertGreaterThan(AutoCloseScale(sol, takeProfit: typed).share(ofPrice: typed), 0)
-        XCTAssertEqual(scale, AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 10, sol)))
-        XCTAssertEqual(
-            AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 80, sol)),
-            AutoCloseScale(sol, takeProfit: AutoCloseDrag.price(atStep: 90, sol)))
         XCTAssertEqual(scale.share(ofReturn: 9), 0)
         XCTAssertEqual(scale.share(ofReturn: -9), 1)
         XCTAssertEqual(scale.share(ofPrice: Decimal.exact("200.64")), scale.share(ofReturn: 0.5), accuracy: 1e-9)

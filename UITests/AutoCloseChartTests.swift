@@ -23,13 +23,13 @@ final class AutoCloseChartTests: XCTestCase {
         // Past liquidation the line stops and says why. What it rests on can be set.
         drag(stop, by: 140)
         let reason = app.staticTexts["autoClose.reason"]
-        XCTAssertTrue(reason.waitForLabel(containing: "This position is liquidated at $146.84", timeout: 5))
+        XCTAssertTrue(reason.waitForLabel(containing: "Set it above $146.84, where it is liquidated.", timeout: 5))
         XCTAssertTrue(app.buttons["autoClose.set"].isEnabled)
         keepScreenshot(named: "autoclose-at-liquidation")
 
         // The other way it stops at the current price, past the entry: it keeps part of the gain.
         drag(stop, by: -170)
-        XCTAssertTrue(reason.waitForLabel(containing: "must be below the current price, $187.01", timeout: 5))
+        XCTAssertTrue(reason.waitForLabel(containing: "Set it below the current price, $187.01.", timeout: 5))
         XCTAssertTrue(value(of: stop).contains("Gain"), value(of: stop))
         let price = String(value(of: stop).prefix(7))
         app.buttons["autoClose.set"].tap()

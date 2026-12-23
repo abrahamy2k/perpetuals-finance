@@ -109,23 +109,28 @@ struct InlineNotice: View {
     }
 }
 
-/// Banner / Event (design-system.md §18.5): a position the system closed while the person was elsewhere. Held until
-/// tapped (opens the position's summary) or swiped away. Liquidated carries the Danger triangle, the only colour.
+/// Banner / Event: a position the system closed while the person was elsewhere, or a limit that reached its price. Held
+/// until tapped (opens the position) or swiped away. Liquidated carries the Danger triangle, the only colour.
 struct EventBannerView: View {
     @Environment(\.dangerColor) private var dangerColor
-    let event: AwayEvent
+    let event: AccountEvent
     let open: () -> Void
     let dismiss: () -> Void
+
+    private var isLiquidated: Bool {
+        if case .away(let away) = event { return away.kind == .liquidated }
+        return false
+    }
 
     var body: some View {
         Button(action: open) {
             Label {
-                Text(event.bannerText).fixedSize(horizontal: false, vertical: true)
+                Text(event.text).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                if event.kind == .liquidated {
+                if isLiquidated {
                     TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
                 } else {
-                    TablerIcon(name: "circle-check")
+                    TablerIcon(name: event.positionID == nil ? "info-circle" : "circle-check")
                 }
             }
             .textStyle(.bodyDefault)
@@ -139,12 +144,12 @@ struct EventBannerView: View {
         .buttonStyle(PressStyle())
         .padding(.horizontal, Spacing.s16)
         .gesture(DragGesture(minimumDistance: 12).onEnded { if abs($0.translation.height) > 24 { dismiss() } })
-        .accessibilityLabel(event.bannerText)
-        .accessibilityHint("Opens the position")
+        .accessibilityLabel(event.text)
+        .accessibilityHint(event.positionID == nil ? "Dismisses" : "Opens the position")
         .accessibilityAction(named: "Dismiss", dismiss)
         .accessibilityIdentifier("banner.event")
         // One announcement per event, at default priority.
-        .onAppear { AccessibilityNotification.Announcement(event.bannerText).post() }
+        .onAppear { AccessibilityNotification.Announcement(event.text).post() }
     }
 }
 

@@ -79,6 +79,15 @@ final class SharedVectorsTests: XCTestCase {
 
     func testTicket() throws {
         try run { $0.runTicket() }
+        try run { $0.runLimitStart() }
+    }
+
+    func testLimitFee() throws {
+        try run { $0.runLimitFee() }
+    }
+
+    func testAutoCloseDrag() throws {
+        try run { $0.runAutoCloseDrag() }
     }
 
     func testClose() throws {

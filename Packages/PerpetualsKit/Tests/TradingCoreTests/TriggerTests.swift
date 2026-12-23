@@ -56,6 +56,7 @@ final class TriggerTests: XCTestCase {
         XCTAssertTrue(account.process(marks: ["SOL-USD": .exact("181")]).filled.isEmpty)
         let events = account.process(marks: ["SOL-USD": 180])
         XCTAssertEqual(events.filled.count, 1)
+        XCTAssertEqual(events.limits.first?.text, "SOL limit long filled at $180.00.")
         XCTAssertTrue(account.orders.isEmpty)
         XCTAssertEqual(NumberFormat.dollars(account.available), "$1,879.96")
         XCTAssertEqual(account.positions.last?.entryPrice, 180)
