@@ -17,7 +17,7 @@ struct TicketView: View {
     }
 
     private var state: TicketState {
-        TicketValidator.evaluate(ticket, available: DemoData.account.available, rules: DemoData.rules)
+        TicketValidator.evaluate(ticket, available: portfolio.available, rules: DemoData.rules)
     }
 
     private var preview: OrderPreview? { state.preview }
@@ -56,7 +56,7 @@ struct TicketView: View {
         }
         .sheet(isPresented: $isReviewOpen) {
             if let preview {
-                ReviewSheet(preview: preview, onPlace: { portfolio.open(preview) }, onDone: { dismiss() })
+                ReviewSheet(preview: preview, onPlace: { portfolio.place(preview) }, onDone: { dismiss() })
             }
         }
         .sensoryFeedback(.selection, trigger: input.text)
@@ -118,7 +118,7 @@ struct TicketView: View {
                 .foregroundStyle(state == .safe ? Color.textSecondary : state.tint)
         } else {
             HStack(spacing: Spacing.s8) {
-                Text("\(NumberFormat.dollars(DemoData.account.available)) available")
+                Text("\(NumberFormat.dollars(portfolio.available)) available")
                     .foregroundStyle(Color.textSecondary)
                 Text("Add funds")
                     .foregroundStyle(Color.textAccent)

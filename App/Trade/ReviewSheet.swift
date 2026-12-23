@@ -77,7 +77,7 @@ struct ReviewSheet: View {
                 .frame(width: 88, height: 88)
                 .glassEffect(.regular, in: .circle)
                 .symbolEffect(.bounce, value: isPlaced)
-            Text("Position opened")
+            Text(isLimit ? "Order placed" : "Position opened")
                 .textStyle(.titleSheet)
                 .foregroundStyle(Color.textPrimary)
             Text(summary)
@@ -95,6 +95,11 @@ struct ReviewSheet: View {
             .buttonStyle(.glassProminent)
             .tint(Color.fillPrimary)
         }
+    }
+
+    private var isLimit: Bool {
+        if case .limit = preview.kind { return true }
+        return false
     }
 
     private var orderType: String {

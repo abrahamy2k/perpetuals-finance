@@ -12,6 +12,17 @@ struct PositionsView: View {
                 Text("Positions")
                     .textStyle(.titleScreen)
                     .foregroundStyle(Color.textPrimary)
+                if portfolio.snapshots.isEmpty && portfolio.openOrders.isEmpty {
+                    ContentUnavailableView(
+                        "No open positions",
+                        systemImage: "chart.line.uptrend.xyaxis",
+                        description: Text("Positions you open show up here, with their distance to liquidation.")
+                    )
+                    .padding(.top, Spacing.s48)
+                }
+                ForEach(portfolio.openOrders, id: \.self) { order in
+                    OpenOrderCard(order: order) { portfolio.cancel(order) }
+                }
                 ForEach(portfolio.snapshots, id: \.position.id) { snapshot in
                     NavigationLink(value: snapshot.position) {
                         PositionCard(snapshot: snapshot)
@@ -106,5 +117,33 @@ struct DistanceMeter: View {
             .foregroundStyle(Color.textMuted)
             .accessibilityHidden(true)
         }
+    }
+}
+
+/// A limit order waiting for its price, with a way to cancel it.
+struct OpenOrderCard: View {
+    let order: OrderPreview
+    let onCancel: () -> Void
+
+    var body: some View {
+        HStack(spacing: Spacing.s12) {
+            VStack(alignment: .leading, spacing: Spacing.s2) {
+                Text(order.marketSymbol).textStyle(.labelTicker)
+                Text(line)
+                    .textStyle(.captionDefault)
+                    .foregroundStyle(Color.textSecondary)
+            }
+            Spacer()
+            Button("Cancel", action: onCancel)
+                .buttonStyle(.glass)
+        }
+        .foregroundStyle(Color.textPrimary)
+        .padding(Spacing.s16)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.xl))
+    }
+
+    private var line: String {
+        let side = order.direction == .long ? "Long" : "Short"
+        return "\(side) limit at \(NumberFormat.price(order.entryPrice)) · \(NumberFormat.leverage(order.leverage))"
     }
 }

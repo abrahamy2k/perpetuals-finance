@@ -18,8 +18,6 @@ enum HomeContent {
         var id: String { ticker }
     }
 
-    static let equity: Decimal = .exact("2291.75")
-
     static let rewards: [Reward] = [
         Reward(amount: "+5 USDC", ticker: "XRP", image: "rewardXrp"),
         Reward(amount: "+10 USDC", ticker: "JUP", image: "rewardJup"),

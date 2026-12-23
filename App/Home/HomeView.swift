@@ -57,6 +57,7 @@ struct HomeView: View {
 
 /// Total equity and the three quick actions.
 private struct EquityHeader: View {
+    @Environment(Portfolio.self) private var portfolio
     let onTrade: () -> Void
 
     var body: some View {
@@ -65,7 +66,7 @@ private struct EquityHeader: View {
                 Text("Total equity (USDC)")
                     .textStyle(.bodyDefault)
                     .foregroundStyle(Color.textSecondary)
-                Text(NumberFormat.dollars(HomeContent.equity))
+                Text(NumberFormat.dollars(portfolio.summary.equity))
                     .textStyle(.displayBalance)
                     .foregroundStyle(Color.textPrimary)
                     .contentTransition(.numericText())
