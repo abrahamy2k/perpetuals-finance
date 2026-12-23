@@ -10,7 +10,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"]
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         var issues: [String] = []
 
         try audit("home", app, into: &issues)
@@ -23,27 +23,27 @@ final class AccessibilityAuditTests: XCTestCase {
         let edit = app.buttons["position.autoClose"]
         edit.scrollAbove(app.buttons["position.close"].frame.minY - 32, in: app)
         edit.tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].appears(within: 5))
         try audit("auto-close", app, into: &issues)
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].disappears(within: 5))
         app.buttons["Back"].tap()
         app.buttons["Wallet"].tap()
         try audit("wallet", app, into: &issues)
         app.buttons["Home"].tap()
         app.buttons["home.action.trade"].tap()
-        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["picker.market.SOL"].appears(within: 5))
         try audit("market-picker", app, into: &issues)
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))
         for digit in "70" { app.buttons[String(digit)].tap() }
         try audit("ticket", app, into: &issues)
         app.buttons["ticket.leverage"].tap()
-        XCTAssertTrue(app.buttons["leverage.done"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["leverage.done"].appears(within: 5))
         try audit("leverage", app, into: &issues)
         app.buttons["leverage.done"].tap()
         app.buttons["ticket.review"].tap()
-        XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["review.confirm"].appears(within: 5))
         try audit("review", app, into: &issues)
 
         print("A11Y-COUNT|\(issues.count)")
@@ -67,7 +67,7 @@ final class AccessibilityAuditTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "danger"]
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         let order = app.descendants(matching: .any)
             .allElementsBoundByIndex
             .filter { !$0.label.isEmpty && $0.frame.minY < 874 }
@@ -85,6 +85,7 @@ final class AccessibilityAuditTests: XCTestCase {
     private func audit(_ screen: String, _ app: XCUIApplication, into issues: inout [String]) throws {
         sleep(1)
         let first = try pass(screen, app)
+        guard !first.isEmpty else { return }
         sleep(1)
         let second = try pass(screen, app)
         let steady = second.filter { first.contains($0) }

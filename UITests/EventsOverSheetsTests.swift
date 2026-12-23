@@ -12,7 +12,7 @@ final class EventsOverSheetsTests: XCTestCase {
         dismissTheNotice(app, screenshot: "review-liquidation-over")
         XCTAssertTrue(app.staticTexts["Review"].exists)
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["result.done"].appears(within: 10))
     }
 
     /// The largest text: Review is full height and there is no room above it.
@@ -30,10 +30,10 @@ final class EventsOverSheetsTests: XCTestCase {
     func testADismissedLiquidationStaysOnHome() {
         let app = launch(after: "12")
         app.buttons["home.action.send"].tap()
-        XCTAssertTrue(app.staticTexts["Send USDC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Send USDC"].appears(within: 5))
         dismissTheNotice(app, screenshot: "send-liquidation-over")
         app.buttons["Close"].firstMatch.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["home.awayLine"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["home.awayLine"].appears(within: 5))
         XCTAssertFalse(app.buttons["banner.event"].exists)
     }
 
@@ -43,15 +43,16 @@ final class EventsOverSheetsTests: XCTestCase {
         let app = launch(after: "35")
         openReview(app)
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.view"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["result.view"].appears(within: 10))
+        ScriptedMoment.move.play()
         let notice = app.buttons["banner.event"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 60))
+        XCTAssertTrue(notice.appears(within: 60))
         XCTAssertTrue(notice.waitUntilSettled())
         let title = app.staticTexts["Long SOL opened"]
         XCTAssertLessThanOrEqual(notice.frame.maxY, title.frame.minY)
-        keep(screenshot: "opened-under-a-notice")
+        keepScreenshot(named: "opened-under-a-notice")
         app.buttons["result.view"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["position.card"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["position.card"].appears(within: 5))
         XCTAssertTrue(app.buttons["position.close"].waitUntilSettled())
         XCTAssertFalse(app.buttons["result.view"].exists)
     }
@@ -60,36 +61,29 @@ final class EventsOverSheetsTests: XCTestCase {
 
     @MainActor
     private func dismissTheNotice(_ app: XCUIApplication, screenshot: String) {
+        ScriptedMoment.move.play()
         let notice = app.buttons["banner.event"]
-        XCTAssertTrue(notice.waitForExistence(timeout: 60))
+        XCTAssertTrue(notice.appears(within: 60))
         XCTAssertTrue(notice.waitUntilSettled())
         XCTAssertEqual(notice.label, sentence)
         XCTAssertTrue(notice.isHittable)
         for button in ["review.confirm", "Continue"] where app.buttons[button].exists {
             XCTAssertFalse(notice.frame.intersects(app.buttons[button].frame), button)
         }
-        keep(screenshot: screenshot)
+        keepScreenshot(named: screenshot)
         notice.tap()
-        XCTAssertTrue(notice.waitForNonExistence(timeout: 5))
-    }
-
-    @MainActor
-    private func keep(screenshot name: String) {
-        let picture = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        picture.name = name
-        picture.lifetime = .keepAlways
-        add(picture)
+        XCTAssertTrue(notice.disappears(within: 5))
     }
 
     @MainActor
     private func openReview(_ app: XCUIApplication) {
         app.buttons["dock.trade"].tap()
-        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["picker.market.SOL"].appears(within: 5))
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
-        XCTAssertTrue(app.buttons["review.confirm"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["review.confirm"].appears(within: 5))
     }
 
     @MainActor
@@ -99,7 +93,7 @@ final class EventsOverSheetsTests: XCTestCase {
         app.launchArguments =
             ["-home-state", "standard", "-fixture-move", "DOGE=0.2100", "-fixture-after", seconds] + extra
         app.launchOffline()
-        XCTAssertTrue(app.buttons["dock.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["dock.trade"].appears(within: 10))
         return app
     }
 }

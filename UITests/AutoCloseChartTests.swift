@@ -8,7 +8,7 @@ final class AutoCloseChartTests: XCTestCase {
         openAutoClose("SOL", in: app)
         let take = line("tp", in: app)
         let stop = line("sl", in: app)
-        XCTAssertTrue(take.waitForExistence(timeout: 5))
+        XCTAssertTrue(take.appears(within: 5))
         XCTAssertTrue(value(of: take).hasPrefix("$200.64, +50.00%"), value(of: take))
         keepScreenshot(named: "autoclose-lines")
 
@@ -33,9 +33,9 @@ final class AutoCloseChartTests: XCTestCase {
         XCTAssertTrue(value(of: stop).contains("Gain"), value(of: stop))
         let price = String(value(of: stop).prefix(7))
         app.buttons["autoClose.set"].tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForNonExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].disappears(within: 5))
         let row = app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", price)).firstMatch
-        XCTAssertTrue(row.waitForExistence(timeout: 5), price)
+        XCTAssertTrue(row.appears(within: 5), price)
     }
 
     /// Type brings the keypad in the same place, and a field does too. Closing sends nothing.
@@ -43,17 +43,17 @@ final class AutoCloseChartTests: XCTestCase {
     func testTypeBringsTheKeypadBack() {
         let app = launch()
         openAutoClose("SOL", in: app)
-        XCTAssertTrue(line("tp", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(line("tp", in: app).appears(within: 5))
         XCTAssertFalse(app.buttons["+50%"].exists)
         app.buttons["autoClose.mode"].tap()
-        XCTAssertTrue(app.buttons["autoClose.key.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.key.0"].appears(within: 5))
         XCTAssertFalse(line("tp", in: app).exists)
         XCTAssertTrue(app.buttons["+50%"].exists)
         keepScreenshot(named: "autoclose-typing")
         app.buttons["autoClose.mode"].tap()
-        XCTAssertTrue(line("tp", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(line("tp", in: app).appears(within: 5))
         app.buttons["autoClose.tp.price"].tap()
-        XCTAssertTrue(app.buttons["autoClose.key.0"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.key.0"].appears(within: 5))
     }
 
     /// Nothing set on a short: both lines wait, and the losing side is up.
@@ -63,7 +63,7 @@ final class AutoCloseChartTests: XCTestCase {
         openAutoClose("ETH", in: app)
         let take = line("tp", in: app)
         let stop = line("sl", in: app)
-        XCTAssertTrue(take.waitForExistence(timeout: 5))
+        XCTAssertTrue(take.appears(within: 5))
         XCTAssertEqual(value(of: take), "Not set")
         XCTAssertEqual(value(of: stop), "Not set")
         XCTAssertLessThan(stop.frame.midY, take.frame.midY)
@@ -78,7 +78,7 @@ final class AutoCloseChartTests: XCTestCase {
     func testAPositionInDanger() {
         let app = launch(["-home-state", "danger"])
         openAutoClose("DOGE", in: app)
-        XCTAssertTrue(line("tp", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(line("tp", in: app).appears(within: 5))
         keepScreenshot(named: "autoclose-danger")
     }
 
@@ -91,7 +91,7 @@ final class AutoCloseChartTests: XCTestCase {
         ])
         openAutoClose("SOL", in: app)
         let stop = line("sl", in: app)
-        XCTAssertTrue(stop.waitForExistence(timeout: 5))
+        XCTAssertTrue(stop.appears(within: 5))
         drag(stop, by: 140)
         let window = app.windows.firstMatch.frame
         XCTAssertLessThanOrEqual(stop.frame.maxY, window.maxY)
@@ -105,14 +105,14 @@ final class AutoCloseChartTests: XCTestCase {
     private func openAutoClose(_ symbol: String, in app: XCUIApplication) {
         app.buttons["Positions"].tap()
         let row = app.buttons["positions.row.\(symbol)"]
-        XCTAssertTrue(row.waitForExistence(timeout: 5))
+        XCTAssertTrue(row.appears(within: 5))
         row.scrollAbove(app.windows.firstMatch.frame.maxY - 130, in: app)
         row.tap()
-        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
         let edit = app.buttons["position.autoClose"]
         edit.scrollAbove(app.buttons["position.close"].frame.minY - 32, in: app)
         edit.tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].appears(within: 5))
         app.buttons["autoClose.set"].waitUntilSettled()
     }
 
@@ -144,15 +144,7 @@ final class AutoCloseChartTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = arguments
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

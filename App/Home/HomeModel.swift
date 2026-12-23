@@ -200,7 +200,7 @@ final class HomeModel {
         Task { [weak self] in
             guard let self else { return }
             if let outcome = resolveOutcome {
-                try? await Task.sleep(for: .seconds(resolveAfter))
+                await ScriptedMoment.answer.wait(resolveAfter)
                 resolve(id, outcome)
             } else {
                 // Stuck: the lookups get no answer, so the item reads Still checking and the hold stays.

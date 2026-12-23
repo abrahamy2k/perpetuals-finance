@@ -7,20 +7,20 @@ final class LargeTextTests: XCTestCase {
         let app = launch()
         app.buttons["Positions"].tap()
         let sol = app.buttons["positions.row.SOL"]
-        XCTAssertTrue(sol.waitForExistence(timeout: 5))
+        XCTAssertTrue(sol.appears(within: 5))
         expectInside(sol, app)
         keepScreenshot(named: "positions-ax5")
         scroll(to: sol, in: app)
         sol.tap()
         let card = app.descendants(matching: .any)["position.card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.appears(within: 5))
         expectInside(card, app)
         keepScreenshot(named: "position-detail-ax5")
         app.buttons["Back"].firstMatch.tap()
 
         // A row wider than the screen would push the whole column out, and its title with it.
         let history = app.staticTexts["History"]
-        XCTAssertTrue(history.waitForExistence(timeout: 5))
+        XCTAssertTrue(history.appears(within: 5))
         expectInside(history, app)
         scroll(to: history, in: app)
         app.swipeUp(velocity: .slow)
@@ -31,9 +31,9 @@ final class LargeTextTests: XCTestCase {
     func testTicketAndReviewAtAccessibility5() {
         let app = launch()
         app.buttons["home.action.trade"].tap()
-        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["picker.market.SOL"].appears(within: 5))
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))
         for digit in "1000" { app.buttons[String(digit)].tap() }
         expectInside(app.buttons["ticket.amount"], app)
         expectInside(app.buttons["ticket.switch"], app)
@@ -41,14 +41,14 @@ final class LargeTextTests: XCTestCase {
         // The card of Leverage takes the height of its words, so none is cut.
         app.buttons["ticket.leverage"].tap()
         let leverage = app.descendants(matching: .any)["leverage.card"]
-        XCTAssertTrue(leverage.waitForExistence(timeout: 5))
+        XCTAssertTrue(leverage.appears(within: 5))
         expectInside(leverage, app)
         keepScreenshot(named: "trade-leverage-ax5")
         app.buttons["leverage.done"].tap()
         XCTAssertTrue(app.buttons["ticket.review"].waitUntilSettled())
         app.buttons["ticket.review"].tap()
         let card = app.descendants(matching: .any)["review.card"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.appears(within: 5))
         expectInside(card, app)
         XCTAssertTrue(app.buttons["review.confirm"].waitUntilSettled())
         keepScreenshot(named: "trade-review-ax5")
@@ -58,7 +58,7 @@ final class LargeTextTests: XCTestCase {
     func testSendAndWalletAtAccessibility5() {
         let app = launch()
         app.buttons["home.action.send"].tap()
-        XCTAssertTrue(app.staticTexts["send.available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["send.available"].appears(within: 5))
         for digit in "250" { app.buttons[String(digit)].tap() }
         expectInside(app.staticTexts["send.available"], app)
         XCTAssertTrue(app.buttons["Continue"].isHittable)
@@ -66,22 +66,22 @@ final class LargeTextTests: XCTestCase {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         field.typeText("0x8f3C5a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5dA91e\n")
         app.buttons["Continue"].tap()
         let submit = app.buttons["send.submit"]
-        XCTAssertTrue(submit.waitForExistence(timeout: 5))
+        XCTAssertTrue(submit.appears(within: 5))
         XCTAssertTrue(submit.waitUntilSettled())
         keepScreenshot(named: "send-review-ax5")
         app.buttons["Close"].firstMatch.tap()
 
         let wallet = app.buttons["Wallet"]
-        XCTAssertTrue(wallet.waitForExistence(timeout: 5))
+        XCTAssertTrue(wallet.appears(within: 5))
         XCTAssertTrue(wallet.waitUntilSettled())
         wallet.tap()
         let available = app.staticTexts["wallet.available"]
-        XCTAssertTrue(available.waitForExistence(timeout: 5))
+        XCTAssertTrue(available.appears(within: 5))
         expectInside(available, app)
         keepScreenshot(named: "wallet-ax5")
         let activity = app.staticTexts["USDC activity"]
@@ -121,15 +121,7 @@ final class LargeTextTests: XCTestCase {
             "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ]
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

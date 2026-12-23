@@ -60,7 +60,7 @@ final class PriceChartTests: XCTestCase {
         XCTAssertTrue(available.label.contains("$1,950.14"), available.label)
         XCTAssertLessThan(available.frame.height, 110)
         let last = app.buttons["chart.range.1d"]
-        XCTAssertTrue(last.waitForExistence(timeout: 5))
+        XCTAssertTrue(last.appears(within: 5))
         var swipes = 0
         while last.frame.maxY > app.buttons["market.long"].frame.minY, swipes < 4 {
             app.swipeUp(velocity: .slow)
@@ -87,12 +87,12 @@ final class PriceChartTests: XCTestCase {
         let price = app.descendants(matching: .any)["market.price"]
         XCTAssertTrue(price.label.contains("$187.01"), price.label)
         let plot = app.descendants(matching: .any)["chart.point"]
-        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        XCTAssertTrue(plot.appears(within: 5))
         XCTAssertEqual(plot.label, "Price over the last hour")
         plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.5)).tap()
         // The point is held for 2.5 s: read it first, then keep the capture.
         XCTAssertTrue(price.label.contains(" at "), price.label)
-        keepScreenshot(named: "chart-reading-market")
+        keepScreenshot(named: "chart-reading-market", atOnce: true)
         // Both prices are on screen while one gives way to the other.
         XCTAssertTrue(price.waitForLabel(without: " at ", timeout: 6), price.label)
         XCTAssertTrue(price.label.contains("$187.01"), price.label)
@@ -105,13 +105,13 @@ final class PriceChartTests: XCTestCase {
         app.buttons["Positions"].tap()
         app.buttons["positions.row.SOL"].tap()
         let plot = app.descendants(matching: .any)["chart.point"]
-        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        XCTAssertTrue(plot.appears(within: 5))
         let left = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.2, dy: 0.5))
         let right = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.7, dy: 0.5))
         left.press(forDuration: 0.05, thenDragTo: right)
         XCTAssertTrue(app.buttons["position.close"].exists)
         right.tap()
-        keepScreenshot(named: "chart-reading-position")
+        keepScreenshot(named: "chart-reading-position", atOnce: true)
         let before = plot.frame.minY
         let middle = plot.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5))
         middle.press(forDuration: 0.05, thenDragTo: middle.withOffset(CGVector(dx: 0, dy: -200)))
@@ -123,9 +123,9 @@ final class PriceChartTests: XCTestCase {
         let app = launch(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         openMarket("BTC", in: app)
         let plot = app.descendants(matching: .any)["chart.point"]
-        XCTAssertTrue(plot.waitForExistence(timeout: 5))
+        XCTAssertTrue(plot.appears(within: 5))
         plot.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap()
-        keepScreenshot(named: "chart-reading-ax5")
+        keepScreenshot(named: "chart-reading-ax5", atOnce: true)
     }
 
     // MARK: Helpers
@@ -139,7 +139,7 @@ final class PriceChartTests: XCTestCase {
     @MainActor
     private func expectRange(_ range: String, in app: XCUIApplication) {
         let chip = app.buttons["chart.range.\(range)"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        XCTAssertTrue(chip.appears(within: 5))
         XCTAssertTrue(chip.isSelected, range)
         let label = chart(in: app).label
         XCTAssertTrue(label.hasPrefix("SOL-USD price, \(range): from $"), label)
@@ -149,9 +149,9 @@ final class PriceChartTests: XCTestCase {
     @MainActor
     private func openMarket(_ ticker: String, in app: XCUIApplication) {
         app.buttons["Markets"].tap()
-        XCTAssertTrue(app.buttons["markets.market.\(ticker)"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.\(ticker)"].appears(within: 5))
         app.buttons["markets.market.\(ticker)"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["market.long"].appears(within: 5))
     }
 
     @MainActor
@@ -160,15 +160,7 @@ final class PriceChartTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

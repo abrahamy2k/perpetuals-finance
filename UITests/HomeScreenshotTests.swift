@@ -5,7 +5,7 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDefault() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         assertActions(in: app)
         // DOGE is in Caution: the grey line with View, never Add margin.
         XCTAssertTrue(app.buttons["View DOGE"].exists)
@@ -18,7 +18,7 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDanger() {
         let app = launch(state: "danger")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].appears(within: 10))
         assertActions(in: app)
         XCTAssertTrue(app.buttons["Add margin to DOGE"].exists)
         XCTAssertEqual(
@@ -32,7 +32,7 @@ final class HomeScreenshotTests: XCTestCase {
             state: "danger",
             extra: ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         )
-        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,237.05"].appears(within: 10))
         XCTAssertTrue(app.buttons["Add margin to DOGE"].exists)
         keepScreenshot(named: "home-danger-ax5")
         app.swipeUp()
@@ -46,13 +46,13 @@ final class HomeScreenshotTests: XCTestCase {
         let ax5 = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
         var app = launch(state: "standard", extra: ax5)
         let caution = app.descendants(matching: .any)["home.safetyLine.text"]
-        XCTAssertTrue(caution.waitForExistence(timeout: 10))
+        XCTAssertTrue(caution.appears(within: 10))
         XCTAssertLessThanOrEqual(caution.frame.maxX, app.windows.firstMatch.frame.maxX)
         keepScreenshot(named: "home-caution-ax5")
         app.terminate()
         app = launch(state: "standard", extra: ax5 + ["-feed", "stale"])
         let delayed = app.descendants(matching: .any)["home.safetyLine"]
-        XCTAssertTrue(delayed.waitForExistence(timeout: 10))
+        XCTAssertTrue(delayed.appears(within: 10))
         // At AX5 the status banner and header push the line below the fold: scroll until it is fully on screen.
         let fold = app.windows.firstMatch.frame.maxY - 120
         var swipes = 0
@@ -65,7 +65,7 @@ final class HomeScreenshotTests: XCTestCase {
         app.terminate()
         app = launch(state: "standard", extra: ax5 + ["-mark", "DOGE=0.2100"])
         let away = app.descendants(matching: .any)["home.awayLine"]
-        XCTAssertTrue(away.waitForExistence(timeout: 10))
+        XCTAssertTrue(away.appears(within: 10))
         XCTAssertLessThanOrEqual(away.frame.maxX, app.windows.firstMatch.frame.maxX)
         keepScreenshot(named: "home-away-ax5")
     }
@@ -73,43 +73,43 @@ final class HomeScreenshotTests: XCTestCase {
     @MainActor
     func testDefaultWithIncreaseContrast() {
         let app = launch(state: "standard", extra: ["-increase-contrast"])
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         keepScreenshot(named: "home-default-increase-contrast")
     }
 
     @MainActor
     func testDefaultWithReduceTransparency() {
         let app = launch(state: "standard", extra: ["-reduce-transparency"])
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         keepScreenshot(named: "home-default-reduce-transparency")
     }
 
     @MainActor
     func testDefaultScrolledToMarkets() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         app.swipeUp()
         app.swipeUp()
-        XCTAssertTrue(app.buttons["home.market.LTC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.market.LTC"].appears(within: 5))
         keepScreenshot(named: "home-default-markets")
     }
 
     @MainActor
     func testHideBalance() {
         let app = launch(state: "standard")
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         app.buttons["Hide balance"].tap()
-        XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Show balance"].appears(within: 5))
         XCTAssertFalse(app.staticTexts["Total equity, $2,291.75"].exists)
         // One switch for the visit: Wallet hides its figures too, and shows them for both.
         app.buttons["Wallet"].tap()
-        XCTAssertTrue(app.buttons["Show balance"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Show balance"].appears(within: 5))
         XCTAssertFalse(app.descendants(matching: .any).matching(hasBalance).firstMatch.exists)
         keepScreenshot(named: "wallet-hidden")
         app.buttons["Show balance"].tap()
-        XCTAssertTrue(app.descendants(matching: .any).matching(hasBalance).firstMatch.waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any).matching(hasBalance).firstMatch.appears(within: 5))
         app.buttons["Home"].tap()
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 5))
     }
 
     private var hasBalance: NSPredicate { NSPredicate(format: "label CONTAINS %@", "$2,291.75") }
@@ -130,13 +130,5 @@ final class HomeScreenshotTests: XCTestCase {
         for identifier in ["home.action.addFunds", "home.action.send", "home.action.trade"] {
             XCTAssertTrue(app.buttons[identifier].exists, identifier)
         }
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

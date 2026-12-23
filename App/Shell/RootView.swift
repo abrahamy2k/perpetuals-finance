@@ -35,7 +35,7 @@ struct RootView: View {
             .task { await model.prices.follow() }
             .task {
                 if let seconds = configuration.staleAfter {
-                    try? await Task.sleep(for: .seconds(seconds))
+                    await ScriptedMoment.stale.wait(seconds)
                     model.prices.goStale()
                 }
             }

@@ -5,6 +5,12 @@ import SwiftUI
 struct PerpetualsApp: App {
     private let configuration = LaunchConfiguration(arguments: ProcessInfo.processInfo.arguments)
 
+    init() {
+        #if DEBUG
+        ScriptedMoment.listen()
+        #endif
+    }
+
     var body: some Scene {
         WindowGroup {
             StartView(configuration: configuration)

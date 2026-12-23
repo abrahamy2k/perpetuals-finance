@@ -5,30 +5,30 @@ import XCTest
 final class StaleSheetsTests: XCTestCase {
     @MainActor
     func testReviewTurnsReadOnly() {
-        let app = launch(["-stale-after", "10"])
+        let app = launch(["-stale-after", "20"])
         openSOLTicket(app)
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         let confirm = app.buttons["review.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.appears(within: 5))
         XCTAssertTrue(confirm.isEnabled)
         expectReadOnly(confirm, app, screenshot: "stale-review")
     }
 
     @MainActor
     func testCloseTurnsReadOnly() {
-        let app = launch(["-stale-after", "10"])
+        let app = launch(["-stale-after", "20"])
         app.buttons["Positions"].tap()
         app.buttons["positions.row.SOL"].tap()
         app.buttons["position.close"].tap()
         let confirm = app.buttons["close.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.appears(within: 5))
         expectReadOnly(confirm, app, screenshot: "stale-close")
     }
 
     @MainActor
     func testAddMarginTurnsReadOnly() {
-        let app = launch(["-stale-after", "10"])
+        let app = launch(["-stale-after", "20"])
         app.buttons["Positions"].tap()
         app.buttons["positions.row.DOGE"].tap()
         app.buttons["position.addMargin"].tap()
@@ -40,11 +40,11 @@ final class StaleSheetsTests: XCTestCase {
 
     @MainActor
     func testAutoCloseTurnsReadOnly() {
-        let app = launch(["-stale-after", "18"])
+        let app = launch(["-stale-after", "20"])
         openSOLTicket(app)
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.switches["ticket.autoClose"].tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].appears(within: 5))
         app.buttons["+50%"].tap()
         let set = app.buttons["autoClose.set"]
         XCTAssertTrue(set.isEnabled)
@@ -54,36 +54,38 @@ final class StaleSheetsTests: XCTestCase {
     /// A send does not depend on prices: late ones do not stop it.
     @MainActor
     func testSendWorksWhilePricesAreDelayed() {
-        let app = launch(["-stale-after", "10"])
+        let app = launch(["-stale-after", "20"])
         app.buttons["home.action.send"].tap()
         for digit in "250" { app.buttons[String(digit)].tap() }
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         field.typeText("0x8f3C2b7E41d09A6c5B1e2F7D3a4C9e0B5d6aA91e\n")
         app.buttons["Continue"].tap()
         let submit = app.buttons["send.submit"]
-        XCTAssertTrue(submit.waitForExistence(timeout: 5))
-        XCTAssertFalse(submit.waitForNonExistence(timeout: 12))
+        XCTAssertTrue(submit.appears(within: 5))
+        ScriptedMoment.stale.play()
+        XCTAssertFalse(submit.disappears(within: 2))
         XCTAssertTrue(submit.isEnabled)
         XCTAssertFalse(app.descendants(matching: .any)["feed.writesPaused"].exists)
         submit.tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].appears(within: 10))
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["feed.stale"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["feed.stale"].appears(within: 5))
     }
 
     @MainActor
     func testPriceMovedFixture() {
-        let app = launch(["-fixture-move", "SOL=188.00"])
+        let app = launch(["-fixture-move", "SOL=188.00", "-fixture-after", "20"])
         openSOLTicket(app)
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.review"].tap()
         let confirm = app.buttons["review.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
-        XCTAssertTrue(app.buttons["Accept new price"].waitForExistence(timeout: 15))
+        XCTAssertTrue(confirm.appears(within: 5))
+        ScriptedMoment.move.play()
+        XCTAssertTrue(app.buttons["Accept new price"].appears(within: 20))
         XCTAssertTrue(
             app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", "Liquidation now at $151.34")).firstMatch
@@ -99,14 +101,15 @@ final class StaleSheetsTests: XCTestCase {
         openSOLTicket(app)
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.switches["ticket.autoClose"].tap()
-        XCTAssertTrue(app.buttons["autoClose.set"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["autoClose.set"].appears(within: 5))
         for digit in "190" { app.buttons["autoClose.key.\(digit)"].tap() }
         app.buttons["autoClose.set"].tap()
         app.buttons["ticket.review"].tap()
         let confirm = app.buttons["review.confirm"]
-        XCTAssertTrue(confirm.waitForExistence(timeout: 5))
+        XCTAssertTrue(confirm.appears(within: 5))
         XCTAssertTrue(confirm.isEnabled)
-        XCTAssertTrue(app.descendants(matching: .any)["review.blocked"].waitForExistence(timeout: 40))
+        ScriptedMoment.move.play()
+        XCTAssertTrue(app.descendants(matching: .any)["review.blocked"].appears(within: 40))
         XCTAssertFalse(confirm.isEnabled)
         keepScreenshot(named: "trade-review-take-profit-passed")
     }
@@ -115,7 +118,8 @@ final class StaleSheetsTests: XCTestCase {
 
     @MainActor
     private func expectReadOnly(_ primary: XCUIElement, _ app: XCUIApplication, screenshot: String) {
-        XCTAssertTrue(app.descendants(matching: .any)["feed.writesPaused"].waitForExistence(timeout: 15))
+        ScriptedMoment.stale.play()
+        XCTAssertTrue(app.descendants(matching: .any)["feed.writesPaused"].appears(within: 25))
         XCTAssertFalse(primary.isEnabled)
         keepScreenshot(named: screenshot)
     }
@@ -123,9 +127,9 @@ final class StaleSheetsTests: XCTestCase {
     @MainActor
     private func openSOLTicket(_ app: XCUIApplication) {
         app.buttons["home.action.trade"].tap()
-        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["picker.market.SOL"].appears(within: 5))
         app.buttons["picker.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))
     }
 
     @MainActor
@@ -134,15 +138,7 @@ final class StaleSheetsTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

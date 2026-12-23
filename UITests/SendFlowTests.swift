@@ -14,7 +14,7 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         keepScreenshot(named: "send-2-address-empty")
         field.tap()
         field.typeText(address + "\n")
@@ -23,19 +23,19 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "send-4-address-valid")
 
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Review"].appears(within: 5))
         XCTAssertTrue(element(containing: address, in: app).exists)
         XCTAssertTrue(element(containing: "$251.00", in: app).exists)
         keepScreenshot(named: "send-5-review")
 
         app.buttons["send.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].appears(within: 10))
         XCTAssertTrue(app.staticTexts["USDC sent"].exists)
         XCTAssertTrue(element(containing: "$1,699.14", in: app).exists)
         keepScreenshot(named: "send-6-sent")
 
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["Total equity, $2,040.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,040.75"].appears(within: 5))
         keepScreenshot(named: "send-7-home-after")
     }
 
@@ -47,10 +47,10 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         field.typeText("0x8f3C2b7E41d0\n")
-        XCTAssertTrue(app.descendants(matching: .any)["send.address.invalid"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["send.address.invalid"].appears(within: 5))
         XCTAssertFalse(app.buttons["Continue"].isEnabled)
         keepScreenshot(named: "send-3-address-invalid")
     }
@@ -60,7 +60,7 @@ final class SendFlowTests: XCTestCase {
         let app = launch()
         openSend(in: app)
         type("2500", in: app)
-        XCTAssertTrue(app.descendants(matching: .any)["send.amount.message"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["send.amount.message"].appears(within: 5))
         XCTAssertFalse(app.buttons["Continue"].isEnabled)
         keepScreenshot(named: "send-amount-above-available")
         app.buttons["Max"].tap()
@@ -76,11 +76,11 @@ final class SendFlowTests: XCTestCase {
         let app = launch(extra: ["-send-outcome", "rejected"])
         walkToReview(in: app)
         app.buttons["send.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.rejected"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.rejected"].appears(within: 10))
         XCTAssertTrue(app.buttons["Try again"].exists)
         keepScreenshot(named: "send-result-rejected")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 5))
     }
 
     @MainActor
@@ -88,13 +88,13 @@ final class SendFlowTests: XCTestCase {
         let app = launch(extra: ["-send-outcome", "unknown"])
         walkToReview(in: app)
         app.buttons["send.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.unknown"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.unknown"].appears(within: 10))
         XCTAssertFalse(app.buttons["Try again"].exists)
         XCTAssertFalse(app.buttons["Done"].exists)
         XCTAssertTrue(app.staticTexts["No answer yet"].exists)
         keepScreenshot(named: "send-result-unknown")
         app.buttons["View wallet"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["wallet.pending"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["wallet.pending"].appears(within: 5))
     }
 
     @MainActor
@@ -102,7 +102,7 @@ final class SendFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "zeroBalance"]
         app.launchOffline()
-        XCTAssertTrue(app.staticTexts["Total equity, $0.00"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $0.00"].appears(within: 10))
         XCTAssertTrue(app.buttons["home.action.addFunds"].exists)
         XCTAssertFalse(app.buttons["home.action.send"].exists)
         XCTAssertFalse(app.buttons["home.action.trade"].exists)
@@ -117,22 +117,22 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Max"].tap()
         continueToReview(in: app)
         app.buttons["send.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].appears(within: 10))
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["Total equity, $341.61"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $341.61"].appears(within: 5))
         XCTAssertEqual(app.staticTexts["home.available"].label, "$0.00 available")
         for action in ["addFunds", "send", "trade"] { XCTAssertTrue(app.buttons["home.action.\(action)"].exists) }
         keepScreenshot(named: "home-nothing-available")
         // Send says so and offers Add funds, over itself; the money added is there when it leaves.
         openSend(in: app)
-        XCTAssertTrue(element(containing: "Nothing available to send.", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(element(containing: "Nothing available to send.", in: app).appears(within: 5))
         XCTAssertFalse(app.buttons["Continue"].exists)
         keepScreenshot(named: "send-nothing-available")
         app.buttons["send.addFunds"].tap()
-        XCTAssertTrue(app.buttons["$500"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["$500"].appears(within: 5))
         app.buttons["$500"].tap()
         app.buttons["addFunds.confirm"].tap()
-        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Continue"].appears(within: 10))
         XCTAssertEqual(app.staticTexts["send.available"].label, "$500.00 available")
     }
 
@@ -142,17 +142,18 @@ final class SendFlowTests: XCTestCase {
     func testMoneyThatArrivesWhileSendIsOpenStays() {
         let app = launch(extra: ["-fixture-move", "SOL=201"])
         openSend(in: app)
+        ScriptedMoment.move.play()
         let available = app.staticTexts["send.available"]
         let end = Date().addingTimeInterval(20)
         while available.label != "$2,054.95 available", Date() < end { usleep(200_000) }
         XCTAssertEqual(available.label, "$2,054.95 available")
         fillToReview(in: app)
         app.buttons["send.submit"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].waitForExistence(timeout: 10))
-        XCTAssertTrue(element(containing: "$1,803.95", in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["send.result.sent"].appears(within: 10))
+        XCTAssertTrue(element(containing: "$1,803.95", in: app).appears(within: 5))
         keepScreenshot(named: "send-sent-after-fill")
         app.buttons["Done"].tap()
-        XCTAssertTrue(app.staticTexts["home.available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["home.available"].appears(within: 5))
         XCTAssertEqual(app.staticTexts["home.available"].label, "$1,803.95 available")
     }
 
@@ -166,13 +167,13 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         field.typeText(address + "\n")
         expectOnScreen(app.buttons["Continue"], in: app)
         keepScreenshot(named: "send-address-xxxl")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.buttons["send.submit"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["send.submit"].appears(within: 5))
         expectOnScreen(app.buttons["send.submit"], in: app)
         keepScreenshot(named: "send-review-xxxl")
     }
@@ -191,18 +192,19 @@ final class SendFlowTests: XCTestCase {
         let app = launch(extra: ["-fixture-move", "SOL=201", "-fixture-after", "15"])
         openSend(in: app)
         type("250", in: app)
+        ScriptedMoment.move.play()
         let event = app.buttons["banner.event"]
-        XCTAssertTrue(event.waitForExistence(timeout: 30))
+        XCTAssertTrue(event.appears(within: 30))
         XCTAssertTrue(event.waitUntilSettled())
         XCTAssertTrue(event.isHittable)
         XCTAssertLessThan(event.frame.maxY, app.staticTexts["Send USDC"].frame.minY)
         XCTAssertEqual(app.staticTexts["send.amount"].label, "Amount, $250")
         keepScreenshot(named: "send-event-over-the-sheet")
         event.tap()
-        XCTAssertTrue(event.waitForNonExistence(timeout: 5))
+        XCTAssertTrue(event.disappears(within: 5))
         XCTAssertEqual(app.staticTexts["send.amount"].label, "Amount, $250")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Arbitrum address"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Arbitrum address"].appears(within: 5))
     }
 
     // MARK: Helpers
@@ -218,14 +220,14 @@ final class SendFlowTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"] + extra
         app.launchOffline()
-        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,291.75"].appears(within: 10))
         return app
     }
 
     @MainActor
     private func openSend(in app: XCUIApplication) {
         app.buttons["home.action.send"].tap()
-        XCTAssertTrue(app.staticTexts["Send USDC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Send USDC"].appears(within: 5))
     }
 
     @MainActor
@@ -250,18 +252,10 @@ final class SendFlowTests: XCTestCase {
         app.buttons["Continue"].tap()
         let field =
             app.textViews["send.address"].exists ? app.textViews["send.address"] : app.textFields["send.address"]
-        XCTAssertTrue(field.waitForExistence(timeout: 5))
+        XCTAssertTrue(field.appears(within: 5))
         field.tap()
         field.typeText(address + "\n")
         app.buttons["Continue"].tap()
-        XCTAssertTrue(app.staticTexts["Review"].waitForExistence(timeout: 5))
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
+        XCTAssertTrue(app.staticTexts["Review"].appears(within: 5))
     }
 }

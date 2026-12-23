@@ -7,7 +7,7 @@ final class LivePricesTests: XCTestCase {
     func testASlowStartSaysWhatItWaitsFor() {
         let app = launch(["-live-start", "waiting"])
         let splash = app.descendants(matching: .any)["splash"]
-        XCTAssertTrue(splash.waitForExistence(timeout: 10))
+        XCTAssertTrue(splash.appears(within: 10))
         XCTAssertTrue(splash.waitForLabel(containing: "Getting live prices", timeout: 10), splash.label)
         XCTAssertFalse(app.buttons["home.action.trade"].exists)
         sleep(1)
@@ -19,19 +19,19 @@ final class LivePricesTests: XCTestCase {
     func testAFailedStartOffersTheExamplePrices() {
         let app = launch(["-live-start", "failed"])
         let again = app.buttons["splash.tryAgain"]
-        XCTAssertTrue(again.waitForExistence(timeout: 10))
+        XCTAssertTrue(again.appears(within: 10))
         XCTAssertTrue(app.staticTexts["Live prices did not answer."].exists)
-        XCTAssertTrue(app.staticTexts["splash.failed"].label.hasSuffix("to come back to live prices."))
+        XCTAssertTrue(app.staticTexts["splash.failed"].label.hasSuffix("Open the app again for live prices."))
         sleep(1)
         keepScreenshot(named: "splash-failed")
         again.tap()
-        XCTAssertTrue(again.waitForExistence(timeout: 5))
+        XCTAssertTrue(again.appears(within: 5))
         XCTAssertFalse(app.buttons["home.action.trade"].exists)
         app.buttons["splash.examples"].tap()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 5))
         app.buttons["Positions"].waitUntilSettled()
         app.buttons["Positions"].tap()
-        XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.DOGE"].appears(within: 5))
         XCTAssertTrue(app.buttons["positions.row.ETH"].exists)
     }
 
@@ -40,7 +40,7 @@ final class LivePricesTests: XCTestCase {
         let app = launch([
             "-live-start", "failed", "-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL",
         ])
-        XCTAssertTrue(app.buttons["splash.tryAgain"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["splash.tryAgain"].appears(within: 10))
         sleep(1)
         keepScreenshot(named: "splash-failed-ax5")
     }
@@ -49,20 +49,20 @@ final class LivePricesTests: XCTestCase {
     @MainActor
     func testTheExamplePrices() {
         let app = launch(["-home-state", "standard", "-prices", "snapshot"])
-        XCTAssertTrue(app.staticTexts["Total equity, $2,380.31"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,380.31"].appears(within: 10))
         keepScreenshot(named: "home-example-prices")
         app.buttons["Positions"].tap()
         let doge = app.buttons["positions.row.DOGE"]
-        XCTAssertTrue(doge.waitForExistence(timeout: 5))
+        XCTAssertTrue(doge.appears(within: 5))
         XCTAssertTrue(doge.label.contains("4.3%"), doge.label)
         app.buttons["Markets"].tap()
-        XCTAssertTrue(app.buttons["markets.chip.20X+"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.chip.20X+"].appears(within: 5))
         app.buttons["markets.chip.20X+"].tap()
-        XCTAssertTrue(app.buttons["markets.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.SOL"].appears(within: 5))
         XCTAssertFalse(app.buttons["markets.market.DOGE"].exists)
         keepScreenshot(named: "markets-example-prices")
         app.buttons["markets.market.SOL"].tap()
-        XCTAssertTrue(app.descendants(matching: .any)["Max leverage, 20X"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.descendants(matching: .any)["Max leverage, 20X"].appears(within: 5))
         keepScreenshot(named: "market-detail-example-prices")
     }
 
@@ -70,12 +70,12 @@ final class LivePricesTests: XCTestCase {
     func testTheChartWaitsAndFailsInItsPlace() {
         var app = launch(["-home-state", "standard", "-chart", "loading"])
         openSOL(in: app)
-        XCTAssertTrue(app.staticTexts["chart.loading"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["chart.loading"].appears(within: 5))
         keepScreenshot(named: "chart-loading")
         app.terminate()
         app = launch(["-home-state", "standard", "-chart", "failed"])
         openSOL(in: app)
-        XCTAssertTrue(app.staticTexts["chart.failed"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["chart.failed"].appears(within: 5))
         XCTAssertTrue(app.buttons["chart.retry"].isHittable)
         XCTAssertTrue(app.buttons["market.long"].isEnabled)
         keepScreenshot(named: "chart-failed")
@@ -85,14 +85,15 @@ final class LivePricesTests: XCTestCase {
     @MainActor
     func testLiquidatedWhilePricesWereDelayed() {
         let app = launch(["-home-state", "standard", "-late-liquidation", "DOGE", "-fixture-after", "25"])
-        XCTAssertTrue(app.buttons["Positions"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Positions"].appears(within: 10))
         app.buttons["Positions"].tap()
-        XCTAssertTrue(app.buttons["positions.row.DOGE"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.DOGE"].appears(within: 5))
         app.buttons["positions.row.DOGE"].tap()
-        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
+        ScriptedMoment.liquidation.play()
         let summary = app.descendants(matching: .any)
             .matching(NSPredicate(format: "label CONTAINS %@", "while prices were delayed")).firstMatch
-        XCTAssertTrue(summary.waitForExistence(timeout: 40))
+        XCTAssertTrue(summary.appears(within: 40))
         XCTAssertTrue(app.buttons["closed.done"].exists)
         XCTAssertFalse(app.buttons["Browse markets"].exists)
         keepScreenshot(named: "position-liquidated-while-delayed")
@@ -100,11 +101,11 @@ final class LivePricesTests: XCTestCase {
 
     @MainActor
     private func openSOL(in app: XCUIApplication) {
-        XCTAssertTrue(app.buttons["Markets"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["Markets"].appears(within: 10))
         app.buttons["Markets"].tap()
-        XCTAssertTrue(app.buttons["markets.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.SOL"].appears(within: 5))
         app.buttons["markets.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["market.long"].appears(within: 5))
     }
 
     @MainActor
@@ -114,13 +115,5 @@ final class LivePricesTests: XCTestCase {
         app.launchArguments = arguments
         app.launchOffline()
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

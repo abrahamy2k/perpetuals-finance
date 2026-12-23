@@ -14,16 +14,16 @@ final class HomeMarketLinksTests: XCTestCase {
         ]
         for (identifier, label, market) in links {
             let link = app.buttons[identifier]
-            XCTAssertTrue(link.waitForExistence(timeout: 5), identifier)
+            XCTAssertTrue(link.appears(within: 5), identifier)
             XCTAssertTrue(link.label.hasPrefix(label), link.label)
             scrollIntoView(link, in: app)
             link.tap()
-            XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5), identifier)
+            XCTAssertTrue(app.buttons["market.long"].appears(within: 5), identifier)
             let title = app.descendants(matching: .any)
                 .matching(NSPredicate(format: "label CONTAINS %@", market)).firstMatch
             XCTAssertTrue(title.exists, market)
             app.buttons["Back"].firstMatch.tap()
-            XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 5), identifier)
+            XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 5), identifier)
         }
     }
 
@@ -31,12 +31,12 @@ final class HomeMarketLinksTests: XCTestCase {
     func testViewAllOpensTheMarketsTab() {
         let app = launch()
         let link = app.buttons["home.viewAll"]
-        XCTAssertTrue(link.waitForExistence(timeout: 5))
+        XCTAssertTrue(link.appears(within: 5))
         XCTAssertEqual(link.label, "View all markets")
         scrollIntoView(link, in: app)
         keepScreenshot(named: "home-movers-banner")
         link.tap()
-        XCTAssertTrue(app.buttons["markets.market.BTC"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.BTC"].appears(within: 5))
     }
 
     /// Three movers across at 402 pt, the last one whole: its change ends inside the 16 pt side.
@@ -47,7 +47,7 @@ final class HomeMarketLinksTests: XCTestCase {
         for (first, last) in [("SUI", "NEAR"), ("RENDER", "TIA")] {
             let start = app.buttons["home.mover.\(first)"]
             let end = app.buttons["home.mover.\(last)"]
-            XCTAssertTrue(end.waitForExistence(timeout: 5))
+            XCTAssertTrue(end.appears(within: 5))
             XCTAssertEqual(start.frame.midY, end.frame.midY, accuracy: 1, last)
             XCTAssertLessThanOrEqual(end.frame.maxX, right - 15, last)
         }
@@ -74,15 +74,7 @@ final class HomeMarketLinksTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", "standard"]
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }

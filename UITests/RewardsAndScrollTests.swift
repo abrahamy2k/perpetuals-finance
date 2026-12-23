@@ -8,33 +8,33 @@ final class RewardsAndScrollTests: XCTestCase {
         let app = launch()
         let card = app.buttons["home.reward.XRP"]
         let next = app.buttons["home.reward.JUP"]
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.appears(within: 5))
         XCTAssertEqual(card.label, "+5 USDC, Trade XRP")
         let nextBefore = next.frame.minX
 
         app.buttons["home.action.trade"].tap()
         let search = app.textFields["picker.search"]
-        XCTAssertTrue(search.waitForExistence(timeout: 5))
+        XCTAssertTrue(search.appears(within: 5))
         search.tap()
         search.typeText("XRP")
         app.buttons["picker.market.XRP"].tap()
-        XCTAssertTrue(app.buttons["ticket.review"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["ticket.review"].appears(within: 5))
         for digit in "70" { app.buttons[String(digit)].tap() }
         app.buttons["ticket.leverage"].tap()
-        XCTAssertTrue(app.buttons["leverage.chip.5X"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["leverage.chip.5X"].appears(within: 5))
         app.buttons["leverage.chip.5X"].tap()
         app.buttons["leverage.done"].tap()
         app.buttons["ticket.review"].tap()
         app.buttons["review.confirm"].tap()
-        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["result.done"].appears(within: 10))
         app.buttons["result.done"].waitUntilSettled()
         app.buttons["result.done"].tap()
         // Done goes to Positions, where the new one lives.
-        XCTAssertTrue(app.buttons["positions.row.XRP"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.XRP"].appears(within: 5))
         app.buttons["Home"].waitUntilSettled()
         app.buttons["Home"].tap()
 
-        XCTAssertTrue(app.staticTexts["Total equity, $2,296.57"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Total equity, $2,296.57"].appears(within: 5))
         XCTAssertEqual(app.staticTexts["home.available"].label, "$1,884.96 available")
         XCTAssertEqual(card.label, "+5 USDC, XRP, Paid")
         XCTAssertEqual(next.frame.minX, nextBefore, accuracy: 0.5)
@@ -42,19 +42,19 @@ final class RewardsAndScrollTests: XCTestCase {
 
         // A paid card still opens its market.
         card.tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
-        XCTAssertTrue(rewardRow(in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["market.long"].appears(within: 5))
+        XCTAssertTrue(rewardRow(in: app).appears(within: 5))
         app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(card.waitForExistence(timeout: 5))
+        XCTAssertTrue(card.appears(within: 5))
 
         app.buttons["Wallet"].tap()
-        XCTAssertTrue(app.staticTexts["wallet.available"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["wallet.available"].appears(within: 5))
         XCTAssertEqual(app.staticTexts["wallet.available"].label, "Available, $1,884.96")
-        XCTAssertTrue(rewardRow(in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(rewardRow(in: app).appears(within: 5))
         keepScreenshot(named: "wallet-reward-paid")
         app.buttons["Positions"].tap()
-        XCTAssertTrue(app.buttons["positions.row.XRP"].waitForExistence(timeout: 5))
-        XCTAssertTrue(rewardRow(in: app).waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.XRP"].appears(within: 5))
+        XCTAssertTrue(rewardRow(in: app).appears(within: 5))
         keepScreenshot(named: "positions-reward-history")
     }
 
@@ -64,7 +64,7 @@ final class RewardsAndScrollTests: XCTestCase {
         let app = launch()
         app.buttons["Markets"].tap()
         let first = app.buttons["markets.market.BTC"]
-        XCTAssertTrue(first.waitForExistence(timeout: 5))
+        XCTAssertTrue(first.appears(within: 5))
         // The large title starts 8 pt under the status bar; the small one's band ends about 60 pt under it.
         let edge = app.staticTexts["Markets"].firstMatch.frame.minY - 8 + 52
         let rows = app.buttons.matching(NSPredicate(format: "identifier BEGINSWITH 'markets.market.'"))
@@ -89,12 +89,12 @@ final class RewardsAndScrollTests: XCTestCase {
     func testTitlesShareOneHeight() {
         let app = launch()
         let balance = app.staticTexts["Total equity (USDC)"]
-        XCTAssertTrue(balance.waitForExistence(timeout: 5))
+        XCTAssertTrue(balance.appears(within: 5))
         let top = balance.frame.minY
         for name in ["Markets", "Positions", "Wallet"] {
             app.buttons[name].tap()
             let title = app.staticTexts[name].firstMatch
-            XCTAssertTrue(title.waitForExistence(timeout: 5), name)
+            XCTAssertTrue(title.waitUntilSettled(), name)
             XCTAssertEqual(title.frame.minX, 16, accuracy: 1, name)
             XCTAssertEqual(title.frame.minY, top, accuracy: 6, name)
             keepScreenshot(named: "title-\(name.lowercased())")
@@ -106,21 +106,21 @@ final class RewardsAndScrollTests: XCTestCase {
     func testContentFadesUnderTheStatusBar() {
         let app = launch()
         app.buttons["Positions"].tap()
-        XCTAssertTrue(app.buttons["positions.row.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["positions.row.SOL"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "positions-scrolled")
         app.buttons["Wallet"].tap()
-        XCTAssertTrue(app.buttons["wallet.send"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["wallet.send"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "wallet-scrolled")
         app.buttons["Markets"].tap()
-        XCTAssertTrue(app.buttons["markets.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.SOL"].appears(within: 5))
         app.buttons["markets.market.SOL"].tap()
-        XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["market.long"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "market-detail-scrolled")
         app.buttons["Back"].firstMatch.tap()
-        XCTAssertTrue(app.buttons["markets.market.SOL"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["markets.market.SOL"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "markets-scrolled")
     }
@@ -130,7 +130,7 @@ final class RewardsAndScrollTests: XCTestCase {
         let app = launch()
         app.buttons["Positions"].tap()
         app.buttons["positions.row.SOL"].tap()
-        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
         app.swipeUp(velocity: .slow)
         keepScreenshot(named: "position-detail-scrolled")
     }
@@ -142,10 +142,10 @@ final class RewardsAndScrollTests: XCTestCase {
         let app = launch(state: "danger")
         app.buttons["Positions"].tap()
         app.buttons["positions.row.DOGE"].tap()
-        XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.addMargin"].appears(within: 5))
         app.buttons["position.addMargin"].tap()
         let chip = app.buttons["addMargin.chip.Reach Safe"]
-        XCTAssertTrue(chip.waitForExistence(timeout: 5))
+        XCTAssertTrue(chip.appears(within: 5))
         sleep(1)
         let confirm = app.buttons["addMargin.confirm"]
         let place = confirm.frame.minY
@@ -153,13 +153,13 @@ final class RewardsAndScrollTests: XCTestCase {
         sleep(1)
         XCTAssertEqual(confirm.frame.minY, place, accuracy: 0.5)
         confirm.tap()
-        XCTAssertTrue(app.staticTexts["addMargin.result"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["addMargin.result"].appears(within: 5))
         XCTAssertEqual(
             app.descendants(matching: .any)["addMargin.change"].label, "1.5% to 10.8% to liquidation, Safe")
         sleep(2)
         keepScreenshot(named: "position-add-margin-safe-added")
         app.buttons["addMargin.done"].tap()
-        XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["position.close"].appears(within: 5))
     }
 
     // MARK: Helpers
@@ -176,15 +176,7 @@ final class RewardsAndScrollTests: XCTestCase {
         let app = XCUIApplication()
         app.launchArguments = ["-home-state", state]
         app.launchOffline()
-        XCTAssertTrue(app.buttons["home.action.trade"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.buttons["home.action.trade"].appears(within: 10))
         return app
-    }
-
-    @MainActor
-    private func keepScreenshot(named name: String) {
-        let attachment = XCTAttachment(screenshot: XCUIScreen.main.screenshot())
-        attachment.name = name
-        attachment.lifetime = .keepAlways
-        add(attachment)
     }
 }
