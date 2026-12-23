@@ -13,34 +13,15 @@ struct AddressField: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            Text("To \u{00B7} \(SendRules.network) address")
+            Text("Arbitrum address")
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
 
             field
 
-            switch state {
-            case .empty:
-                pasteButton
-            case .valid:
-                Text("Valid Arbitrum address")
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                Button {
-                    text = ""
-                    isFocused = true
-                } label: {
-                    Text("Paste a different address")
-                        .textStyle(.brandLink)
-                        .foregroundStyle(Color.brandAccentSoft)
-                        .frame(minHeight: 44)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(PressStyle())
-            case .invalid:
+            if state == .invalid {
                 Label {
-                    Text("This is not a valid Arbitrum address. Check it and paste it again.")
-                        .fixedSize(horizontal: false, vertical: true)
+                    Text("Not a valid Arbitrum address.").fixedSize(horizontal: false, vertical: true)
                 } icon: {
                     Image(systemName: "exclamationmark.circle")
                 }
@@ -48,6 +29,10 @@ struct AddressField: View {
                 .foregroundStyle(Color.textPrimary)
                 .accessibilityIdentifier("send.address.invalid")
             }
+            pasteButton
+        }
+        .onChange(of: state.address != nil) { _, isValid in
+            if isValid { AccessibilityNotification.Announcement("Valid address").post() }
         }
     }
 
@@ -88,7 +73,8 @@ struct AddressField: View {
                 RoundedRectangle(cornerRadius: Radius.md, style: .continuous)
                     .stroke(borderColor, lineWidth: state == .invalid ? 1 : 0.5)
             )
-            .accessibilityLabel("To, \(SendRules.network) address")
+            .accessibilityLabel("Arbitrum address")
+            .accessibilityHint(state.address != nil ? "Valid address" : "")
             .accessibilityIdentifier("send.address")
     }
 

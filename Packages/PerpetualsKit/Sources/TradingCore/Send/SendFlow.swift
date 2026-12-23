@@ -1,12 +1,15 @@
 import Foundation
 
-/// Send USDC (flow I): USDC on Arbitrum, the network the venue uses for deposits and withdrawals.
+/// Send USDC: USDC on Arbitrum, the network the venue uses for deposits and withdrawals.
 /// Funds are simulated in the demo; nothing leaves the device.
 public enum SendRules {
     public static let network = "USDC on Arbitrum"
     /// The venue's flat withdrawal fee, added to the amount and taken from available.
     public static let networkFee: Decimal = 1
     public static let minimumSend: Decimal = 5
+    public static let nothingAvailable = "Nothing available to send."
+    /// Under the amount once Max is chosen.
+    public static let feeLine = "Plus a \(NumberFormat.dollars(networkFee)) network fee."
 
     /// The most that can be sent: available minus the network fee, never below zero.
     public static func maximum(available: Decimal) -> Decimal {
@@ -32,14 +35,15 @@ public enum SendAmountState: Hashable, Sendable {
 
     /// The line under the amount, when there is one.
     public func message(available: Decimal) -> String? {
-        switch self {
+        if SendRules.maximum(available: available) <= 0 { return SendRules.nothingAvailable }
+        return switch self {
         case .empty, .valid:
             nil
         case .belowMinimum:
             "The smallest send is \(NumberFormat.dollars(SendRules.minimumSend))."
         case .aboveAvailable:
-            "You can send up to \(NumberFormat.dollars(SendRules.maximum(available: available))). "
-                + "The \(NumberFormat.dollars(SendRules.networkFee)) network fee comes out of your available balance."
+            "You can send up to \(NumberFormat.dollars(SendRules.maximum(available: available))), "
+                + "plus a \(NumberFormat.dollars(SendRules.networkFee)) network fee."
         }
     }
 }
@@ -49,11 +53,12 @@ public struct ArbitrumAddress: Hashable, Sendable {
     public let text: String
 
     /// Reads typed or pasted text. Surrounding spaces and line breaks are ignored. `nil` when it is not an address.
+    /// The zero address is refused: nobody holds it, so what is sent there is lost.
     public init?(_ raw: String) {
         let trimmed = raw.trimmingCharacters(in: .whitespacesAndNewlines)
         guard trimmed.count == 42, trimmed.hasPrefix("0x") || trimmed.hasPrefix("0X") else { return nil }
         let digits = trimmed.dropFirst(2)
-        guard digits.allSatisfy(\.isHexDigit) else { return nil }
+        guard digits.allSatisfy(\.isHexDigit), digits.contains(where: { $0 != "0" }) else { return nil }
         text = "0x" + digits
     }
 
@@ -110,7 +115,7 @@ public struct SendQuote: Hashable, Sendable {
     }
 }
 
-/// How a send ended, with the truth rules of flows.md §6: "Nothing was charged" only when that is known.
+/// How a send ended, "Nothing was charged" is said only when that is known.
 public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
     case sent
     case notSent
@@ -122,7 +127,7 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .sent: NumberFormat.dollars(amount) + " sent"
         case .notSent, .rejected: "Not sent"
-        case .unknown: "We could not confirm this send"
+        case .unknown: "No answer yet"
         }
     }
 
@@ -130,8 +135,8 @@ public enum SendOutcome: String, CaseIterable, Hashable, Sendable {
         switch self {
         case .sent: nil
         case .notSent: "Nothing was charged. Check your connection."
-        case .rejected: "Nothing was charged. The network did not accept this send. Try again."
-        case .unknown: "It may have gone through. Checking your balance; this continues in Wallet."
+        case .rejected: "The network did not accept it. Nothing was charged."
+        case .unknown: "It may have been sent. Follow it in Wallet."
         }
     }
 

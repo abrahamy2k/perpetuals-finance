@@ -1,6 +1,6 @@
 import XCTest
 
-/// Walks the Send USDC flow (flows.md §5 I) on the demo account and keeps a screenshot of each step.
+/// Walks the Send USDC flow on the demo account and keeps a screenshot of each step.
 final class SendFlowTests: XCTestCase {
     private let address = "0x8f3C2b7E41d09A6c5B1e2F7D3a4C9e0B5d6aA91e"
 
@@ -18,12 +18,14 @@ final class SendFlowTests: XCTestCase {
         keepScreenshot(named: "send-2-address-empty")
         field.tap()
         field.typeText(address + "\n")
-        XCTAssertTrue(app.staticTexts["Valid Arbitrum address"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["Continue"].isEnabled)
+        XCTAssertFalse(app.staticTexts["Valid Arbitrum address"].exists)
         keepScreenshot(named: "send-4-address-valid")
 
         app.buttons["Continue"].tap()
         XCTAssertTrue(app.staticTexts["Review send"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["$251.00"].exists)
+        XCTAssertTrue(element(containing: address, in: app).exists)
+        XCTAssertTrue(element(containing: "$251.00", in: app).exists)
         keepScreenshot(named: "send-5-review")
 
         app.buttons["send.submit"].tap()
@@ -114,6 +116,17 @@ final class SendFlowTests: XCTestCase {
         XCTAssertEqual(app.staticTexts["home.available"].label, "$0.00 available")
         for action in ["addFunds", "send", "trade"] { XCTAssertTrue(app.buttons["home.action.\(action)"].exists) }
         keepScreenshot(named: "home-nothing-available")
+        // Send says so and offers Add funds, over itself; the money added is there when it leaves.
+        openSend(in: app)
+        XCTAssertTrue(element(containing: "Nothing available to send.", in: app).waitForExistence(timeout: 5))
+        XCTAssertFalse(app.buttons["Continue"].exists)
+        keepScreenshot(named: "send-nothing-available")
+        app.buttons["send.addFunds"].tap()
+        XCTAssertTrue(app.buttons["$500"].waitForExistence(timeout: 5))
+        app.buttons["$500"].tap()
+        app.buttons["addFunds.confirm"].tap()
+        XCTAssertTrue(app.buttons["Continue"].waitForExistence(timeout: 10))
+        XCTAssertEqual(app.staticTexts["send.available"].label, "$500.00 available")
     }
 
     /// SOL's take profit fills while Send is open ($104.81 back). The sheet follows the balance, and the send takes
@@ -137,6 +150,11 @@ final class SendFlowTests: XCTestCase {
     }
 
     // MARK: Helpers
+
+    @MainActor
+    private func element(containing text: String, in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS %@", text)).firstMatch
+    }
 
     @MainActor
     private func launch(extra: [String] = []) -> XCUIApplication {

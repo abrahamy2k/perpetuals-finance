@@ -25,10 +25,15 @@ final class SendFlowTests: XCTestCase {
     func testAmountMessages() {
         XCTAssertEqual(
             SendAmountState.aboveAvailable.message(available: available),
-            "You can send up to $1,949.14. The $1.00 network fee comes out of your available balance."
+            "You can send up to $1,949.14, plus a $1.00 network fee."
         )
         XCTAssertEqual(SendAmountState.belowMinimum.message(available: available), "The smallest send is $5.00.")
         XCTAssertNil(SendAmountState.valid.message(available: available))
+        // With nothing to send it says so before anything is typed.
+        for nothing in ["0", "0.80", "1"] {
+            XCTAssertEqual(SendAmountState.empty.message(available: .exact(nothing)), "Nothing available to send.")
+        }
+        XCTAssertNil(SendAmountState.empty.message(available: .exact("1.01")))
     }
 
     func testAddress() throws {
@@ -40,6 +45,8 @@ final class SendFlowTests: XCTestCase {
         XCTAssertNil(ArbitrumAddress("8f3C2b7E41d09A6c5B1e2F7D3a4C9e0B5d6aA91e00"))
         XCTAssertEqual(AddressFieldState.evaluate("  "), .empty)
         XCTAssertEqual(AddressFieldState.evaluate("0x8f3C2b7E41d0"), .invalid)
+        // Nobody holds the zero address.
+        XCTAssertEqual(AddressFieldState.evaluate("0x" + String(repeating: "0", count: 40)), .invalid)
         XCTAssertEqual(AddressFieldState.evaluate(demoAddress).address, address)
     }
 

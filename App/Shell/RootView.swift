@@ -81,7 +81,12 @@ struct RootView: View {
                 )
             }
             .sheet(item: $send, onDismiss: showResult) { send in
-                SendSheet(model: send, close: { self.send = nil }, finished: finish)
+                SendSheet(
+                    model: send, close: { self.send = nil }, finished: finish, session: model,
+                    showWallet: {
+                        self.send = nil
+                        showWallet()
+                    })
             }
             .fullScreenCover(item: $result) { result in
                 SendResultView(

@@ -2,21 +2,26 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The Send USDC sheet: Amount, Address and Review on fitted detents (Figma 1667:8508).
+/// The Send USDC sheet: Amount, Address and Review on fitted detents (Figma 1667:8508). With nothing available it
+/// offers Add funds, over itself. Late prices do not stop it: a send does not depend on them.
 struct SendSheet: View {
     @Bindable var model: SendModel
     let close: () -> Void
     let finished: (SendOutcome, SendQuote) -> Void
+    let session: HomeModel
+    /// Leaves for Wallet, where an Add funds with no answer waits.
+    let showWallet: () -> Void
 
+    @State private var addingFunds = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     private var detent: PresentationDetent {
         if typeSize.isAccessibilitySize { return .large }
         switch model.step {
         case .amount: return .height(590)
-        case .address: return .height(model.addressState == .empty ? 470 : 500)
+        case .address: return .height(model.duplicateNotice == nil ? 500 : 560)
         // Taller by the notice when the balance falls below the send.
-        case .review: return .height(model.canSend ? 520 : 584)
+        case .review: return .height(model.canSend ? 470 : 534)
         }
     }
 
@@ -25,7 +30,7 @@ struct SendSheet: View {
             SheetHeader(
                 title: model.step == .review ? "Review send" : "Send USDC", canClose: !model.isSending, close: close)
             switch model.step {
-            case .amount: SendAmountStep(model: model)
+            case .amount: SendAmountStep(model: model, addFunds: { addingFunds = true })
             case .address: SendAddressStep(model: model)
             case .review: SendReviewStep(model: model, finished: finished)
             }
@@ -39,6 +44,14 @@ struct SendSheet: View {
         .sheetMaterial()
         .presentationCornerRadius(Radius.sheet)
         .interactiveDismissDisabled(model.isSending)
+        .sheet(isPresented: $addingFunds) {
+            AddFundsSheet(
+                model: session, close: { addingFunds = false },
+                viewWallet: {
+                    addingFunds = false
+                    showWallet()
+                })
+        }
     }
 }
 
@@ -46,6 +59,7 @@ struct SendSheet: View {
 
 private struct SendAmountStep: View {
     let model: SendModel
+    let addFunds: () -> Void
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
@@ -54,10 +68,17 @@ private struct SendAmountStep: View {
             // At accessibility sizes the text scrolls above Continue and the keypad, so none of it is cut.
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) { VStack(spacing: Spacing.s16) { amount } }
 
-            Button("Continue", action: model.continueFromAmount)
-                .buttonStyle(PrimaryButtonStyle())
-                .disabled(!model.amountState.canContinue)
-                .padding(.top, Spacing.s8)
+            Group {
+                if model.maximum > 0 {
+                    Button("Continue", action: model.continueFromAmount)
+                        .disabled(!model.amountState.canContinue)
+                } else {
+                    Button("Add funds", action: addFunds)
+                        .accessibilityIdentifier("send.addFunds")
+                }
+            }
+            .buttonStyle(PrimaryButtonStyle())
+            .padding(.top, Spacing.s8)
 
             if !typeSize.isAccessibilitySize { Spacer(minLength: 0) }
             Keypad(press: model.press)
@@ -92,10 +113,11 @@ private struct SendAmountStep: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(PressStyle())
+        .disabled(model.maximum <= 0)
         .accessibilityAddTraits(model.isMaxSelected ? .isSelected : [])
 
         if model.isMaxSelected {
-            Text("\(NumberFormat.dollars(SendRules.networkFee)) network fee comes out of your available balance.")
+            Text(SendRules.feeLine)
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textSecondary)
                 .multilineTextAlignment(.center)
@@ -138,7 +160,7 @@ private struct SendAddressStep: View {
     }
 
     @ViewBuilder private var address: some View {
-        Text("\(model.input.value.map { NumberFormat.dollars($0) } ?? "") \u{00B7} \(SendRules.network)")
+        Text(model.input.value.map { NumberFormat.dollars($0) } ?? "")
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textPrimary)
             .frame(maxWidth: .infinity)
@@ -146,8 +168,8 @@ private struct SendAddressStep: View {
         AddressField(text: $model.addressText, state: model.addressState)
 
         Text(
-            "Arbitrum is the network this USDC moves on. Send only to an address that accepts USDC on Arbitrum, "
-                + "or the funds can be lost. Sends cannot be reversed."
+            "Send only to an address that accepts USDC on Arbitrum, or the funds can be lost. "
+                + "Sends cannot be reversed."
         )
         .textStyle(.wideLabel)
         .foregroundStyle(Color.textSecondary)
@@ -162,10 +184,8 @@ private struct SendAddressStep: View {
 
 private struct SendReviewStep: View {
     let model: SendModel
-    @Environment(\.pricesStale) private var stale
     let finished: (SendOutcome, SendQuote) -> Void
 
-    @State private var showsFullAddress = false
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
@@ -195,10 +215,9 @@ private struct SendReviewStep: View {
                     }
                 }
                 .buttonStyle(PrimaryButtonStyle())
-                .disabled((stale || !model.canSend) && !model.isSending)
+                .disabled(!model.canSend && !model.isSending)
                 .allowsHitTesting(!model.isSending)
                 .accessibilityIdentifier("send.submit")
-                if stale && !model.isSending { WritesPausedLine() }
             }
         }
     }
@@ -216,23 +235,12 @@ private struct SendReviewStep: View {
         .accessibilityElement(children: .combine)
 
         VStack(spacing: Spacing.s12) {
-            FigureRow(label: "Amount", value: NumberFormat.dollars(quote.amount))
+            // Whole, to be checked against where it came from.
+            FigureRow(label: "To", value: quote.address.text)
             FigureRow(label: "Network fee", value: NumberFormat.dollars(quote.fee))
-            FigureRow(label: "To", value: showsFullAddress ? quote.address.text : quote.address.short)
-                .onLongPressGesture(minimumDuration: 0.3) { showsFullAddress.toggle() }
-                .accessibilityValue(quote.address.text)
-                .accessibilityHint("Hold to see the address in full")
-            FigureRow(label: "Network", value: SendRules.network)
             FigureRow(label: "Total", value: NumberFormat.dollars(quote.total))
         }
         .padding(Spacing.s16)
         .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-
-        if !showsFullAddress {
-            Text("Hold the address to see it in full.")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondary)
-                .multilineTextAlignment(.center)
-        }
     }
 }
