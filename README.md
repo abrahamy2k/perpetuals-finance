@@ -74,7 +74,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 │   ├── Home/                     Home screen, its sections, model, background and previews
 │   ├── Components/               Buttons, press response, keypad, dock, Liquid Glass modifier, top scroll edge, coin mark
 │   └── Assets.xcassets           App icon (default, dark, tinted), coin marks (copies of Resources/CoinIcons), Home images
-├── UITests/                      Every flow and state, with screenshots kept in the test results
+├── UITests/                      The flows and their main states, with screenshots kept in the test results
 ├── Packages/PerpetualsKit/
 │   ├── Package.swift             Swift 6 manifest
 │   ├── Package@swift-5.10.swift  Same targets, for Swift 5.10 toolchains
