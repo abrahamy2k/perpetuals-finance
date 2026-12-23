@@ -39,18 +39,6 @@ struct PositionDetailView: View {
             }
         }
         .navigationBarTitleDisplayMode(.inline)
-        .confirmationDialog("Close \(position.marketSymbol)?", isPresented: $isClosing, titleVisibility: .visible) {
-            Button("Close position", role: .destructive) {
-                isClosed = true
-                portfolio.close(position)
-                dismiss()
-            }
-        } message: {
-            if let snapshot {
-                let estimate = snapshot.closeEstimate(share: 1, rules: DemoData.rules)
-                Text("You get back about \(NumberFormat.dollars(estimate.returnedToAvailable)) after fees.")
-            }
-        }
         .sensoryFeedback(.success, trigger: isClosed)
     }
 
@@ -96,6 +84,18 @@ struct PositionDetailView: View {
         }
         .buttonStyle(.glass)
         .disabled(isClosed)
+        .confirmationDialog("Close \(position.marketSymbol)?", isPresented: $isClosing, titleVisibility: .visible) {
+            Button("Close position", role: .destructive) {
+                isClosed = true
+                portfolio.close(position)
+                dismiss()
+            }
+        } message: {
+            if let snapshot {
+                let estimate = snapshot.closeEstimate(share: 1, rules: DemoData.rules)
+                Text("You get back about \(NumberFormat.dollars(estimate.returnedToAvailable)) after fees.")
+            }
+        }
     }
 
     private func line(_ title: String, _ value: String) -> some View {
