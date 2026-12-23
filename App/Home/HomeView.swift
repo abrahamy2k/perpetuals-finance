@@ -66,6 +66,7 @@ struct HomeView: View {
                     .padding(.horizontal, Spacing.s16)
                     .enters(.banner)
                 MarketsSection(rows: overview.markets, open: openMarket, viewAll: viewAllMarkets)
+                    .background(alignment: .top) { HomeMarketsLight().offset(y: 42) }
                     .enters(.markets)
             }
             // The first line sits as high as the titles of the other tabs, so changing tab does not jump.

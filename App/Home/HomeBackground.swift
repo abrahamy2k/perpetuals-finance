@@ -1,9 +1,8 @@
 import DesignSystem
 import SwiftUI
 
-/// The licensed backgrounds: bg2 behind the header, bg1 behind the middle of the page,
-/// faded into the canvas, with the scrims that keep text above them at AA contrast. Positions follow
-/// the Figma frame, measured from the top of the scroll content (62 pt below the screen top).
+/// The licensed background behind the header, faded into the canvas, with the scrim that keeps text above it at AA
+/// contrast. It follows the Figma frame, measured from the top of the scroll content (62 pt below the screen top).
 struct HomeBackground: View {
     @Environment(\.displayPreferences) private var preferences
 
@@ -17,15 +16,6 @@ struct HomeBackground: View {
                 .overlay(Color.bgCanvas.opacity(0.72))
                 .mask { fade(solidUntil: 0.55) }
                 .offset(y: -62)
-
-            Image("Home/bg1")
-                .resizable()
-                .scaledToFill()
-                .frame(height: 305)
-                .clipped()
-                .overlay(Color.bgCanvas.opacity(0.5))
-                .mask { fade(solidUntil: 0.35, fadesIn: true) }
-                .offset(y: 910)
 
             scrim
                 .frame(height: 413)
@@ -50,13 +40,47 @@ struct HomeBackground: View {
         )
     }
 
-    private func fade(solidUntil location: CGFloat, fadesIn: Bool = false) -> LinearGradient {
-        var stops: [Gradient.Stop] = []
-        if fadesIn { stops.append(.init(color: .clear, location: 0)) }
-        stops.append(.init(color: .black, location: fadesIn ? location : 0))
-        stops.append(.init(color: .black, location: fadesIn ? 1 - location : location))
-        stops.append(.init(color: .clear, location: 1))
-        return LinearGradient(stops: stops, startPoint: .top, endPoint: .bottom)
+    private func fade(solidUntil location: CGFloat) -> LinearGradient {
+        LinearGradient(
+            stops: [
+                .init(color: .black, location: 0),
+                .init(color: .black, location: location),
+                .init(color: .clear, location: 1),
+            ],
+            startPoint: .top,
+            endPoint: .bottom
+        )
+    }
+}
+
+/// The second light of Home, behind its markets: it goes where that section goes. A price that falls keeps 4.5 to 1
+/// on its brightest part.
+struct HomeMarketsLight: View {
+    @Environment(\.displayPreferences) private var preferences
+
+    var body: some View {
+        Image("Home/bg1")
+            .resizable()
+            .scaledToFill()
+            .frame(height: 305)
+            .frame(maxWidth: .infinity)
+            .clipped()
+            .overlay(Color.bgCanvas.opacity(0.72))
+            .mask {
+                LinearGradient(
+                    stops: [
+                        .init(color: .clear, location: 0),
+                        .init(color: .black, location: 0.35),
+                        .init(color: .black, location: 0.65),
+                        .init(color: .clear, location: 1),
+                    ],
+                    startPoint: .top,
+                    endPoint: .bottom
+                )
+            }
+            .opacity(preferences.increaseContrast ? 0.55 : 1)
+            .accessibilityHidden(true)
+            .allowsHitTesting(false)
     }
 }
 
@@ -66,7 +90,7 @@ struct GrainField: View {
     @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
-        // The same field as Home (bg2 and bg1 under the canvas tint), so every full screen matches its tone.
+        // The same field as Home (bg2 under the canvas tint), so every full screen matches its tone.
         ZStack(alignment: .top) {
             Color.bgCanvas
             if !preferences.reduceTransparency { HomeBackground() }
