@@ -16,84 +16,6 @@ struct SectionTitle: View {
     }
 }
 
-struct RewardsSection: View {
-    let rewards: [HomeOverview.Reward]
-    /// Opens a market's detail by its ticker, paid or not.
-    let open: (String) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s12) {
-            SectionTitle(title: "Your rewards")
-            ScrollView(.horizontal) {
-                HStack(spacing: Spacing.s12) {
-                    ForEach(rewards) { reward in
-                        Button {
-                            open(reward.ticker)
-                        } label: {
-                            RewardCard(reward: reward).contentShape(Rectangle())
-                        }
-                        .buttonStyle(.plain)
-                        // From the core: a paid card reads "Paid" on screen and keeps its market here.
-                        .accessibilityLabel(reward.accessibilityLabel)
-                        .accessibilityHint("Opens \(reward.ticker)-USD")
-                        .accessibilityIdentifier("home.reward.\(reward.ticker)")
-                    }
-                }
-                .padding(.horizontal, Spacing.s16)
-                .padding(.vertical, Spacing.s8)
-            }
-            .scrollIndicators(.hidden)
-        }
-    }
-}
-
-struct RewardCard: View {
-    let reward: HomeOverview.Reward
-
-    @Environment(\.displayPreferences) private var preferences
-
-    var body: some View {
-        HStack(spacing: Spacing.s4) {
-            RewardArt(ticker: reward.ticker)
-            VStack(alignment: .leading, spacing: Spacing.s8) {
-                Text(reward.amountText)
-                    .textStyle(.wideCardTitle)
-                    .foregroundStyle(Color.textPrimary)
-                // "Paid" is shorter than "Trade XRP": the card keeps the width of its condition at every text size,
-                // so neither it nor its neighbours move when a reward is paid.
-                Text(reward.condition)
-                    .hidden()
-                    .overlay(alignment: .leading) { Text(reward.title).fixedSize() }
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-            }
-            .fixedSize()
-        }
-        .padding(.leading, Spacing.s4)
-        .padding(.trailing, Spacing.s16)
-        .padding(.vertical, Spacing.s8)
-        .contentCard(cornerRadius: Radius.xl, increaseContrast: preferences.increaseContrast)
-    }
-}
-
-/// The 3D render for a reward when the design has one, the coin mark otherwise.
-struct RewardArt: View {
-    let ticker: String
-
-    var body: some View {
-        Group {
-            switch ticker {
-            case "XRP": Image("Home/reward-xrp").resizable().scaledToFit()
-            case "JUP": Image("Home/reward-jup").resizable().scaledToFit()
-            case "ETH": Image("Home/render-eth").resizable().scaledToFit()
-            default: CoinMark(ticker: ticker, size: 48)
-            }
-        }
-        .frame(width: 72, height: 72)
-        .accessibilityHidden(true)
-    }
-}
-
 struct MoversSection: View {
     let title: String
     let movers: [HomeOverview.Mover]
@@ -127,7 +49,7 @@ struct MoversSection: View {
         } label: {
             MoverView(mover: mover).frame(minHeight: 44).contentShape(Rectangle())
         }
-        .buttonStyle(.plain)
+        .buttonStyle(.press)
         .accessibilityLabel("\(mover.ticker)-USD, \(mover.changeText) in 24 hours")
         .accessibilityIdentifier("home.mover.\(mover.ticker)")
     }
@@ -209,7 +131,7 @@ struct MarketsSection: View {
                         .frame(minHeight: 44)
                         .contentShape(Rectangle())
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(.press)
                 .accessibilityLabel("View all markets")
                 .accessibilityIdentifier("home.viewAll")
             }
@@ -222,7 +144,7 @@ struct MarketsSection: View {
                     } label: {
                         MarketRowView(row: row).padding(.vertical, Spacing.s4).contentShape(Rectangle())
                     }
-                    .buttonStyle(.plain)
+                    .buttonStyle(.press)
                     .accessibilityIdentifier("home.market.\(row.ticker)")
                 }
             }

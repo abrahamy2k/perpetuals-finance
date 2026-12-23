@@ -53,6 +53,22 @@ final class RewardsAndScrollTests: XCTestCase {
         keepScreenshot(named: "positions-reward-history")
     }
 
+    /// The glass over its field of colour, at rest, scrolled across to the DOT card and with the page moved.
+    @MainActor
+    func testRewardsCarouselMoves() {
+        let app = launch()
+        let first = app.buttons["home.reward.XRP"]
+        XCTAssertTrue(first.waitUntilSettled())
+        keepScreenshot(named: "rewards-start")
+        first.swipeLeft()
+        let last = app.buttons["home.reward.DOT"]
+        XCTAssertTrue(last.waitUntilSettled())
+        XCTAssertLessThanOrEqual(last.frame.maxX, app.frame.maxX)
+        keepScreenshot(named: "rewards-end")
+        app.swipeUp(velocity: .slow)
+        keepScreenshot(named: "rewards-page-moved")
+    }
+
     /// Content that has scrolled under the status bar fades out behind the clock.
     @MainActor
     func testContentFadesUnderTheStatusBar() {
