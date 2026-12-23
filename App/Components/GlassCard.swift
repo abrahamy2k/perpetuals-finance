@@ -86,7 +86,7 @@ private struct TopGlow: View {
             Color.clear
                 .frame(height: 291)
                 .overlay(alignment: .top) {
-                    Image("Home/bg2").resizable().frame(height: 920).offset(y: -20)
+                    LightImage.glow.resizable().frame(height: 920).offset(y: -20)
                 }
                 .clipped()
                 .mask { LinearGradient(colors: [.black, .clear], startPoint: .top, endPoint: .bottom) }

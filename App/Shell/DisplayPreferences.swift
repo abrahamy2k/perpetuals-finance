@@ -16,6 +16,8 @@ extension EnvironmentValues {
     /// Scroll space under the content while a confirmation banner shows: banner height plus 8 pt, else 0.
     /// Applied to scroll content only, so nothing on the screen moves when a banner comes or goes (v2.4).
     @Entry var bannerSpace: CGFloat = 0
+    /// The width of the screen, which the light of Home fills.
+    @Entry var screenWidth: CGFloat = 402
     /// The tallest a sheet can be on this phone. What does not fit scrolls, with its buttons always in reach.
     @Entry var sheetRoom = CGFloat.infinity
 }

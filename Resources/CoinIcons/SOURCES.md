@@ -116,3 +116,8 @@ checked again; re-extracting BTC, DOGE, SUI, NEAR, RNDR, RAY, HIVE and OM that w
   triangle, Chainlink's blue hexagon and Lido's two part drop, each matching its project's own logo and market. LINK is the
   darkest of the three, 3.6:1 on the canvas (ADA is 3.9:1); it reads at 32 px.
 - All other tickers match their market by name and mark.
+
+## PENGU mark, 23 Dec 2026
+
+The package has no PENGU mark, so the app showed its initial. `App/Assets.xcassets/Coin/pengu.imageset` now holds the
+picture of the Figma file, exported at 192 by 192. It is not part of the package and its MIT licence does not cover it.

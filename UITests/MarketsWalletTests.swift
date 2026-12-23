@@ -87,9 +87,9 @@ final class MarketsWalletTests: XCTestCase {
         XCTAssertTrue(app.buttons["market.long"].waitForExistence(timeout: 5))
     }
 
-    /// PENGU has no licensed mark: its row and its market show the letter P on the plate.
+    /// PENGU's mark is a round picture: it fills the plate in its row and in its market.
     @MainActor
-    func testPENGUShowsItsInitial() {
+    func testPENGUShowsItsMark() {
         let app = launch()
         app.buttons["Markets"].tap()
         let search = app.textFields["markets.search"]

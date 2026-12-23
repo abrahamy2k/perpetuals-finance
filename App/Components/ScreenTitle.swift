@@ -29,7 +29,7 @@ private struct TopField: View {
         if !preferences.reduceTransparency {
             Color.clear
                 .frame(height: height)
-                .overlay(alignment: .top) { Image("Home/field-top").resizable().scaledToFill().frame(height: 650) }
+                .overlay(alignment: .top) { LightImage.homeTop.resizable().scaledToFill().frame(height: 650) }
                 .clipped()
                 .mask {
                     LinearGradient(

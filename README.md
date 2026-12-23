@@ -20,7 +20,7 @@ The design story, decisions and trade-offs are on the case page at [abrahamux.co
 | Continuous integration | Set up in `.github/workflows/ci.yml`. GitHub Actions is paused on this account, so the builds and tests ran on a Mac (see What has been verified) |
 | Live Activity, risk alerts | Not built yet |
 
-The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
+The app opens on live prices, read only, from Hyperliquid's public API. No key or account is needed. The balance, the orders and the positions are simulated: three positions are placed around the prices of the moment, all of them Safe. Home warns when one is not: `-home-state standard` opens with DOGE in Caution and `-home-state danger` in Danger. If live prices do not answer in 6 seconds, the splash offers to try again or to open with example prices, the venue's answer saved on 22 December 2026 and moved by a script. A visit never moves from one to the other by itself. Launch arguments open a fixed state for previews, UI tests and the case's scenarios:
 
 | Argument | Effect |
 |---|---|
@@ -44,7 +44,8 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 ### What has been verified
 
 * **On a Mac, with Xcode 27.3 and the iPhone 17 Simulator (402 × 874 pt), on 23 December 2026:** the app build and the whole suite of 463 tests: 461 passed, 0 failed, 2 skipped. One of the two skipped opens the app on the venue itself and runs only when asked for; it passed when run by hand.
-* **The suite:** 355 package tests (348 of `TradingCore`, 7 of `DesignSystem`) and 108 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
+* **Changed after that run:** the glass of Home's banner, the opening with every position Safe, PENGU's mark, and the pictures of light decoded once. This version was built with Xcode 27.3 and opened on an iPhone 17 Pro with iOS 27.2.1, and 332 of its `TradingCore` tests ran on Linux: 331 passed, 0 failed, 1 skipped. Its UI tests have not run yet.
+* **The suite:** 356 package tests (349 of `TradingCore`, 7 of `DesignSystem`) and 109 UI tests, with a screenshot of each state. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing.
 * **Set up in CI, paused for now:** the workflow runs the lint, format and hash checks and the `TradingCore` tests on Linux on every push, and the app build with every test on macOS when a pull request opens. GitHub Actions is paused on this account, so it has not run on the latest changes.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
@@ -110,7 +111,7 @@ The app opens on live prices, read only, from Hyperliquid's public API. No key o
 
 * Xcode 26.6 or later, on macOS Tahoe 26 or later. CI is set to 26.6; the latest run on a Mac used 27.3
 * [XcodeGen](https://github.com/yonaskolb/XcodeGen) to generate the Xcode project
-* The Metal Toolchain, for the glass of the rewards: `xcodebuild -downloadComponent MetalToolchain`
+* The Metal Toolchain, for the glass of the rewards and the banner: `xcodebuild -downloadComponent MetalToolchain`
 * For the core on Linux: a Swift 6 toolchain
 
 ## Build and test
@@ -266,6 +267,6 @@ The app covers 22 markets, all real tickers: BTC, ETH, XRP, SOL, LTC, UNI, ADA, 
 
 The interface typeface is [Archivo](https://github.com/Omnibus-Type/Archivo), a variable font with weight (100 to 900) and width (62 to 125) axes, by the Archivo Project Authors. It ships in `Packages/PerpetualsKit/Sources/DesignSystem/Resources/Fonts/` with its licence, the SIL Open Font License 1.1 (`OFL.txt`), and is bundled with the app under that licence.
 
-The market coin marks in `Resources/CoinIcons/` are unmodified copies from [web3icons](https://github.com/0xa3k5/web3icons) (`@web3icons/core` 4.0.62), MIT, "Copyright (c) 2024 0xa3k5". The licence travels with them in `LICENSE`, and `SOURCES.md` records the origin and SHA-256 of each file. PENGU has no openly licensed mark, so the app shows its initial in neutral text.
+The market coin marks in `Resources/CoinIcons/` are unmodified copies from [web3icons](https://github.com/0xa3k5/web3icons) (`@web3icons/core` 4.0.62), MIT, "Copyright (c) 2024 0xa3k5". The licence travels with them in `LICENSE`, and `SOURCES.md` records the origin and SHA-256 of each file. PENGU is not in that set: its mark is the picture of the Figma file, it belongs to its owner, and the repository licence does not cover it.
 
 Design tokens are mirrored from the Figma file, which is their source of truth. Their values change in Figma first.

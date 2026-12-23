@@ -26,7 +26,7 @@ private struct HeaderLight: View {
         ZStack(alignment: .top) {
             Color.clear
                 .frame(height: 650)
-                .overlay { Image("Home/field-top").resizable().scaledToFill() }
+                .overlay { LightImage.homeTop.resizable().scaledToFill() }
                 .clipped()
             scrim
                 .frame(height: 439)
@@ -64,5 +64,17 @@ struct GrainField: View {
         }
         .accessibilityHidden(true)
         .allowsHitTesting(false)
+    }
+}
+
+/// The pictures of light the screens and the glass draw, decoded once and kept. Asked for by name, a compressed picture
+/// may be decoded again each time a view that draws it changes, and Home changes with every price and every scroll.
+enum LightImage {
+    static let homeTop = decoded("Home/field-top")
+    static let glow = decoded("Home/bg2")
+
+    private static func decoded(_ name: String) -> Image {
+        guard let picture = UIImage(named: name)?.preparingForDisplay() else { return Image(name) }
+        return Image(uiImage: picture)
     }
 }
