@@ -39,6 +39,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 | `-while-away` | The launch marks count as prices that moved while the app was closed, to show While you were away (with `-mark DOGE=0.2100`) |
 | `-splash` | The splash before a scripted state. A visit on live prices always opens on it |
 | `-splash-hold` | The splash stays, to look at it |
+| `-hold-drawn 60` | Debug builds only: the button of Review in Danger, drawn as 60% into a hold. It sends nothing |
 | `-reduce-motion` | Reduce Motion, on top of the system setting |
 | `-increase-contrast` | The Increase Contrast treatment, on top of the system setting |
 | `-reduce-transparency` | The Reduce Transparency treatment (opaque dock and sheets), on top of the system setting |
@@ -50,10 +51,10 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 
 ### What has been verified
 
-* **On every push, on Linux:** `TradingCore` and its 423 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
-* **On macOS, by hand:** the app build and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
-  * **The UI tests of this version have not run yet.** There are 129 of them, and five more that only record films.
-  * The last commit that compiled on macOS, app and tests, is `eaca3bf`. What came after it has only been checked on Linux, where the app itself does not compile.
+* **On every push, on Linux:** `TradingCore` and its 425 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
+* **On macOS, by hand:** the app build and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. There are 129 UI tests, and five more that only record films.
+  * The last commit that compiled and ran there is `989e452`: 119 of its 128 UI tests passed.
+  * What came after it has only been checked on Linux, where the app itself does not compile. The nine that failed are corrected and have not run again.
   * The last green run of everything was on `637bd0f`, the version in `main`, with 82 UI tests.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
 * iOS 26 draws a partial-detent sheet, such as Leverage, as floating glass inset from the screen edges, so its content appears at about 0.96 scale on a 402 pt screen. This is platform behaviour and the app keeps it. The UI tests measure sheet layout in the sheet's own points.
