@@ -75,6 +75,15 @@ struct PositionDetailView: View {
         }
     }
 
+    @ViewBuilder private var actions: some View {
+        Button("Add margin") { sheet = .addMargin }
+            .buttonStyle(PrimaryButtonStyle(hollowWhenDisabled: true))
+            .accessibilityIdentifier("position.addMargin")
+        Button("Close") { sheet = .close }
+            .buttonStyle(SecondaryButtonStyle())
+            .accessibilityIdentifier("position.close")
+    }
+
     /// The pinned action bar: the paused band while prices are delayed, then Add margin and Close.
     private var actionBar: some View {
         // The action bar: while prices are delayed, an opaque band with the paused line
@@ -92,13 +101,10 @@ struct PositionDetailView: View {
                     .padding(.horizontal, Spacing.s16)
                     .accessibilityIdentifier("position.pausedBand")
             }
-            HStack(spacing: Spacing.s12) {
-                Button("Add margin") { sheet = .addMargin }
-                    .buttonStyle(PrimaryButtonStyle(hollowWhenDisabled: true))
-                    .accessibilityIdentifier("position.addMargin")
-                Button("Close") { sheet = .close }
-                    .buttonStyle(SecondaryButtonStyle())
-                    .accessibilityIdentifier("position.close")
+            // One over the other when their words do not fit side by side.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: Spacing.s12) { actions }
+                VStack(spacing: Spacing.s12) { actions }
             }
             .disabled(paused)
             .accessibilityHint(isDelayed ? WritesPausedLine.underBanner : "")
