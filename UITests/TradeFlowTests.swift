@@ -64,8 +64,8 @@ final class TradeFlowTests: XCTestCase {
         let chips = app.buttons["leverage.chip.Min"]
         let scale = ruler.frame.height / 132
         let frames = "scale \(scale) size \(size.frame) ruler \(ruler.frame) chips \(chips.frame) done \(done.frame)"
-        // Size line to chips is value-to-ruler 4 + ruler 132 + 16, plus the 2 pt its 20 pt line leaves under the glyphs,
-        // which the accessibility frame does not count.
+        // Size line to chips is value-to-ruler 4 + ruler 132 + 16, plus the 2 pt its 20 pt line leaves under the
+        // glyphs, which the accessibility frame does not count.
         XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 154, accuracy: 1, frames)
         // Chips 44, 16, then Done 8 pt lower: Done's top is 68 under the chips' top, and its bottom sits 8 pt
         // above the sheet's bottom content edge (Figma at 874: chips 716, Done 784).
