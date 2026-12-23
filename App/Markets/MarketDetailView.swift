@@ -22,13 +22,8 @@ struct MarketDetailView: View {
             }
             .padding(.top, Spacing.s24)
             PriceChart(market: market)
-            Text("Up to \(NumberFormat.leverage(market.maxLeverage)) leverage")
-                .textStyle(.bodyDefault)
-                .foregroundStyle(Color.textSecondary)
-                .padding(.horizontal, Spacing.s16)
-                .frame(minHeight: 36)
-                .glassEffect(.regular, in: .capsule)
-            Spacer()
+            stats
+            Spacer(minLength: 0)
             GlassEffectContainer(spacing: Spacing.s12) {
                 HStack(spacing: Spacing.s12) {
                     sideButton("Short", direction: .short, tint: .fillShort)
@@ -51,6 +46,27 @@ struct MarketDetailView: View {
         .fullScreenCover(item: $trade) { selection in
             TicketView(market: selection.market, direction: selection.direction)
         }
+    }
+
+    private var stats: some View {
+        let distance = DemoData.rules.moveToLiquidation(leverage: market.maxLeverage)
+        return VStack(spacing: 0) {
+            stat("24h change", NumberFormat.signedPercent(market.change24h))
+            stat("Max leverage", NumberFormat.leverage(market.maxLeverage))
+            stat("Liquidation at max", "\(NumberFormat.riskPercent(distance)) away")
+        }
+        .padding(.horizontal, Spacing.s16)
+        .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
+    }
+
+    private func stat(_ title: String, _ value: String) -> some View {
+        HStack {
+            Text(title).foregroundStyle(Color.textSecondary)
+            Spacer()
+            Text(value).foregroundStyle(Color.textPrimary)
+        }
+        .textStyle(.bodyDefault)
+        .frame(minHeight: 40)
     }
 
     private func sideButton(_ title: String, direction: Direction, tint: Color) -> some View {

@@ -15,7 +15,7 @@ struct PriceChart: View {
         var values: [Double] = []
         for step in 0..<48 {
             seed = seed &* 6_364_136_223_846_793_005 &+ 1_442_695_040_888_963_407
-            let noise = (Double(seed >> 32) / Double(UInt32.max) - 0.5) * 0.012
+            let noise = (Double(seed >> 32) / Double(UInt32.max) - 0.5) * 0.004
             let trend = start + (end - start) * Double(step) / 47
             values.append(step == 47 ? end : trend * (1 + noise))
         }
