@@ -40,7 +40,7 @@ extension VectorRunner {
             let id = item["id"].text
             visit(id)
             let market = markets(item["marks"], limits: item["maxLeverage"])
-            expect(OpeningPositions.placed(on: market) == nil, item["expected"]["positions"].isNull, id)
+            expect(OpeningPositions.placed(on: market, doge: .caution) == nil, item["expected"]["positions"].isNull, id)
         }
         for item in seed["history"].array { runSeededHistory(item) }
     }
@@ -50,7 +50,7 @@ extension VectorRunner {
         visit(id)
         let others = markets(marks)
         guard let own = market(item["marketSymbol"].text, at: decimal(item["markPrice"]), venueRule(item)),
-            let position = OpeningPositions.placed(on: { $0 == own.id ? own : others($0) })?
+            let position = OpeningPositions.placed(on: { $0 == own.id ? own : others($0) }, doge: .caution)?
                 .first(where: { $0.id == item["positionId"].text })
         else { return expect("placed", "not placed", id) }
         let expected = item["expected"]
@@ -96,7 +96,9 @@ extension VectorRunner {
         let id = item["id"].text
         visit(id)
         let market = markets(item["marks"])
-        guard let account = DemoAccount.opening(on: market) else { return expect("placed", "not placed", id) }
+        guard let account = DemoAccount.opening(on: market, doge: .caution) else {
+            return expect("placed", "not placed", id)
+        }
         let summary = account.account.summary(of: snapshots(account, on: market))
         let expected = item["expected"]
         expect(summary.available, decimal(expected["available"]), id)
@@ -110,7 +112,9 @@ extension VectorRunner {
         let id = item["id"].text
         visit(id)
         let market = markets(item["marks"])
-        guard let account = DemoAccount.opening(on: market) else { return expect("placed", "not placed", id) }
+        guard let account = DemoAccount.opening(on: market, doge: .caution) else {
+            return expect("placed", "not placed", id)
+        }
         let shown = snapshots(account, on: market)
         let expected = item["expected"]
         expect(shown.count, expected["positions"].array.count, id)
