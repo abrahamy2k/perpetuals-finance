@@ -26,9 +26,12 @@ struct TicketView: View {
             VStack(spacing: Spacing.s24) {
                 header
                 amountBlock
-                TicketRows(ticket: $ticket, preview: preview, onLeverage: { isLeverageOpen = true }) {
-                    isAutoCloseOpen = true
-                }
+                TicketRows(
+                    ticket: $ticket,
+                    preview: preview,
+                    onLeverage: { isLeverageOpen = true },
+                    onAutoClose: { isAutoCloseOpen = true }
+                )
                 Spacer(minLength: 0)
                 reviewButton
                 Keypad { key in
@@ -97,10 +100,11 @@ struct TicketView: View {
     @ViewBuilder private var underAmount: some View {
         if let preview {
             let liquidation = NumberFormat.liquidationPrice(preview.liquidationPrice, direction: ticket.direction)
+            let state = preview.assessment.state
             let away = NumberFormat.riskPercent(preview.distanceToLiquidation)
             Text("Liquidation \(liquidation) · \(away) away")
                 .textStyle(.captionDefault)
-                .foregroundStyle(preview.assessment.state == .safe ? Color.textSecondary : preview.assessment.state.tint)
+                .foregroundStyle(state == .safe ? Color.textSecondary : state.tint)
         } else {
             HStack(spacing: Spacing.s8) {
                 Text("\(NumberFormat.dollars(DemoData.account.available)) available")
