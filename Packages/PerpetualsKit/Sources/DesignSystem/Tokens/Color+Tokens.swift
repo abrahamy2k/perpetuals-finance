@@ -22,6 +22,8 @@ enum Palette {
     static let ink700 = Color(hex: 0x183040)
     static let ink600 = Color(hex: 0x2A4252)
 
+    /// teal/600 at 36% on the sheet's glass, flat.
+    static let teal900 = Color(hex: 0x13434C)
     static let teal700 = Color(hex: 0x005F67)
     static let teal600 = Color(hex: 0x007A84)
     static let teal500 = Color(hex: 0x0098A3)
@@ -127,6 +129,10 @@ extension Color {
 extension Color {
     public static let fillPrimary = Palette.teal600
     public static let fillPrimaryPressed = Palette.teal700
+    /// Over the glass of the button that is held: it can be used, and is not yet the primary one.
+    public static let fillHold = Palette.teal600.opacity(0.36)
+    /// The same with no transparency.
+    public static let fillHoldSolid = Palette.teal900
     public static let fillLong = Palette.green500
     public static let fillShort = Palette.red500
 }

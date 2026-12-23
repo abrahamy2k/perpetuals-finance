@@ -28,16 +28,17 @@ struct HoldButton: View {
     @GestureState private var isTouched = false
     @Environment(\.reducesMotion) private var reduceMotion
     @Environment(\.scenePhase) private var scenePhase
+    @Environment(\.displayPreferences) private var preferences
 
     var body: some View {
         Text(text)
             .textStyle(.brandButton)
             .foregroundStyle(order == nil ? Color.textMuted : Color.textPrimary)
             .opacity(askingOpacity)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background {
-                Capsule().fill(Color.surfaceGlassStrong)
+                glass
                 Rectangle().fill(Color.fillPrimary)
                     .scaleEffect(x: fill, y: 1, anchor: .leading)
                     .clipShape(Capsule())
@@ -79,6 +80,16 @@ struct HoldButton: View {
                 clock?.cancel()
                 engaged(false)
             }
+    }
+
+    /// The colour of a primary button lies over the glass while it can be used; disabled, the glass alone.
+    @ViewBuilder private var glass: some View {
+        if order != nil, preferences.reduceTransparency {
+            Capsule().fill(Color.fillHoldSolid)
+        } else {
+            Capsule().fill(Color.surfaceGlassStrong)
+            if order != nil { Capsule().fill(Color.fillHold) }
+        }
     }
 
     private var isHolding: Bool {

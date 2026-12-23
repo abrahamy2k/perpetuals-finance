@@ -22,7 +22,7 @@ struct PrimaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(
@@ -51,7 +51,7 @@ struct SecondaryButtonStyle: ButtonStyle {
         configuration.label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textPrimary)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(
                 Capsule().fill(configuration.isPressed ? Color.surfaceGlassStrong : Color.surfaceTintStrongOpaque)
@@ -70,7 +70,7 @@ private struct HollowDisabledLabel<Label: View>: View {
         label
             .textStyle(.brandButton)
             .foregroundStyle(Color.textMuted)
-            .frame(maxWidth: .infinity, minHeight: 48)
+            .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .overlay(Capsule().stroke(Color.borderSubtle, lineWidth: 1))
             .contentShape(Capsule())
