@@ -206,7 +206,7 @@ struct PositionDistanceCard: View {
             }
             .opacity(isHidden ? 0 : 1)
             .padding(Spacing.s16)
-            .litCard(cornerRadius: Radius.lg)
+            .litCard(.card, cornerRadius: positionRadius)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(reading.sentence)
             .accessibilityIdentifier("position.card")

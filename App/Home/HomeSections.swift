@@ -70,7 +70,7 @@ struct RewardCard: View {
         .padding(.leading, Spacing.s4)
         .padding(.trailing, Spacing.s16)
         .padding(.vertical, Spacing.s8)
-        .litCard(cornerRadius: Radius.xl)
+        .litCard(.bright, cornerRadius: Radius.xl)
     }
 }
 
@@ -179,7 +179,7 @@ struct TradeBanner: View {
         .padding(.trailing, Spacing.s20)
         .padding(.vertical, Spacing.s4)
         .frame(minHeight: 116)
-        .litCard(cornerRadius: Radius.xl)
+        .litCard(.bright, cornerRadius: Radius.xl)
         .contentShape(Rectangle())
     }
 }

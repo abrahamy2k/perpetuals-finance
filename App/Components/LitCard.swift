@@ -2,54 +2,67 @@ import DesignSystem
 import SwiftUI
 
 extension View {
-    /// The card of a position, a reward or the banner: lit from its top left corner, with a rim that catches the light.
-    /// It is painted and not glass, so what is under it never shows. Under Increase Contrast and Reduce Transparency
-    /// it is one flat colour with a plain edge.
-    func litCard(cornerRadius: CGFloat) -> some View {
-        modifier(LitCard(shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
+    /// A card of glass: the screen's field seen through it, brighter than around it and still while the card moves,
+    /// lit from its top left corner, with a rim that catches the light. It is painted and not the system's glass, so
+    /// its text keeps a contrast that has been measured.
+    func litCard(_ glass: CardGlass, cornerRadius: CGFloat) -> some View {
+        modifier(LitCard(glass: glass, shape: RoundedRectangle(cornerRadius: cornerRadius, style: .continuous)))
     }
 }
 
 private struct LitCard: ViewModifier {
+    let glass: CardGlass
     let shape: RoundedRectangle
     @Environment(\.displayPreferences) private var preferences
 
     func body(content: Content) -> some View {
-        if preferences.increaseContrast || preferences.reduceTransparency {
-            content
-                .background(Color.bgRaised, in: shape)
-                .overlay(shape.strokeBorder(Color.borderStrongOpaque, lineWidth: 1))
-        } else {
-            content
-                .background { GeometryReader { ground(LightLine(in: $0.size, toCorner: true)) } }
-                .overlay { GeometryReader { rim(LightLine(in: $0.size, toCorner: false)) }.allowsHitTesting(false) }
+        content
+            .background { if preferences.reduceTransparency { shape.fill(Color.bgSheet) } else { ground } }
+            .overlay { rim.allowsHitTesting(false) }
+    }
+
+    private var ground: some View {
+        ZStack {
+            shape.fill(glass.base)
+                .shadow(color: .black.opacity(glass.hasShadow ? 0.28 : 0), radius: 15, y: 10)
+            FieldWindow { FieldImage(saturation: CardLight.saturation).opacity(glass.light) }
+                .clipShape(shape)
+            if glass.hasWash {
+                GeometryReader { proxy in
+                    let line = LightLine(in: proxy.size)
+                    shape.fill(LinearGradient(stops: CardLight.wash, startPoint: line.start, endPoint: line.end))
+                }
+            }
         }
     }
 
-    private func ground(_ line: LightLine) -> some View {
-        shape.fill(LinearGradient(stops: CardLight.ground, startPoint: line.start, endPoint: line.end))
-    }
-
-    private func rim(_ line: LightLine) -> some View {
-        shape.strokeBorder(
-            LinearGradient(stops: CardLight.rim, startPoint: line.start, endPoint: line.end), lineWidth: 1)
+    @ViewBuilder private var rim: some View {
+        if preferences.increaseContrast {
+            shape.strokeBorder(Color.white.opacity(CardLight.strongRim), lineWidth: 1)
+        } else if preferences.reduceTransparency {
+            shape.strokeBorder(Color.borderStrongOpaque, lineWidth: 1)
+        } else {
+            GeometryReader { proxy in
+                let line = LightLine(in: proxy.size)
+                shape.strokeBorder(
+                    LinearGradient(stops: CardLight.rim, startPoint: line.start, endPoint: line.end), lineWidth: 1)
+            }
+            .opacity(glass.rimOpacity)
+        }
     }
 }
 
-/// Where the light starts and ends on a card, so it falls the same on a low one and on a tall one.
+/// Where the light starts and ends on a card, at 155 degrees, almost straight down, so it falls the same on a low one
+/// and on a tall one.
 private struct LightLine {
     let start: UnitPoint
     let end: UnitPoint
 
-    /// - Parameter toCorner: from the top left corner to the bottom right one, with the middle of the light on the
-    ///   other two, so the words at the foot of the card stay on its quiet part. If not, at 155 degrees, almost
-    ///   straight down.
-    init(in size: CGSize, toCorner: Bool) {
+    init(in size: CGSize) {
         let width = max(1, size.width)
         let height = max(1, size.height)
-        let x = toCorner ? height : 0.4226
-        let y = toCorner ? width : 0.9063
-        let reach = (x * width + y * height) / 2 / (x * x + y * y)
+        let (x, y): (CGFloat, CGFloat) = (0.4226, 0.9063)
+        let reach = (x * width + y * height) / 2
         start = UnitPoint(x: 0.5 - x * reach / width, y: 0.5 - y * reach / height)
         end = UnitPoint(x: 0.5 + x * reach / width, y: 0.5 + y * reach / height)
     }

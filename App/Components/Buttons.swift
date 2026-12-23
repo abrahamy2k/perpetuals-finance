@@ -21,7 +21,7 @@ struct PrimaryButtonStyle: ButtonStyle {
     private func filled(_ configuration: Configuration) -> some View {
         configuration.label
             .textStyle(.brandButton)
-            .foregroundStyle(isEnabled ? Color.textPrimary : Color.textMuted)
+            .foregroundStyle(isEnabled ? Color.textPrimary : Color.textSecondary)
             .frame(maxWidth: .infinity, minHeight: 50)
             .padding(.horizontal, Spacing.s16)
             .background(

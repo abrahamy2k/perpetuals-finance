@@ -41,7 +41,7 @@ struct PositionCardView: View {
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .litCard(cornerRadius: positionRadius)
+        .litCard(.card, cornerRadius: positionRadius)
         .contentShape(Rectangle())
         .accessibilityElement(children: .combine)
     }

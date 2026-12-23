@@ -13,8 +13,8 @@ final class FieldTests: XCTestCase {
         let reward = app.buttons["home.reward.XRP"]
         XCTAssertTrue(reward.appears(within: 10))
         app.buttons["Wallet"].waitUntilSettled()
-        // Under the edge of the clock and over the one of the dock.
-        let every = 150..<Int(app.buttons["Wallet"].frame.minY - 60)
+        // From beside the clock, where the edge is a second piece of the field once the page has scrolled, to the dock.
+        let every = 20..<Int(app.buttons["Wallet"].frame.minY - 60)
         let still = try margin(every)
         XCTAssertGreaterThan(Set(still).count, 1, "The strip shows no field")
 

@@ -74,7 +74,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 │   ├── Trade/                    Market picker, market detail, order ticket, Leverage sheet and ruler
 │   ├── Send/                     Send USDC sheet, AddressField, SendResultView, model
 │   ├── Home/                     Home screen, its sections, model and previews
-│   ├── Components/               Buttons, press response, keypad, dock, Liquid Glass modifier, top scroll edge, coin mark
+│   ├── Components/               The fixed field and the glass cards over it, buttons, press response, keypad, dock, Liquid Glass modifier, top scroll edge, coin mark
 │   └── Assets.xcassets           App icon (default, dark, tinted), coin marks (copies of Resources/CoinIcons), Home images
 ├── UITests/                      The flows and their main states, with screenshots kept in the test results
 ├── Packages/PerpetualsKit/

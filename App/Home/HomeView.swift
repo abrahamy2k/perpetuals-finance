@@ -267,7 +267,7 @@ private struct SafetyLineView: View {
                 .contentShape(Rectangle())
             }
             .buttonStyle(PressStyle())
-            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .litCard(.navy, cornerRadius: Radius.lg)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 line.accessibilityLabel(delayedFor: RelativeTime.lastUpdated(delayedSince, now: Date()))
@@ -311,7 +311,7 @@ private struct SafetyLineView: View {
         .padding(.vertical, Spacing.s4)
         // Stacked at accessibility sizes, the card would hug its text: it fills the column, as the delayed card does.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .litCard(.navy, cornerRadius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.safetyLine")
     }

@@ -95,7 +95,7 @@ struct ChartPointLayer: View {
             .foregroundStyle(Color.textPrimary)
             .amountLine()
             .padding(.horizontal, Spacing.s4)
-            .background(Color.bgCanvas.opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .background { FieldPlate().clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous)) }
             .frame(width: room, alignment: isRight ? .topTrailing : .topLeading)
             .offset(x: isRight ? 0 : width - room)
     }

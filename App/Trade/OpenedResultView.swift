@@ -88,7 +88,7 @@ struct OpenedResultView: View {
             .opacity(isReceiptGone ? 0 : 1)
         }
         .opacity(isShown ? 1 : 0)
-        .endingField(opacity: isShown && !isGroundGone ? 1 : 0)
+        .screenField(opacity: isShown && !isGroundGone ? 1 : 0)
         .sensoryFeedback(.impact(weight: .light, intensity: 0.6), trigger: lightTicks)
         .sensoryFeedback(.impact(flexibility: .rigid, intensity: 1), trigger: firmTicks)
         .onAppear { withAnimation(.easeOut(duration: reduceMotion ? 0.12 : 0.24)) { isShown = true } }

@@ -25,7 +25,7 @@ struct EndingScreen: View {
             EndingButtons(done: done, primary: primary)
                 .onGeometryChange(for: CGFloat.self, of: \.size.height) { reportFoot($0) }
         }
-        .endingField()
+        .screenField()
     }
 }
 

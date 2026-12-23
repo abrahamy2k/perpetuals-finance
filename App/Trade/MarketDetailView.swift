@@ -220,7 +220,7 @@ enum ActivityText {
     }
 }
 
-/// The change beside a price: gain or loss text on a quiet tinted capsule.
+/// The change beside a price: gain or loss text on a quiet capsule of ink.
 struct ChangeChip: View {
     let text: String
     let isGain: Bool?
@@ -238,7 +238,8 @@ struct ChangeChip: View {
             .amountLine()
             .padding(.horizontal, Spacing.s8)
             .padding(.vertical, Spacing.s4)
-            .background(color.opacity(0.14), in: Capsule())
+            // Ink and not a tint: over the field a lighter ground takes the red under 4.5 to 1.
+            .background(Color.bgCanvas.opacity(0.45), in: Capsule())
     }
 }
 

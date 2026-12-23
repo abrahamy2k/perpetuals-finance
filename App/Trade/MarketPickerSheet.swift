@@ -36,7 +36,7 @@ struct MarketPickerSheet: View {
                 Image(systemName: "magnifyingglass")
                     .foregroundStyle(Color.textSecondary)
                     .accessibilityHidden(true)
-                TextField("Search", text: $query)
+                TextField("Search", text: $query, prompt: Text("Search").foregroundStyle(Color.textSecondary))
                     .textStyle(.bodyLarge)
                     .foregroundStyle(Color.textPrimary)
                     .autocorrectionDisabled()

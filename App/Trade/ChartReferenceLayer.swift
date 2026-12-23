@@ -66,9 +66,9 @@ struct ChartReferenceLayer: View {
                 .textStyle(.wideCaption)
                 .foregroundStyle(color)
                 .amountLine()
-                // On the ground's own colour, so the price passes behind the words. It ends just over the line.
+                // On a piece of the ground, so the price passes behind the words. It ends just over the line.
                 .padding(.horizontal, Spacing.s4)
-                .background(Color.bgCanvas.opacity(0.9))
+                .background { FieldPlate() }
                 .modifier(ChartLabelFade(isHidden: clearsTop && line < plotter.size.height * Self.topShare))
                 .offset(x: -Spacing.s4, y: line - 1 - plotter.size.height)
         }

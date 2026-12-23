@@ -58,7 +58,7 @@ struct AwayLineView: View {
         .padding(.vertical, Spacing.s4)
         // Stacked at accessibility sizes, the card would hug its text: it fills the column, as the delayed card does.
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .litCard(.navy, cornerRadius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.awayLine")
     }
@@ -102,7 +102,7 @@ struct WhileAwayCard: View {
         .padding(.top, Spacing.s16)
         .padding(.bottom, Spacing.s4)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+        .litCard(.navy, cornerRadius: Radius.lg)
         .accessibilityElement(children: .contain)
         .accessibilityIdentifier("home.whileAway")
     }

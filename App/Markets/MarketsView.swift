@@ -40,7 +40,7 @@ struct MarketsView: View {
     private var search: some View {
         HStack(spacing: Spacing.s8) {
             Image(systemName: "magnifyingglass").foregroundStyle(Color.textSecondary).accessibilityHidden(true)
-            TextField("Search", text: $filter.query)
+            TextField("Search", text: $filter.query, prompt: Text("Search").foregroundStyle(Color.textSecondary))
                 .textStyle(.bodyLarge)
                 .foregroundStyle(Color.textPrimary)
                 .autocorrectionDisabled()
