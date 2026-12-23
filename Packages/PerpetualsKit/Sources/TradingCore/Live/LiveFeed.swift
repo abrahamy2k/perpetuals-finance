@@ -42,16 +42,20 @@ public final class LiveFeed {
     /// What the account does with the feed once the visit has started.
     public struct Visit {
         public let positions: () -> [Position]
+        /// When the position with an id opened.
+        public let openedAt: (String) -> Date?
         /// A position reached its liquidation price while prices were delayed: its price and when.
         public let liquidated: (String, Decimal, Date) -> Void
         public let draw: (View) -> Void
 
         public init(
             positions: @escaping () -> [Position],
+            openedAt: @escaping (String) -> Date? = { _ in nil },
             liquidated: @escaping (String, Decimal, Date) -> Void,
             draw: @escaping (View) -> Void
         ) {
             self.positions = positions
+            self.openedAt = openedAt
             self.liquidated = liquidated
             self.draw = draw
         }
@@ -93,7 +97,8 @@ public final class LiveFeed {
         data = LiveMarketData(
             client: client,
             now: { Int64(now().timeIntervalSince1970 * 1_000) },
-            openPositions: { symbol in await link.positions(in: symbol) }
+            openPositions: { symbol in await link.positions(in: symbol) },
+            openedAt: { id in await link.opening(of: id) }
         )
     }
 
@@ -146,6 +151,7 @@ public final class LiveFeed {
     public func show(_ visit: Visit) {
         self.visit = visit
         link.read = visit.positions
+        link.openedAt = visit.openedAt
         draw()
     }
 
@@ -232,7 +238,8 @@ public final class LiveFeed {
         guard let chart = charts[symbol] else { return ChartSeries(status: .loading) }
         guard let candles = chart.candles else { return ChartSeries(status: chart.failed ? .failed : .loading) }
         let history = PriceHistory(candles: candles, visit: trails[symbol]?.points ?? [])
-        return ChartSeries(status: .ready(history), high24h: candles.high24h)
+        return ChartSeries(
+            status: .ready(history), high24h: candles.high24h(with: trails[symbol]?.points ?? [], now: now()))
     }
 
     private func load(_ symbol: String) {
@@ -282,6 +289,11 @@ public final class LiveFeed {
 @MainActor
 private final class AccountLink {
     var read: () -> [Position] = { [] }
+    var openedAt: (String) -> Date? = { _ in nil }
+
+    func opening(of id: String) -> Int64? {
+        openedAt(id).map { Int64($0.timeIntervalSince1970 * 1_000) }
+    }
 
     func positions(in symbol: String) -> [Position] {
         read().filter { $0.marketSymbol == symbol }

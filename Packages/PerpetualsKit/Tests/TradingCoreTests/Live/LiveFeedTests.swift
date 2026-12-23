@@ -186,4 +186,13 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertEqual(account.activity(positionID: "demo-doge-long").first { $0.at == at }?.amount, -200)
         XCTAssertFalse(account.liquidate(positionID: "demo-doge-long", price: 0.2, whileDelayedAt: at))
     }
+
+    func testTheHighCountsWhatTheVisitHasSeen() {
+        let candle = VenueCandle(openTime: 0, closeTime: 59_999, open: 100, high: 101, low: 99, close: 100)
+        let candles = ChartCandles(hour: [candle], day: [candle], now: 60_000)
+        let visit = [PricePoint(at: 100_000, price: 110), PricePoint(at: 200_000, price: 105)]
+        XCTAssertEqual(candles.high24h(with: visit, now: Date(timeIntervalSince1970: 300)), 110)
+        XCTAssertEqual(candles.high24h(with: [], now: Date(timeIntervalSince1970: 300)), 101)
+        XCTAssertEqual(candles.high24h(with: visit, now: Date(timeIntervalSince1970: 200_000)), 101)
+    }
 }

@@ -7,6 +7,13 @@ import TradingCore
 @MainActor
 @Observable
 final class TicketModel {
+    private struct Typed {
+        let mode: AmountMode
+        let input: AmountInput
+        let written: AmountInput
+        let leverage: Int
+    }
+
     enum Target: Hashable {
         case amount
         case limitPrice
@@ -31,6 +38,8 @@ final class TicketModel {
     var target = Target.amount
     private(set) var mode = AmountMode.margin
     var leverage: Int
+    /// What was typed before the last switch between margin and size, and what the switch wrote.
+    private var typed: Typed?
     var autoClose = AutoClose.none
     /// Set while the limit price follows the market and the side: the first digit replaces it (flows.md §5 C).
     private(set) var prefillSelected = false
@@ -193,15 +202,27 @@ final class TicketModel {
         target = limit ? .limitPrice : .amount
     }
 
-    /// The Size row's switch: the other figure becomes what is typed, so the order does not change.
+    /// The Size row's switch: the other figure becomes what is typed, so the order does not change. Back again with
+    /// nothing touched, it is the figure that was typed, not its rounding.
     func switchMode() {
+        let other = mode == .margin ? AmountMode.size : .margin
+        target = .amount
+        if let typed, typed.mode == other, typed.written == input, typed.leverage == leverage {
+            input = typed.input
+            mode = other
+            self.typed = nil
+            return
+        }
+        var next = input
+        next.clear()
         let carried = mode == .margin ? figures.size : figures.margin
-        mode = mode == .margin ? .size : .margin
-        input.clear()
         if carried > 0 {
             let text = NumberFormat.fixedPlain(carried.rounded(scale: 2), scale: 2)
-            input.paste(text.hasSuffix(".00") ? String(text.dropLast(3)) : text)
+            // A figure too long for the field is not carried over, and neither is the switch.
+            guard next.paste(text.hasSuffix(".00") ? String(text.dropLast(3)) : text) else { return }
         }
-        target = .amount
+        typed = Typed(mode: mode, input: input, written: next, leverage: leverage)
+        input = next
+        mode = other
     }
 }

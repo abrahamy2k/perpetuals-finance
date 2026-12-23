@@ -62,6 +62,14 @@ struct PriceTrail {
     }
 }
 
+extension ChartCandles {
+    /// The 24h high with what the visit has seen since the candles arrived.
+    func high24h(with visit: [PricePoint], now: Date) -> Decimal? {
+        let seen = visit.filter { now.timeIntervalSince($0.time) <= 86_400 }.map(\.price).max().map { Decimal($0) }
+        return [high24h, seen].compactMap(\.self).max()
+    }
+}
+
 extension PriceHistory {
     /// The candles from before the visit, then its marks.
     init(candles: ChartCandles, visit: [PricePoint]) {

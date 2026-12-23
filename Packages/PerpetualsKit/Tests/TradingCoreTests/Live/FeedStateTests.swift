@@ -60,4 +60,26 @@ final class FeedStateTests: XCTestCase {
     func testReconnectBackoff() {
         XCTAssertEqual((1...8).map(ReconnectBackoff.delaySeconds(attempt:)), [1, 2, 4, 8, 16, 30, 30, 30])
     }
+
+    func testAMarkAfterASilenceTheClockNeverSawIsARestoredGap() {
+        var feed = FeedStateMachine(symbols: ["SOL-USD"])
+        _ = feed.receiveMark(100, symbol: "SOL-USD", at: 0)
+        XCTAssertEqual(feed.receiveMark(99, symbol: "SOL-USD", at: 9_999), [])
+        XCTAssertEqual(
+            feed.receiveMark(50, symbol: "SOL-USD", at: 609_999),
+            [
+                .restored(
+                    symbol: "SOL-USD",
+                    gap: StaleGap(staleSince: 9_999, restoredAt: 609_999, firstRestoredMark: 50))
+            ])
+        XCTAssertEqual(feed["SOL-USD"]?.status, .live)
+    }
+
+    func testAnAnswerNeverFillsOnADelayedPrice() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        XCTAssertTrue(PriceFreshness.canFill(isStale: false, lastUpdate: now.addingTimeInterval(-9), now: now))
+        XCTAssertFalse(PriceFreshness.canFill(isStale: false, lastUpdate: now.addingTimeInterval(-10), now: now))
+        XCTAssertFalse(PriceFreshness.canFill(isStale: true, lastUpdate: now, now: now))
+        XCTAssertTrue(PriceFreshness.canFill(isStale: false, lastUpdate: nil, now: now))
+    }
 }

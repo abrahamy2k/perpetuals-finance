@@ -54,10 +54,13 @@ public enum StaleGapCheck {
     /// price liquidates the position at that price, timed at the start of the candle, clamped to the
     /// start of the gap. With no candles, or none that cross, the first restored mark decides.
     /// Reaching the line counts, as everywhere else in the core.
+    /// - Parameter openedAt: When the position opened, epoch milliseconds. Of the candle it opened in only the close
+    ///   counts: its low and high may be from before.
     public static func liquidationDuringGap(
         direction: Direction,
         liquidationPrice: Decimal,
-        gap: StaleGap
+        gap: StaleGap,
+        openedAt: Int64? = nil
     ) throws -> GapOutcome {
         guard gap.restoredAt >= gap.staleSince else { throw StaleGapError.endsBeforeStart }
         func reaches(low: Decimal, high: Decimal) -> Bool {
@@ -69,7 +72,12 @@ public enum StaleGapCheck {
         let crossing = gap.candles
             .filter { $0.closeTime >= gap.staleSince && $0.openTime <= gap.restoredAt }
             .sorted { $0.openTime < $1.openTime }
-            .first { reaches(low: $0.low, high: $0.high) }
+            .first { candle in
+                guard let openedAt, candle.openTime < openedAt else {
+                    return reaches(low: candle.low, high: candle.high)
+                }
+                return candle.closeTime >= openedAt && reaches(low: candle.close, high: candle.close)
+            }
         if let crossing {
             return .liquidated(price: liquidationPrice, at: max(crossing.openTime, gap.staleSince), basis: .candle)
         }

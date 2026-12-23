@@ -103,7 +103,7 @@ final class SendModel: Identifiable {
 
     /// Nil when nothing was sent: the balance fell while it was on its way, and the amount step says so.
     func send() async -> SendOutcome? {
-        guard quote != nil, canSend, !isSending else { return nil }
+        guard quote != nil, canSend, !isSending, !hasEnded else { return nil }
         isSending = true
         try? await Task.sleep(for: sendingDelay)
         isSending = false

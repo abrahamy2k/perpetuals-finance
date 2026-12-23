@@ -159,9 +159,9 @@ struct OrderTicketView: View {
         }
         .onChange(of: session.account.available) { _, new in model.available = new }
         .onAppear { model.secondPosition = session.secondPositionNotice(model.market, model.direction) }
-        .onChange(of: model.state.preview, initial: true) { _, new in
-            model.duplicate = new.flatMap { session.account.pendingDuplicate(of: $0) }
-        }
+        .onChange(of: model.state.preview, initial: true) { findDuplicate() }
+        // A typed limit price does not move, so the order is the same before and after it is sent.
+        .onChange(of: session.account.pending) { findDuplicate() }
         .onDisappear { session.bannerClearances["ticket"] = nil }
         .onChange(of: reviewing == nil) { _, isClosed in model.isReviewing = !isClosed }
         .sheet(isPresented: $showsLeverage, onDismiss: restoreLeverage) {
@@ -208,6 +208,10 @@ struct OrderTicketView: View {
             // It tells how its own position ends, so nothing else does.
             .onAppear { session.visiblePositionID = item.id }
         }
+    }
+
+    private func findDuplicate() {
+        model.duplicate = model.state.preview.flatMap { session.account.pendingDuplicate(of: $0) }
     }
 
     private var amountField: some View {

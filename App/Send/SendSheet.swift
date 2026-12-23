@@ -25,7 +25,7 @@ struct SendSheet: View {
         .animation(.snappy, value: model.step)
         .interactiveDismissDisabled(model.isSending)
         // The balance no longer covers the amount: the first step comes back and says so.
-        .onChange(of: model.canSend) { _, can in
+        .onChange(of: model.canSend, initial: true) { _, can in
             if !can { model.returnToAmount() }
         }
         .addFundsSheet(isPresented: $addingFunds, session: session)

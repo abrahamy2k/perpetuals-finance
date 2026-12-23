@@ -126,6 +126,9 @@ struct CloseSheet: View {
                 flow.submit(
                     pending: .close(
                         positionID: snapshot.position.id, share: chosen, markPrice: latest.markPrice),
+                    refusal: { [session, symbol = snapshot.position.marketSymbol] in
+                        session?.canFill(symbol) == false ? "Not closed. Prices are delayed." : nil
+                    },
                     closeSheet: { cancel() },
                     { confirm(chosen) })
             } label: {

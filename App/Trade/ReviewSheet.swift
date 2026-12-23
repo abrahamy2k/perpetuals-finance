@@ -221,7 +221,9 @@ struct ReviewSheet: View {
         case .rejected:
             "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5%."
         case .notSent:
-            "Not sent. Nothing was charged. Check your connection."
+            stale
+                ? "Not sent. Nothing was charged. Prices are delayed."
+                : "Not sent. Nothing was charged. Check your connection."
         case .unknown:
             "No answer yet. It may have opened. Follow it in Positions."
         case .stillChecking:
@@ -297,8 +299,16 @@ struct ReviewSheet: View {
         guard next == .filled, let mark = session.market(symbol: preview.marketSymbol)?.markPrice else {
             return Self.event(for: next)
         }
-        return preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules).map { .filledAt($0) }
-            ?? .rejected
+        guard session.canFill(preview.marketSymbol) else { return .notSent }
+        if let filled = preview.filled(at: mark, limitPrice: limitPrice, rules: market.rules) {
+            return .filledAt(filled)
+        }
+        // Inside the limit it carries, only an Auto close price can have stopped it.
+        if preview.direction == .long ? mark <= limitPrice : mark >= limitPrice {
+            refused = true
+            refusal = "An Auto close price no longer fits."
+        }
+        return .rejected
     }
 
     /// The sheet goes. An order that was on its way does not go with it: the account finishes it and tells.
