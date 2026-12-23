@@ -95,7 +95,7 @@ private struct LensGlass: ViewModifier {
             return lens.colorEffect(
                 ShaderLibrary.homeLens(
                     .float2(proxy.size), .float2(origin), .float(screenWidth), .float(Self.bend),
-                    .float(Self.dispersion), .float(gain), .color(.bgCanvas), .image(Image("Home/field-top"))))
+                    .float(Self.dispersion), .float(gain), .color(.bgCanvas), .image(LightImage.homeTop)))
         }
     }
 
