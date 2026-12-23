@@ -85,23 +85,6 @@ struct PositionsView: View {
 
                 if !snapshots.isEmpty { openPositions(snapshots) }
 
-                let closed = model.account.closed.filter { item in !leaving.contains { $0.position.id == item.key } }
-                if !closed.isEmpty {
-                    VStack(alignment: .leading, spacing: Spacing.s12) {
-                        sectionTitle("Closed this session")
-                        ForEach(closed.sorted { $0.key < $1.key }, id: \.key) { id, summary in
-                            Button {
-                                openPosition(id)
-                            } label: {
-                                ClosedRowView(summary: summary)
-                            }
-                            .buttonStyle(PressStyle())
-                            .accessibilityElement(children: .combine)
-                            .accessibilityIdentifier("positions.closed.\(base(summary.marketSymbol))")
-                        }
-                    }
-                }
-
                 if !model.account.orders.isEmpty {
                     VStack(alignment: .leading, spacing: Spacing.s12) {
                         sectionTitle("Orders").id(Self.ordersID)
@@ -309,32 +292,4 @@ private struct ShownPosition {
 
 func base(_ symbol: String) -> String {
     String(symbol.prefix { $0 != "-" })
-}
-
-/// A position that ended in this session: how, its market and the result.
-struct ClosedRowView: View {
-    @Environment(\.dangerColor) private var dangerColor
-    let summary: ClosedSummary
-
-    @Environment(\.dynamicTypeSize) private var typeSize
-
-    var body: some View {
-        HStack(spacing: Spacing.s12) {
-            CoinMark(ticker: base(summary.marketSymbol))
-            VStack(alignment: .leading, spacing: Spacing.s2) {
-                Text(summary.title).textStyle(.wideCardTitle)
-                    .foregroundStyle(summary.kind == .liquidated ? dangerColor : Color.textPrimary)
-                Text(summary.marketSymbol).textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-                if typeSize.isAccessibilitySize { result }
-            }
-            Spacer()
-            if !typeSize.isAccessibilitySize { result }
-        }
-        .contentShape(Rectangle())
-    }
-
-    private var result: some View {
-        Text(NumberFormat.signedDollars(summary.result)).textStyle(.widePrice).foregroundStyle(Color.textPrimary)
-            .amountLine()
-    }
 }

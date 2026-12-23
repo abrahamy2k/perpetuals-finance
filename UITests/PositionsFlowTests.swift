@@ -76,7 +76,10 @@ final class PositionsFlowTests: XCTestCase {
         keepScreenshot(named: "position-closed-summary")
         app.buttons["closed.done"].tap()
         XCTAssertTrue(app.buttons["positions.row.DOGE"].disappears(within: 5))
-        XCTAssertTrue(app.buttons["positions.closed.DOGE"].appears(within: 5))
+        // History says it once, first.
+        let result = app.descendants(matching: .any)
+            .matching(NSPredicate(format: "label CONTAINS %@ AND label CONTAINS %@", "Closed long", "DOGE")).firstMatch
+        XCTAssertTrue(result.appears(within: 5))
         XCTAssertTrue(app.staticTexts["positions.summary"].label.hasPrefix("2 open"))
         XCTAssertTrue(app.buttons["positions.row.SOL"].waitUntilSettled())
         keepScreenshot(named: "positions-after-close")

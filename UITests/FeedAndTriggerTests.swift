@@ -5,24 +5,20 @@ final class FeedAndTriggerTests: XCTestCase {
     @MainActor
     func testTakeProfitClosesSOL() {
         let app = launch(extra: ["-mark", "SOL=201"])
-        app.buttons["Positions"].tap()
-        let closed = app.buttons["positions.closed.SOL"]
-        XCTAssertTrue(closed.appears(within: 5))
-        XCTAssertFalse(app.buttons["positions.row.SOL"].exists)
-        keepScreenshot(named: "positions-closed-this-session")
-        closed.tap()
+        openWhatEnded(app)
         XCTAssertTrue(app.staticTexts["SOL take profit filled"].appears(within: 5))
         XCTAssertEqual(app.descendants(matching: .any)["ending.figure"].label, "+$34.63, result after fees")
         keepScreenshot(named: "positions-closed-by-take-profit")
+        app.buttons["closed.done"].tap()
+        app.buttons["Positions"].tap()
+        XCTAssertTrue(app.buttons["positions.row.ETH"].appears(within: 5))
+        XCTAssertFalse(app.buttons["positions.row.SOL"].exists)
     }
 
     @MainActor
     func testDOGEIsLiquidated() {
         let app = launch(extra: ["-mark", "DOGE=0.2100"])
-        app.buttons["Positions"].tap()
-        let closed = app.buttons["positions.closed.DOGE"]
-        XCTAssertTrue(closed.appears(within: 5))
-        closed.tap()
+        openWhatEnded(app)
         XCTAssertTrue(app.staticTexts["DOGE long liquidated"].appears(within: 5))
         XCTAssertTrue(element(containing: "$0.2118", in: app).exists)
         XCTAssertFalse(element(containing: "$0.00", in: app).exists)
@@ -78,6 +74,14 @@ final class FeedAndTriggerTests: XCTestCase {
         for _ in 0..<3 { app.buttons["Delete"].tap() }
         for digit in "320" { app.buttons["close.key.\(digit)"].tap() }
         XCTAssertFalse(app.buttons["close.confirm"].isEnabled)
+    }
+
+    /// Home tells what ended while nobody was looking, and leads to it.
+    @MainActor
+    private func openWhatEnded(_ app: XCUIApplication) {
+        let line = app.descendants(matching: .any)["home.awayLine"]
+        XCTAssertTrue(line.appears(within: 5))
+        line.buttons["View"].tap()
     }
 
     @MainActor
