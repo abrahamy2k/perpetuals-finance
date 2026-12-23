@@ -150,6 +150,7 @@ struct MarketRow: View {
         .foregroundStyle(Color.textPrimary)
         .padding(.horizontal, Spacing.s16)
         .frame(minHeight: 64)
+        .contentShape(.rect)
         .accessibilityElement(children: .combine)
     }
 }
