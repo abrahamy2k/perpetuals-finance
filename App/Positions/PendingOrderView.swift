@@ -91,7 +91,8 @@ private struct OrderFigures: View {
 
     private var distance: String {
         guard preview.liquidationPrice > 0 else { return "" }
-        return " \u{00B7} " + NumberFormat.distancePercent(preview.distanceToLiquidation)
+        return " \u{00B7} "
+            + NumberFormat.distancePercent(preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
             + (preview.direction == .long ? " below" : " above")
     }
 

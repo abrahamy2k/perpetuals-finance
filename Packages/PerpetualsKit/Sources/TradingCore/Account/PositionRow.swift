@@ -28,7 +28,8 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         pnlText = NumberFormat.signedDollars(pnl)
         returnText = NumberFormat.signedPercent(snapshot.returnOnMargin)
         isGain = pnl == 0 ? nil : pnl > 0
-        distanceText = NumberFormat.distancePercent(snapshot.risk.distanceToLiquidation)
+        distanceText = NumberFormat.distancePercent(
+            snapshot.risk.distanceToLiquidation, liquidation: snapshot.liquidationPrice)
         liquidationText =
             NumberFormat.liquidationLine(snapshot.liquidationPrice, direction: position.direction)
         priceText =

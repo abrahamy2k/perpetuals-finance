@@ -51,7 +51,7 @@ public struct LeverageReading: Hashable, Sendable {
     public var state: RiskState { assessment.state }
 
     /// `19.5%`, rounded toward danger.
-    public var distanceText: String { NumberFormat.distancePercent(distance) }
+    public var distanceText: String { NumberFormat.distancePercent(distance, liquidation: liquidationPrice) }
 
     /// `Liquidation at $150.55`; nothing for a long at 1X, which has no such price.
     public var liquidationText: String? {

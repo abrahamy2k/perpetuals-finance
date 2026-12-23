@@ -33,7 +33,7 @@ struct PositionReading {
     private init(
         distance: Decimal, liquidation: Decimal, direction: Direction, assessment: RiskAssessment, entryGap: Decimal
     ) {
-        distanceText = NumberFormat.distancePercent(distance)
+        distanceText = NumberFormat.distancePercent(distance, liquidation: liquidation)
         liquidationText = NumberFormat.liquidationLine(liquidation, direction: direction)
         state = assessment.state
         stateWord = assessment.label ?? "Safe"

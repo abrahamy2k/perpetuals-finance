@@ -144,8 +144,10 @@ public enum NumberFormat {
         fraction == 1 ? "100%" : riskPercent(fraction, separators: separators)
     }
 
-    /// The distance to liquidation: `19.5%`, and `100%` for a long that cannot be liquidated.
-    public static func distancePercent(_ fraction: Decimal) -> String { bufferPercent(fraction) }
+    /// The distance to liquidation: `19.5%`, and `100%` only for a long with no liquidation price.
+    public static func distancePercent(_ fraction: Decimal, liquidation: Decimal) -> String {
+        liquidation > 0 ? riskPercent(fraction) : "100%"
+    }
 
     /// A funding rate, four decimals: `0.0041%`, `−0.0041%`.
     public static func fundingPercent(_ fraction: Decimal, separators: Separators = .us) -> String {

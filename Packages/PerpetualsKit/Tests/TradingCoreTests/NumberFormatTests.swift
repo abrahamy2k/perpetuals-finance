@@ -158,4 +158,11 @@ final class NumberFormatTests: XCTestCase {
         XCTAssertEqual(NumberFormat.compactDollars(DemoData.solStats.volume24h), "$5.93B")
         XCTAssertEqual(NumberFormat.fundingPercent(DemoData.solStats.fundingRatePerHour), "0.0041%")
     }
+
+    /// The whole way is written plainly only when there is no liquidation price.
+    func testTheDistanceOfAPositionThatCannotBeLiquidated() {
+        XCTAssertEqual(NumberFormat.distancePercent(1, liquidation: 0), "100%")
+        XCTAssertEqual(NumberFormat.distancePercent(1, liquidation: 374), "100.0%")
+        XCTAssertEqual(NumberFormat.distancePercent(.exact("0.1950"), liquidation: 150), "19.5%")
+    }
 }

@@ -179,7 +179,9 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
 
     public init(_ result: AddMarginResult, reachSafeChosen: Bool) {
         let after = result.after
-        distanceLine = NumberFormat.distancePercent(after.risk.distanceToLiquidation) + " to liquidation"
+        distanceLine =
+            NumberFormat.distancePercent(
+                after.risk.distanceToLiquidation, liquidation: after.liquidationPrice) + " to liquidation"
         stateLine = after.assessment.rowLabel
         liquidationLine = NumberFormat.liquidationLine(after.liquidationPrice, direction: result.position.direction)
         leverageRow =
@@ -208,8 +210,10 @@ public struct AddMarginResultCopy: Hashable, Sendable {
     public let stateRow: String
 
     public init(amount: Decimal, before: PositionSnapshot, after: PositionSnapshot) {
-        beforeFigure = NumberFormat.distancePercent(before.risk.distanceToLiquidation)
-        afterFigure = NumberFormat.distancePercent(after.risk.distanceToLiquidation)
+        beforeFigure = NumberFormat.distancePercent(
+            before.risk.distanceToLiquidation, liquidation: before.liquidationPrice)
+        afterFigure = NumberFormat.distancePercent(
+            after.risk.distanceToLiquidation, liquidation: after.liquidationPrice)
         changeLine = "\(beforeFigure) \u{2192} \(afterFigure) to liquidation"
         headline = TicketCopy.added(
             amount, liquidation: after.liquidationPrice, direction: after.position.direction)

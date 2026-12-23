@@ -25,7 +25,7 @@ struct ChartReferences: Equatable {
         let distance = mark > 0 ? Decimal.settled(abs(mark - liquidation) / mark) : 0
         return "Entry \(NumberFormat.price(entry)). Liquidation "
             + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)), "
-            + "\(NumberFormat.distancePercent(distance)) \(direction == .long ? "below" : "above") the mark."
+            + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above") the mark."
     }
 }
 

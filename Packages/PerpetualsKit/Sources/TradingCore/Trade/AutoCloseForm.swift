@@ -136,7 +136,8 @@ extension TicketCopy {
     public static func riskNotice(_ preview: OrderPreview) -> String? {
         guard preview.assessment.state == .danger else { return preview.assessment.rowLabel }
         let move = preview.direction == .long ? "drop" : "rise"
-        let distance = NumberFormat.distancePercent(preview.distanceToLiquidation)
+        let distance = NumberFormat.distancePercent(
+            preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
         return "Opens in Danger. A \(distance) \(move) liquidates it."
     }
 

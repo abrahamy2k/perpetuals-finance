@@ -9,6 +9,10 @@ struct OrderResultView: View {
 
     private var preview: OrderPreview { outcome.preview }
 
+    private var distance: String {
+        NumberFormat.distancePercent(preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
+    }
+
     var body: some View {
         let base = preview.marketSymbol.replacingOccurrences(of: "-USD", with: "")
         VStack(spacing: 0) {
@@ -44,14 +48,9 @@ struct OrderResultView: View {
                             value: NumberFormat.liquidationPrice(preview.liquidationPrice, direction: preview.direction)
                         )
                         // A label and value row like the rows above it, as on web.
-                        FigureRow(
-                            label: "Distance to liquidation",
-                            value: NumberFormat.distancePercent(preview.distanceToLiquidation)
-                        )
-                        .accessibilityLabel(
-                            "\(NumberFormat.distancePercent(preview.distanceToLiquidation)) to liquidation"
-                        )
-                        .accessibilityIdentifier("result.toLiquidation")
+                        FigureRow(label: "Distance to liquidation", value: distance)
+                            .accessibilityLabel("\(distance) to liquidation")
+                            .accessibilityIdentifier("result.toLiquidation")
                     }
                     .padding(.top, Spacing.s24)
                 }

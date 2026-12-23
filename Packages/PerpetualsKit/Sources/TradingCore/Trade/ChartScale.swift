@@ -41,7 +41,7 @@ public struct ChartScale: Hashable, Sendable {
             inside || liquidation <= 0
             ? nil
             : "Liquidation \(NumberFormat.liquidationPrice(liquidation, direction: direction)) \u{00B7} "
-                + "\(NumberFormat.distancePercent(distance)) \(direction == .long ? "below" : "above")"
+                + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above")"
     }
 
     /// One label height plus 8 pt, as a share of the plot's span: 22 pt of 160, rounded up to a fifth.
@@ -106,7 +106,8 @@ public struct ContextPanelReading: Hashable, Sendable {
         title =
             riskiest.position.marketSymbol.replacingOccurrences(of: "-USD", with: "") + " "
             + riskiest.position.direction.rawValue
-        figure = NumberFormat.distancePercent(riskiest.risk.distanceToLiquidation)
+        figure = NumberFormat.distancePercent(
+            riskiest.risk.distanceToLiquidation, liquidation: riskiest.liquidationPrice)
         state = riskiest.assessment.state
         label = riskiest.assessment.label ?? (riskiest.assessment.state == .safe ? "Safe" : nil)
     }
