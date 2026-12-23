@@ -21,6 +21,7 @@ struct MarketDetailView: View {
                     .foregroundStyle(market.change24h < 0 ? Color.textLoss : Color.textGain)
             }
             .padding(.top, Spacing.s24)
+            PriceChart(market: market)
             Text("Up to \(NumberFormat.leverage(market.maxLeverage)) leverage")
                 .textStyle(.bodyDefault)
                 .foregroundStyle(Color.textSecondary)

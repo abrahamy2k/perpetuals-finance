@@ -40,5 +40,6 @@ struct MarketPickerView: View {
             }
         }
         .presentationDetents([.large])
+        .presentationBackground(Color.bgSheet)
     }
 }

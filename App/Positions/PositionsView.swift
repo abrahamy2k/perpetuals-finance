@@ -95,6 +95,14 @@ struct DistanceMeter: View {
             }
             .frame(height: 4)
             .animation(.smooth, value: fill)
+            HStack {
+                Text("0%")
+                Spacer()
+                Text("20%+")
+            }
+            .textStyle(.captionDefault)
+            .foregroundStyle(Color.textMuted)
+            .accessibilityHidden(true)
         }
     }
 }

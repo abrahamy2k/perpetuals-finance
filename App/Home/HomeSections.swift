@@ -57,13 +57,14 @@ struct MoversRow: View {
     var body: some View {
         HStack(spacing: Spacing.s8) {
             ForEach(movers) { mover in
-                HStack(spacing: Spacing.s8) {
+                HStack(spacing: Spacing.s4) {
                     CoinMark(ticker: mover.ticker, size: 32)
                     VStack(alignment: .leading, spacing: 0) {
                         Text(mover.ticker)
                             .textStyle(.labelTicker)
                             .foregroundStyle(Color.textPrimary)
                             .lineLimit(1)
+                            .minimumScaleFactor(0.75)
                         Text(NumberFormat.signedPercent(mover.change))
                             .textStyle(.captionDefault)
                             .foregroundStyle(mover.change < 0 ? Color.textLoss : Color.textGain)
