@@ -5,6 +5,8 @@ import SwiftUI
 struct PrimaryButtonStyle: ButtonStyle {
     /// Disabled beside a disabled secondary (P2 Add margin and Close): both read the same, hollow (§19.2).
     var hollowWhenDisabled = false
+    /// Told when a finger lands on it and when it lifts or leaves.
+    var pressed: ((Bool) -> Void)?
     @Environment(\.isEnabled) private var isEnabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -12,6 +14,7 @@ struct PrimaryButtonStyle: ButtonStyle {
             HollowDisabledLabel(label: configuration.label)
         } else {
             filled(configuration).givesWay(configuration.isPressed)
+                .onChange(of: configuration.isPressed) { _, isDown in pressed?(isDown) }
         }
     }
 

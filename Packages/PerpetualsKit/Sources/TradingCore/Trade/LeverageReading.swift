@@ -35,6 +35,17 @@ public struct LeverageReading: Hashable, Sendable {
         self.direction = direction
     }
 
+    /// The reading of an order as it stands, whatever the market does meanwhile.
+    public init(_ order: OrderPreview, maximum: Int) {
+        leverage = order.leverage
+        self.maximum = maximum
+        liquidationPrice = order.liquidationPrice
+        distance = order.distanceToLiquidation
+        assessment = order.assessment
+        size = order.size
+        direction = order.direction
+    }
+
     public let direction: Direction
 
     public var state: RiskState { assessment.state }

@@ -11,6 +11,8 @@ struct HoldButton: View {
     let confirmLabel: String
     /// Raised by a press anywhere else on the sheet, which takes the question back.
     let dismissals: Int
+    /// Told when a hold or a question begins and when it ends: the figures stand still meanwhile.
+    let engaged: (Bool) -> Void
     let send: (HeldOrder) -> Void
 
     @State private var button = HoldToSend()
@@ -72,7 +74,11 @@ struct HoldButton: View {
             .onChange(of: due) { _, _ in handle(.tick) }
             .onChange(of: dismissals) { _, _ in handle(.dismissed) }
             .onChange(of: button.phase) { _, phase in show(phase) }
-            .onDisappear { clock?.cancel() }
+            .onChange(of: isHolding || isAsking) { _, isOn in engaged(isOn) }
+            .onDisappear {
+                clock?.cancel()
+                engaged(false)
+            }
     }
 
     private var isHolding: Bool {

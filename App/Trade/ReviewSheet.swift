@@ -34,10 +34,8 @@ struct ReviewSheet: View {
     /// The account the unknown order is handed to, so it outlives this sheet (flows.md §6 v2.5).
     var session: HomeModel?
 
-    @State private var state: OrderFlowState
+    @State private var review: OrderReview
     @State private var answered = false
-    /// Why it was refused here when the answer came: the balance, the limit or an auto close price.
-    @State private var refused: TicketIssue?
     /// The client order ID once the order is unknown and pending in the account.
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
@@ -47,7 +45,7 @@ struct ReviewSheet: View {
     @Environment(\.dynamicTypeSize) private var typeSize
     @Environment(\.pricesStale) private var stale
 
-    private let flow = OrderFlow()
+    private var state: OrderFlowState { review.state }
     private static let answerDelay = Duration.milliseconds(1200)
     private static let lookupDelay = Duration.seconds(3)
 
@@ -70,7 +68,7 @@ struct ReviewSheet: View {
         self.answer = answer
         self.completed = completed
         self.close = close
-        _state = State(initialValue: .reviewing(preview))
+        _review = State(initialValue: OrderReview(preview))
     }
 
     private var shown: OrderPreview? {
@@ -110,21 +108,13 @@ struct ReviewSheet: View {
                     if case .submitting(let preview, _) = state { session?.finish(.open(preview), answer: venueAnswer) }
                 }
                 .onChange(of: current) { _, new in
-                    if let new { state = flow.reduce(state, .priceUpdated(new)) }
-                }
-                // The price may have moved while the answer was on its way: a second try is on the figures of now.
-                .onChange(of: stepKey) { _, _ in
-                    if let current { state = flow.reduce(state, .priceUpdated(current)) }
+                    if let new { review.priceUpdated(new) }
                 }
         }
     }
 
     private func content(_ preview: OrderPreview) -> some View {
         let isLimit: Bool = if case .limit = preview.kind { true } else { false }
-        let reading = LeverageReading(
-            market: market, direction: preview.direction, kind: preview.kind, leverage: preview.leverage,
-            margin: preview.margin, rules: rules
-        )
         return VStack(spacing: Spacing.s16) {
             SheetHeader(title: "Review order", canClose: !isSubmitting, close: close)
             ScrollIfNeeded(enabled: typeSize.isAccessibilitySize) {
@@ -139,7 +129,7 @@ struct ReviewSheet: View {
                             value: NumberFormat.price(preview.entryPrice)
                         )
                     }
-                    ReviewDistanceCard(reading: reading)
+                    ReviewDistanceCard(reading: LeverageReading(preview, maximum: market.maxLeverage))
                     ReviewAutoCloseRows(autoClose: preview.autoClose)
                     if let note {
                         Text(note)
@@ -179,18 +169,18 @@ struct ReviewSheet: View {
         }
         if isHeld(preview) {
             HoldButton(
-                order: stale || blocked != nil ? nil : preview,
+                order: stale || blocked != nil || !review.canAct ? nil : preview,
                 label: TicketCopy.holdButton(preview, again: wasNotPlaced),
                 confirmLabel: TicketCopy.confirmButton(preview), dismissals: pressesElsewhere,
-                send: { state = flow.reduce(state, .held($0)) })
+                engaged: engaged, send: { review.send($0) })
         } else {
-            Button(action: Haptics.acting(primaryAction)) {
+            Button(action: Haptics.acting { review.act() }) {
                 HStack(spacing: Spacing.s8) {
                     if isBusy { ProgressView().tint(Color.textPrimary) }
                     Text(buttonTitle(preview))
                 }
             }
-            .buttonStyle(PrimaryButtonStyle())
+            .buttonStyle(PrimaryButtonStyle(pressed: engaged))
             .disabled((stale && !isBusy) || blocked != nil)
             .allowsHitTesting(!isBusy)
             .accessibilityIdentifier("review.confirm")
@@ -242,11 +232,11 @@ struct ReviewSheet: View {
                 + "Your liquidation price is now "
                 + "\(NumberFormat.liquidationPrice(current.liquidationPrice, direction: current.direction))."
         case .rejected where refusedForLimit:
-            refused.flatMap(TicketCopy.limitNotPlaced)
-        case .rejected where refused != nil || pendingID != nil:
+            refusedIssue.flatMap(TicketCopy.limitNotPlaced)
+        case .rejected where refusedIssue != nil || pendingID != nil:
             "Not placed. Nothing was charged."
         case .rejected:
-            "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5% before it filled."
+            "Not placed. Nothing was charged. \(market.baseAsset) moved more than 0.5%."
         case .notSent:
             "Order not sent. Nothing was charged. Check your connection."
         case .unknown:
@@ -271,12 +261,9 @@ struct ReviewSheet: View {
         }
     }
 
-    private func primaryAction() {
-        switch state {
-        case .priceMoved: state = flow.reduce(state, .acceptNewPrice)
-        case .rejected, .notSent: state = flow.reduce(state, .retry)
-        default: state = flow.reduce(state, .confirm)
-        }
+    /// A press on the button, a hold, or a question and its answer. Its end is heard after what it did.
+    private func engaged(_ isDown: Bool) {
+        if isDown { review.pressBegan() } else { Task { review.pressEnded() } }
     }
 
     /// One timer per step: the answer after submitting, the lookup after an unknown outcome.
@@ -293,19 +280,17 @@ struct ReviewSheet: View {
         case .submitting(let preview, _):
             try? await Task.sleep(for: Self.answerDelay)
             guard !Task.isCancelled else { return }
-            // The price and the balance as they are now.
             let venue = venueAnswer
-            refused = issue(preview)
-            // A limit that was right when it was sent and gets no answer is on its way as it was sent.
-            if refusedForLimit, venue == .unknown { refused = nil }
-            let next: OrderAnswer = refused == nil ? venue : .rejected
             answered = true
-            state = flow.reduce(state, Self.event(for: next))
+            // The price and the balance as they are now. This view's own market is the one of when the order was sent.
+            review.answered(
+                Self.reviewed(venue), marketPrice: price(of: preview), available: available(for: preview),
+                ticker: market.baseAsset, rules: rules)
         case .unknown, .stillChecking:
             guard let session, let preview = shown else {
                 try? await Task.sleep(for: Self.lookupDelay)
                 guard !Task.isCancelled else { return }
-                state = flow.reduce(state, .found)
+                review.resolved(.filled)
                 break
             }
             await follow(session, preview)
@@ -315,16 +300,28 @@ struct ReviewSheet: View {
         if case .completed(let outcome) = state { completed(outcome) }
     }
 
-    /// Why the order may not be sent now, by the price and the balance of now. This view's own market is the one of
-    /// when the order was sent.
+    private func price(of preview: OrderPreview) -> Decimal {
+        session?.market(symbol: preview.marketSymbol)?.markPrice ?? market.price
+    }
+
+    private func available(for preview: OrderPreview) -> Decimal {
+        session?.account.available ?? preview.margin + preview.fee.cents
+    }
+
+    /// Why the order may not be sent now, by the price and the balance of now.
     private func issue(_ preview: OrderPreview) -> TicketIssue? {
         TicketValidator.reviewIssue(
-            preview, marketPrice: session?.market(symbol: preview.marketSymbol)?.markPrice ?? market.price,
-            available: session?.account.available ?? preview.margin + preview.fee.cents, ticker: market.baseAsset)
+            preview, marketPrice: price(of: preview), available: available(for: preview), ticker: market.baseAsset)
+    }
+
+    /// The issue it was refused for when the answer came, if it was for one.
+    private var refusedIssue: TicketIssue? {
+        if case .issue(let issue)? = review.refusal { return issue }
+        return nil
     }
 
     private var refusedForLimit: Bool {
-        if case .limitWrongSide? = refused { return true }
+        if case .limitWrongSide? = refusedIssue { return true }
         return false
     }
 
@@ -334,12 +331,12 @@ struct ReviewSheet: View {
     /// A second try always fills, in the demo.
     private var venueAnswer: OrderAnswer { answered ? .filled : answer }
 
-    private static func event(for answer: OrderAnswer) -> OrderFlowEvent {
+    private static func reviewed(_ answer: OrderAnswer) -> OrderReview.Answer {
         switch answer {
         case .filled: .filled
         case .rejected: .rejected
         case .notSent: .notSent
-        case .unknown: .timedOut
+        case .unknown: .none
         }
     }
 
@@ -352,15 +349,11 @@ struct ReviewSheet: View {
         while !Task.isCancelled {
             if let resolution = session.resolutions[id] {
                 session.watching.remove(id)
-                switch resolution.outcome {
-                case .filled: state = .completed(.openedAfterDelay(preview))
-                case .rejected: state = .rejected(preview)
-                case .notSent: state = .notSent(preview)
-                }
+                review.resolved(resolution.outcome)
                 return
             }
             if session.account.pending.first(where: { $0.id == id })?.stillChecking == true {
-                state = .stillChecking(preview)
+                review.stillUnanswered()
             }
             try? await Task.sleep(for: .milliseconds(300))
         }

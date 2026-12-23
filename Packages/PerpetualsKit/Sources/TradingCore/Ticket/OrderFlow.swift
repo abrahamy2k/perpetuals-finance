@@ -112,6 +112,27 @@ public struct OrderFlow: Hashable, Sendable {
         return move >= priceMovedThreshold || reviewed.assessment.state != current.assessment.state
     }
 
+    /// Whether a price that came during a press ends it: it moves by the threshold, it changes the state, or it would
+    /// change the button.
+    func endsPress(on state: OrderFlowState, _ current: OrderPreview) -> Bool {
+        switch state {
+        case .reviewing(let shown), .rejected(let shown), .notSent(let shown):
+            hasPriceMoved(from: shown, to: current)
+        case .priceMoved(let reviewed, let shown):
+            !hasPriceMoved(from: reviewed, to: current) || hasPriceMoved(from: shown, to: current)
+        case .editing, .submitting, .completed, .unknown, .stillChecking:
+            false
+        }
+    }
+
+    /// Whether the price has gone against the person by more than an order accepts. Exactly the tolerance opens.
+    public func isPastTolerance(_ accepted: OrderPreview, marketPrice: Decimal) -> Bool {
+        let limit = Decimal.settled(
+            TradingMath.slippageLimit(
+                direction: accepted.direction, acceptedPrice: accepted.entryPrice, tolerance: slippageTolerance))
+        return accepted.direction == .long ? marketPrice > limit : marketPrice < limit
+    }
+
     private func reduceReviewing(_ preview: OrderPreview, _ event: OrderFlowEvent) -> OrderFlowState? {
         switch event {
         case .priceUpdated(let current):
@@ -166,9 +187,7 @@ public struct OrderFlow: Hashable, Sendable {
     ) -> OrderFlowState? {
         switch event {
         case .priceUpdated(let current):
-            // Nothing is on its way: a second try is on the figures of now, and the sheet shows them first.
-            let changesDanger = isDanger(preview) != isDanger(current)
-            guard changesDanger || hasPriceMoved(from: preview, to: current) else { return nil }
+            // Nothing is on its way: a second try is on the figures of now, so they follow every price.
             if case .notSent = state { return .notSent(current) }
             return .rejected(current)
         case .retry: return isDanger(preview) ? nil : submit(preview)

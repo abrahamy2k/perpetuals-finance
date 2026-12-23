@@ -148,7 +148,7 @@ final class HoldToSendTests: XCTestCase {
     }
 
     /// After it was not placed the price goes on: a second try is sent on the figures of now, and a hold that began on
-    /// the old ones is not. A move under 0.50% changes nothing, as while reviewing.
+    /// the old ones is not. The figures follow every price, also under 0.50%.
     func testASecondTryFollowsThePrice() throws {
         let flow = OrderFlow()
         let order = preview()
@@ -158,7 +158,8 @@ final class HoldToSendTests: XCTestCase {
         _ = button.handle(.pressed, order: order, at: 0)
         let held = try XCTUnwrap(button.handle(.tick, order: order, at: 700))
         for state in [OrderFlowState.rejected(order), .notSent(order)] {
-            XCTAssertEqual(flow.reduce(state, .priceUpdated(near)), state)
+            let shown: OrderFlowState = state == .rejected(order) ? .rejected(near) : .notSent(near)
+            XCTAssertEqual(flow.reduce(state, .priceUpdated(near)), shown)
             let now = flow.reduce(state, .priceUpdated(moved))
             XCTAssertTrue(now.nothingCharged)
             XCTAssertEqual(flow.reduce(now, .held(held)), now, "Held on the old figures")

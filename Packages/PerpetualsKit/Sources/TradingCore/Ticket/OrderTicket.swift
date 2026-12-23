@@ -115,9 +115,20 @@ public struct OrderPreview: Hashable, Sendable {
 
     /// - Parameter amount: the typed amount, read as margin or size by the ticket's `amountMode`.
     public init(ticket: OrderTicket, amount: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
-        let entryPrice = ticket.referencePrice
         let (margin, size) = ticket.marginAndSize(for: amount)
-        let direction = ticket.direction
+        let order = Order(
+            marketSymbol: ticket.market.symbol, direction: ticket.direction, kind: ticket.kind, margin: margin,
+            size: size, leverage: ticket.leverage, autoClose: ticket.autoClose)
+        self.init(order: order, entryPrice: ticket.referencePrice, rules: rules, riskRule: riskRule)
+    }
+
+    /// The same order opened at another price: margin and size hold, and what depends on the entry follows it.
+    public func opened(at price: Decimal, rules: TradingRules) -> OrderPreview {
+        OrderPreview(order: order, entryPrice: price, rules: rules)
+    }
+
+    private init(order: Order, entryPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard) {
+        let (direction, margin, size) = (order.direction, order.margin, order.size)
         let liquidationPrice = rules.liquidationPrice(
             direction: direction, entryPrice: entryPrice, margin: margin, size: size
         )
@@ -141,11 +152,11 @@ public struct OrderPreview: Hashable, Sendable {
             }
         }
 
-        self.marketSymbol = ticket.market.symbol
+        self.marketSymbol = order.marketSymbol
         self.direction = direction
-        self.kind = ticket.kind
+        self.kind = order.kind
         self.margin = margin
-        self.leverage = ticket.leverage
+        self.leverage = order.leverage
         self.size = size
         self.quantity = TradingMath.quantity(size: size, price: entryPrice)
         self.entryPrice = entryPrice
@@ -154,9 +165,9 @@ public struct OrderPreview: Hashable, Sendable {
         self.assessment = assessment
         self.highLeverageNotice = assessment.state != .safe
         self.fee = TradingMath.fee(notional: size, rate: rules.feeRate)
-        self.autoClose = ticket.autoClose
-        self.takeProfitResult = result(at: ticket.autoClose.takeProfit)
-        self.stopLossResult = result(at: ticket.autoClose.stopLoss)
+        self.autoClose = order.autoClose
+        self.takeProfitResult = result(at: order.autoClose.takeProfit)
+        self.stopLossResult = result(at: order.autoClose.stopLoss)
     }
 
     public var order: Order {
