@@ -105,10 +105,13 @@ public struct PositionSnapshot: Hashable, Sendable {
 
     /// Estimated result of closing part or all of the position at the current mark price.
     ///
+    /// The margin that is closed is whole cents, at least one, and the rest of the estimate uses the share that margin
+    /// really is: the margin left is whole cents too, and the liquidation price does not move.
+    ///
     /// - Parameter share: fraction of the position to close, from 0 to 1. Values outside are clamped.
-    public func closeEstimate(share: Decimal, rules: TradingRules) -> CloseEstimate {
-        let share = min(max(share, 0), 1)
-        let keep = 1 - share
+    public func closeEstimate(share asked: Decimal, rules: TradingRules) -> CloseEstimate {
+        let closed = CloseEstimate.closedMargin(of: position.margin, share: asked)
+        let share = position.margin > 0 ? closed / position.margin : 0
         let gross = unrealisedPnL * share
         // The closed notional from the size, multiplying before dividing so exact results stay exact:
         // S × c × K ÷ P equals Q × c × K without the repeating quantity (an open and a close at one price pay
@@ -121,9 +124,10 @@ public struct PositionSnapshot: Hashable, Sendable {
             grossPnL: gross,
             fee: fee,
             netPnL: net,
-            returnedToAvailable: position.margin * share + net,
+            returnedToAvailable: closed + net,
             remaining: CloseEstimate.Remaining(
-                margin: position.margin * keep, size: position.size * keep, quantity: quantity * keep
+                margin: position.margin - closed, size: position.size - position.size * share,
+                quantity: quantity - quantity * share
             ),
             liquidationPrice: liquidationPrice,
             openFee: TradingMath.fee(notional: position.size * share, rate: rules.feeRate)
@@ -150,7 +154,16 @@ public struct CloseEstimate: Hashable, Sendable {
     /// What a close puts back in available, each leg in cents (flows.md §7 v2.6 cash ledger): the closed margin,
     /// plus the gross result, minus the close fee. `+$134.77` for XRP ($100.00 + $35.29 − $0.52).
     public var cashBack: Decimal {
-        (returnedToAvailable - netPnL).cents + grossPnL.cents - fee.cents
+        closedMargin + grossPnL.cents - fee.cents
+    }
+
+    /// The margin that is closed, in whole cents.
+    public var closedMargin: Decimal { (returnedToAvailable - netPnL).cents }
+
+    /// A share of a margin in whole cents: at least one, and never more than all of it.
+    static func closedMargin(of margin: Decimal, share: Decimal) -> Decimal {
+        if share >= 1 { return margin }
+        return share > 0 ? min(max((margin * share).cents, .exact("0.01")), margin) : 0
     }
 
     /// The one result after fees of a close (flows.md §7 v2.6): gross − close fee − the open fee of the closed
@@ -214,6 +227,6 @@ public struct CloseEstimate: Hashable, Sendable {
 
     /// A partial close must leave at least the minimum margin; closing everything is always allowed.
     public static func canClose(margin: Decimal, share: Decimal, rules: TradingRules) -> Bool {
-        share >= 1 || margin * (1 - share) >= rules.minimumMargin
+        share >= 1 || margin - closedMargin(of: margin, share: share) >= rules.minimumMargin
     }
 }

@@ -64,7 +64,9 @@ public struct OrderTicket: Hashable, Sendable {
     public func marginAndSize(for amount: Decimal) -> (margin: Decimal, size: Decimal) {
         switch amountMode {
         case .margin: (amount, TradingMath.size(margin: amount, leverage: leverage))
-        case .size: (TradingMath.marginForSize(amount, leverage: leverage), amount)
+        case .size:
+            // Money in the account is whole cents. The size stays as typed, so the margin is rounded up to cover it.
+            (TradingMath.marginForSize(amount, leverage: leverage).rounded(scale: 2, toward: .up), amount)
         }
     }
 

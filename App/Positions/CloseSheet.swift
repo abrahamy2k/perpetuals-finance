@@ -89,7 +89,8 @@ struct CloseSheet: View {
                 VStack(spacing: Spacing.s16) {
                     VStack(spacing: Spacing.s4) {
                         Text(
-                            chip == nil && !typed.isEmpty ? typed.display : NumberFormat.dollars(position.size * share)
+                            chip == nil && !typed.isEmpty
+                                ? typed.display : NumberFormat.dollars(position.size - estimate.remaining.size)
                         )
                         .textStyle(.wideBalance)
                         .foregroundStyle(Color.textPrimary)

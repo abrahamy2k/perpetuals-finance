@@ -244,7 +244,7 @@ public struct DemoAccount: Hashable, Sendable {
         }
         record(
             .closed(
-                direction: position.direction, leverage: position.leverage, margin: position.margin * estimate.share,
+                direction: position.direction, leverage: position.leverage, margin: estimate.closedMargin,
                 entryPrice: position.entryPrice, exitPrice: markPrice
             ),
             symbol: position.marketSymbol,
