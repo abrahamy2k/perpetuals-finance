@@ -27,6 +27,8 @@ struct LaunchConfiguration {
     /// `-late-liquidation DOGE`: the position in this market is found liquidated when delayed prices return, 5 s in or
     /// `-fixture-after N` seconds in.
     var lateLiquidation: String?
+    /// `-late-liquidation-after N`: at its own time, when another fixture plays too.
+    var lateLiquidationAfter: Int?
 
     /// Scripted Home state. Set means prices hold still, so the state stays exactly as designed.
     var scenario: HomeOverview.Scenario?
@@ -140,6 +142,7 @@ struct LaunchConfiguration {
         if let choice = value("-prices").flatMap({ Prices(rawValue: $0) }) { prices = choice }
         chartStatus = ["loading": MarketChart.Status.loading, "failed": .failed][value("-chart") ?? ""]
         lateLiquidation = value("-late-liquidation")
+        lateLiquidationAfter = value("-late-liquidation-after").flatMap { Int($0) }.map { min(max($0, 2), 120) }
     }
 
     /// The pending write fixtures.

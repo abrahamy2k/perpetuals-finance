@@ -130,6 +130,9 @@ final class PositionsFlowTests: XCTestCase {
         app.buttons["result.done"].tap()
         let cancel = app.buttons["positions.order.cancel"]
         XCTAssertTrue(cancel.waitForExistence(timeout: 5))
+        XCTAssertTrue(cancel.waitUntilSettled())
+        // Positions opens at its orders: it is on screen, not only in the list.
+        XCTAssertTrue(cancel.isHittable)
         keepScreenshot(named: "positions-with-orders")
         // Its row opens it, on the screen of an order being checked, and Back returns to the list.
         app.buttons["positions.order"].tap()

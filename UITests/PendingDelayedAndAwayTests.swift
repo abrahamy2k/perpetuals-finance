@@ -84,6 +84,41 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         XCTAssertTrue(app.buttons["position.close"].waitForExistence(timeout: 5))
     }
 
+    /// An order's screen is open, an event opens another position over it, and then the limit fills: only the order's
+    /// screen goes, never the position being read.
+    @MainActor
+    func testAnOrderThatEndsTakesOnlyItsOwnScreen() {
+        let app = launch([
+            "-late-liquidation", "DOGE", "-late-liquidation-after", "45", "-fixture-move", "SOL=179.50",
+            "-fixture-after", "75",
+        ])
+        app.buttons["home.action.trade"].tap()
+        XCTAssertTrue(app.buttons["picker.market.SOL"].waitForExistence(timeout: 5))
+        app.buttons["picker.market.SOL"].tap()
+        app.buttons["ticket.kind.Limit"].tap()
+        for digit in "180" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.amount"].tap()
+        for digit in "70" { app.buttons[String(digit)].tap() }
+        app.buttons["ticket.review"].tap()
+        app.buttons["review.confirm"].tap()
+        XCTAssertTrue(app.buttons["result.done"].waitForExistence(timeout: 10))
+        app.buttons["result.done"].tap()
+        XCTAssertTrue(app.buttons["positions.order"].waitForExistence(timeout: 5))
+        app.buttons["positions.order"].tap()
+        XCTAssertTrue(app.buttons["order.cancel"].waitForExistence(timeout: 5))
+        let banner = app.buttons["banner.event"]
+        XCTAssertTrue(banner.waitForExistence(timeout: 50))
+        banner.tap()
+        let ending = app.descendants(matching: .any)["position.closed"]
+        XCTAssertTrue(ending.waitForExistence(timeout: 5))
+        // The limit fills under it.
+        XCTAssertTrue(banner.waitForExistence(timeout: 60))
+        XCTAssertEqual(banner.label, "SOL limit long filled at $180.00.")
+        XCTAssertTrue(ending.exists)
+        app.buttons["closed.done"].tap()
+        XCTAssertTrue(app.buttons["dock.trade"].waitForExistence(timeout: 5))
+    }
+
     /// The app was closed while DOGE was liquidated: Home opens on While you were away with the sentence.
     @MainActor
     func testWhileYouWereAwayCard() {

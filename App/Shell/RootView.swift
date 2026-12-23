@@ -40,6 +40,7 @@ struct RootView: View {
                 }
             }
             .task { await playFixtures() }
+            .task { await playLateLiquidation() }
     }
 
     private var screens: some View {
@@ -258,7 +259,8 @@ struct RootView: View {
                 )
             }
         case .order(let id):
-            RestingOrderView(model: model, orderID: id, back: { path.removeLast() })
+            // By name: it leaves by itself when the order ends, and another screen may lie over it by then.
+            RestingOrderView(model: model, orderID: id, back: { path.removeAll { $0 == .order(id) } })
         case .pending(let id):
             PendingOrderView(model: model, pendingID: id, back: { path.removeLast() })
         case .position(let id):

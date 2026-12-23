@@ -35,7 +35,10 @@ struct PositionsView: View {
                     guard shows else { return }
                     model.showsOrders = false
                     // Once the list is laid out, so the orders have a place to scroll to.
-                    Task { reader.scrollTo(Self.ordersID, anchor: .top) }
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(32))
+                        reader.scrollTo(Self.ordersID, anchor: .top)
+                    }
                 }
                 .task(id: isOnTop && model.ending != nil) { if isOnTop { await letGo() } }
         }
