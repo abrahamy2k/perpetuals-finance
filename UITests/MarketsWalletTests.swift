@@ -1,6 +1,6 @@
 import XCTest
 
-/// Markets with its filters, the Wallet, and Add funds from the Wallet and from the ticket (flow H).
+/// Markets with its filters, the Wallet, and Add funds from the Wallet and from the ticket.
 final class MarketsWalletTests: XCTestCase {
     @MainActor
     func testMarketsFiltersAndEmpty() {

@@ -1,12 +1,12 @@
 #!/bin/sh
 # Everything on a Mac, the same steps as the CI macOS job, for when GitHub Actions cannot run.
-# Needs Xcode 26.6 (iOS 26 SDK) and XcodeGen 2.49.1 on the PATH. Writes everything to ./delta-round/.
+# Needs Xcode 26.6 (iOS 26 SDK) and XcodeGen 2.49.1 on the PATH. Writes everything to ./mac-checks/.
 #
-#   scripts/mac-delta-round.sh            build, every test, the accessibility audit, the captures
-#   scripts/mac-delta-round.sh audit      the accessibility audit tests only
+#   scripts/mac-checks.sh            build, every test, the accessibility audit, the captures
+#   scripts/mac-checks.sh audit      the accessibility audit tests only
 set -eu
 cd "$(dirname "$0")/.."
-OUT="$PWD/delta-round"
+OUT="$PWD/mac-checks"
 PACKAGE_PATH="Packages/PerpetualsKit"
 rm -rf "$OUT"
 mkdir -p "$OUT/captures"

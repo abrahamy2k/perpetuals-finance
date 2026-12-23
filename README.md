@@ -28,6 +28,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 | `-live-start waiting` or `failed` | The splash while live prices are asked for, and after they did not answer, with no request made |
 | `-chart loading` or `failed` | Every chart in that state |
 | `-late-liquidation DOGE` | The position in that market is found liquidated when delayed prices return, after `-fixture-after` seconds |
+| `-late-liquidation-after N` | The same at its own time, when another fixture plays too |
 | `-home-state standard`, `danger` or `zeroBalance` | Home in that state, prices held still |
 | `-send-outcome sent`, `notSent`, `rejected` or `unknown` | The outcome the demo send produces |
 | `-order-answer filled`, `rejected`, `notSent` or `unknown` | How the simulated venue answers the next order (a retry fills) |
@@ -51,7 +52,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 
 * **On every push, on Linux:** `TradingCore` and its 408 tests. Every one of the 708 shared test vectors is asserted, and the coverage test fails if a case is skipped or compares nothing. Also SwiftLint and swift-format in strict mode, the hashes of the vectors and the coin marks.
 * **On macOS, by hand:** the app build, the package tests and the UI tests on the iPhone 17 Pro Simulator, with a screenshot of each state. For this version that is still to come:
-  * **The UI tests of this version have not run yet.** There are 123 of them, and five more that only record films.
+  * **The UI tests of this version have not run yet.** There are 125 of them, and five more that only record films.
   * The last commit that compiled on macOS, app and tests, is `eaca3bf`. What came after it has only been checked on Linux, where the app itself does not compile.
   * The last green run of everything was on `637bd0f`, the version in `main`, with 82 UI tests.
 * **Not verified on a device:** haptics, Liquid Glass on hardware, VoiceOver and performance.
@@ -107,7 +108,7 @@ Any of these launch arguments starts a scripted visit for previews, UI tests and
 ├── scripts/sync-vectors.sh       Refreshes or checks the vectors and fixtures copies
 ├── scripts/check-danger-colour.sh  Checks that Danger has one colour
 ├── scripts/check-ui-tests-offline.sh  Checks that no UI test can use the network
-├── scripts/mac-delta-round.sh    The CI macOS job, on your own Mac
+├── scripts/mac-checks.sh    The CI macOS job, on your own Mac
 ├── scripts/record-films.sh       Records the films of the app, one UI test per shot
 ├── scripts/check-coin-assets.sh  Checks the catalog's coin marks against Resources/CoinIcons
 ├── .github/workflows/ci.yml
@@ -163,13 +164,13 @@ The workflow has three jobs. The first two run on every push and pull request. T
 
 ## Running everything on a Mac
 
-`scripts/mac-delta-round.sh` runs the same steps as the CI macOS job, on Xcode 26.6 with XcodeGen 2.49.1, and writes
-everything to `delta-round/`:
+`scripts/mac-checks.sh` runs the same steps as the CI macOS job, on Xcode 26.6 with XcodeGen 2.49.1, and writes
+everything to `mac-checks/`:
 
 ```sh
 brew install xcodegen swiftlint     # once; check xcodegen --version reads 2.49.1
-scripts/mac-delta-round.sh          # checks, project, core tests, build, unit and UI tests, audit, captures
-scripts/mac-delta-round.sh audit    # the accessibility audit only (AccessibilityAuditTests)
+scripts/mac-checks.sh          # checks, project, core tests, build, unit and UI tests, audit, captures
+scripts/mac-checks.sh audit    # the accessibility audit only (AccessibilityAuditTests)
 ```
 
 What it does, in order:
@@ -180,7 +181,7 @@ What it does, in order:
    bar to 9:41 with full bars.
 4. `xcodebuild build`, then `xcodebuild test` with a result bundle: the unit tests, every UI test and the system
    accessibility audit (`AccessibilityAuditTests.testAuditEveryMainScreen` and `testVoiceOverOrderOnHome`).
-5. Exports every kept screenshot from the result bundle to `delta-round/captures/` and lists them in
+5. Exports every kept screenshot from the result bundle to `mac-checks/captures/` and lists them in
    `captures.txt`.
 
 The same commands by hand:
@@ -191,15 +192,15 @@ swift test --package-path Packages/PerpetualsKit --parallel
 xcodebuild build -project Perpetuals.xcodeproj -scheme Perpetuals \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' CODE_SIGNING_ALLOWED=NO
 xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
-  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -resultBundlePath delta-round/Tests.xcresult \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro' -resultBundlePath mac-checks/Tests.xcresult \
   CODE_SIGNING_ALLOWED=NO
 xcodebuild test -project Perpetuals.xcodeproj -scheme Perpetuals \
   -destination 'platform=iOS Simulator,name=iPhone 17 Pro' \
   -only-testing:PerpetualsUITests/AccessibilityAuditTests CODE_SIGNING_ALLOWED=NO
-xcrun xcresulttool export attachments --path delta-round/Tests.xcresult --output-path delta-round/captures
+xcrun xcresulttool export attachments --path mac-checks/Tests.xcresult --output-path mac-checks/captures
 ```
 
-The captures the UI tests keep (176): `autoclose-at-liquidation`, `autoclose-ax5`, `autoclose-danger`, `autoclose-lines`, `autoclose-short-nothing-set`, `autoclose-typing`, `chart-ax5`, `chart-failed`, `chart-loading`, `chart-market-1d`, `chart-market-1h`, `chart-position-1h`, `chart-reading-ax5`, `chart-reading-market`, `chart-reading-position`, `chart-stale`, `home-after-splash-reduce-motion`, `home-away-ax5`, `home-away-liquidated`, `home-caution-ax5`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-delayed-ax5`, `home-example-prices`, `home-movers-banner`, `home-nothing-available`, `home-reward-paid`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `market-detail-example-prices`, `market-detail-open-position`, `market-detail-pengu`, `market-detail-scrolled`, `markets-1-list`, `markets-detail-stale`, `markets-example-prices`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `markets-pengu`, `markets-row-under-title`, `markets-scrolled`, `nav-home-to-position-back`, `opened-ax5`, `opened-caution`, `opened-danger`, `opened-done-positions`, `opened-reduce-motion`, `opened-view-position`, `position-add-margin-above-size`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-add-margin-needs-funds`, `position-add-margin-safe-added`, `position-closed-part-banner`, `position-closed-summary`, `position-detail-ax5`, `position-detail-scrolled`, `position-liquidated-while-delayed`, `position-margin-ended-first`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-after-close`, `positions-ax5`, `positions-cancel-dialog`, `positions-card-in-band`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-danger-card`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-empty`, `positions-history-ax5`, `positions-limit-filled`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-order-detail`, `positions-pending-order`, `positions-reward-history`, `positions-row-short-label`, `positions-scrolled`, `positions-stale`, `positions-with-orders`, `review-danger`, `review-danger-confirm`, `review-liquidation-over`, `review-liquidation-over-ax5`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-amount-above-available`, `send-amount-ax5`, `send-amount-max`, `send-event-over-the-sheet`, `send-liquidation-over`, `send-nothing-available`, `send-result-rejected`, `send-result-unknown`, `send-review-ax5`, `send-sent-after-fill`, `splash`, `splash-failed`, `splash-failed-ax5`, `splash-slow`, `stale-add-margin`, `stale-auto-close`, `stale-close`, `stale-review`, `title-markets`, `title-positions`, `title-wallet`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-ax5`, `trade-review-price-moved`, `trade-review-rejected`, `trade-review-take-profit-passed`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-ax5`, `trade-ticket-fee-above-available`, `trade-ticket-limit`, `trade-ticket-limit-wrong-side`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-activity-ax5`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-ax5`, `wallet-hidden`, `wallet-pending-add-funds`, `wallet-reserved-for-orders`, `wallet-reward-paid`, `wallet-scrolled`.
+The captures the UI tests keep (178): `autoclose-at-liquidation`, `autoclose-ax5`, `autoclose-danger`, `autoclose-lines`, `autoclose-short-nothing-set`, `autoclose-typing`, `chart-ax5`, `chart-failed`, `chart-loading`, `chart-market-1d`, `chart-market-1h`, `chart-position-1h`, `chart-reading-ax5`, `chart-reading-market`, `chart-reading-position`, `chart-stale`, `home-after-splash-reduce-motion`, `home-away-ax5`, `home-away-liquidated`, `home-caution-ax5`, `home-caution-line`, `home-danger`, `home-danger-ax5`, `home-danger-ax5-scrolled`, `home-default`, `home-default-increase-contrast`, `home-default-markets`, `home-default-reduce-transparency`, `home-delayed-ax5`, `home-example-prices`, `home-movers-banner`, `home-nothing-available`, `home-reward-paid`, `home-stale`, `home-while-away-ended`, `home-zero-balance`, `market-detail-example-prices`, `market-detail-open-position`, `market-detail-pengu`, `market-detail-scrolled`, `markets-1-list`, `markets-detail-stale`, `markets-example-prices`, `markets-feed-error`, `markets-filtered-empty`, `markets-gainers`, `markets-pengu`, `markets-row-under-title`, `markets-scrolled`, `nav-home-to-position-back`, `opened-ax5`, `opened-caution`, `opened-danger`, `opened-done-positions`, `opened-reduce-motion`, `opened-view-position`, `position-add-margin-above-size`, `position-add-margin-added`, `position-add-margin-danger-chips`, `position-add-margin-leave-danger`, `position-add-margin-needs-funds`, `position-add-margin-safe-added`, `position-closed-part-banner`, `position-closed-summary`, `position-detail-ax5`, `position-detail-scrolled`, `position-liquidated-while-delayed`, `position-margin-ended-first`, `positions-1-list`, `positions-2-detail-sol`, `positions-3-close-50`, `positions-add-margin-50`, `positions-add-margin-added-result`, `positions-add-margin-reach-safe`, `positions-add-margin-rejected`, `positions-after-close`, `positions-ax5`, `positions-cancel-dialog`, `positions-card-in-band`, `positions-close-back-to-available`, `positions-close-typed`, `positions-close-unknown`, `positions-closed-by-take-profit`, `positions-closed-this-session`, `positions-danger-card`, `positions-detail-caution-label`, `positions-detail-doge-caution`, `positions-detail-new-eth-short`, `positions-detail-stale`, `positions-empty`, `positions-history-ax5`, `positions-limit-filled`, `positions-liquidated`, `positions-order-cancelled-banner`, `positions-order-detail`, `positions-pending-order`, `positions-reward-history`, `positions-row-short-label`, `positions-scrolled`, `positions-stale`, `positions-with-orders`, `review-danger`, `review-danger-confirm`, `review-liquidation-over`, `review-liquidation-over-ax5`, `review-opened-grain`, `send-1-amount`, `send-2-address-empty`, `send-3-address-invalid`, `send-4-address-valid`, `send-5-review`, `send-6-sent`, `send-7-home-after`, `send-address-xxxl`, `send-amount-above-available`, `send-amount-ax5`, `send-amount-max`, `send-event-over-the-sheet`, `send-liquidation-over`, `send-nothing-available`, `send-result-rejected`, `send-result-unknown`, `send-review-ax5`, `send-review-xxxl`, `send-sent-after-fill`, `splash`, `splash-failed`, `splash-failed-ax5`, `splash-slow`, `stale-add-margin`, `stale-auto-close`, `stale-close`, `stale-review`, `title-markets`, `title-positions`, `title-wallet`, `trade-1-picker`, `trade-3-ticket-empty`, `trade-4-ticket-amount`, `trade-5-leverage-5x`, `trade-6-leverage-25x-caution`, `trade-7-ticket-25x`, `trade-8-review`, `trade-9-result`, `trade-autoclose-error`, `trade-autoclose-filled`, `trade-leverage-25x-expanded`, `trade-leverage-ax-stepper`, `trade-leverage-btc-80x-danger`, `trade-picker-search`, `trade-result-limit`, `trade-review-ax5`, `trade-review-price-moved`, `trade-review-rejected`, `trade-review-take-profit-passed`, `trade-ticket-above-available`, `trade-ticket-after-add-funds`, `trade-ticket-autoclose`, `trade-ticket-ax5`, `trade-ticket-fee-above-available`, `trade-ticket-limit`, `trade-ticket-limit-wrong-side`, `trade-ticket-second-position`, `trade-ticket-short`, `trade-ticket-size-mode`, `trade-ticket-third-position`, `wallet-1-overview`, `wallet-2-add-funds`, `wallet-3-after-add`, `wallet-activity-ax5`, `wallet-add-funds-failed`, `wallet-addfunds-banner`, `wallet-ax5`, `wallet-hidden`, `wallet-pending-add-funds`, `wallet-reserved-for-orders`, `wallet-reward-paid`, `wallet-scrolled`.
 
 ## Shared test vectors
 

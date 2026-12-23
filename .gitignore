@@ -18,4 +18,4 @@ Packages/**/Package.resolved
 .vscode/
 .idea/
 *.swp
-delta-round/
+mac-checks/

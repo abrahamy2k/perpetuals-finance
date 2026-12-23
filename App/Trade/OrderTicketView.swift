@@ -18,7 +18,6 @@ struct OrderTicketView: View {
     let opened: (OrderOutcome, String) -> Void
     /// Review has left the screen: an opening may be drawn.
     let reviewClosed: () -> Void
-    /// A limit order placed, and whether to view it rather than return Home.
     /// A limit was placed and its receipt has been read.
     let finished: () -> Void
 

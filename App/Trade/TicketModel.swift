@@ -22,7 +22,7 @@ final class TicketModel {
     private(set) var sideNotice: String?
     /// The same order pending (blocked) or another in this market and side pending (warned).
     var duplicate: PendingDuplicate?
-    /// Follows the account, so funds added from the ticket clear its error (flow H).
+    /// Follows the account, so funds added from the ticket clear its error.
     var available: Decimal
     private(set) var input = AmountInput()
     private(set) var limitInput = AmountInput.price
