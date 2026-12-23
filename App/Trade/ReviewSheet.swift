@@ -40,6 +40,7 @@ struct ReviewSheet: View {
     @State private var pendingID: String?
     /// The measured height of the content, so the sheet fits it with no empty space.
     @State private var contentHeight: CGFloat = 560
+    @State private var forget: Task<Void, Never>?
     /// Presses on the sheet away from its button.
     @State private var pressesElsewhere = 0
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -261,9 +262,16 @@ struct ReviewSheet: View {
         }
     }
 
-    /// A press on the button, a hold, or a question and its answer. Its end is heard after what it did.
+    /// A press on the button, a hold, or a question and its answer. What it landed on is kept a little longer than the
+    /// finger, so its action finds it whichever is reported first.
     private func engaged(_ isDown: Bool) {
-        if isDown { review.pressBegan() } else { Task { review.pressEnded() } }
+        forget?.cancel()
+        guard !isDown else { return review.pressBegan() }
+        review.pressEnded()
+        forget = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            if !Task.isCancelled { review.pressForgotten() }
+        }
     }
 
     /// One timer per step: the answer after submitting, the lookup after an unknown outcome.

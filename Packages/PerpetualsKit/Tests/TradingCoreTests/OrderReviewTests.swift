@@ -112,6 +112,33 @@ final class OrderReviewTests: XCTestCase {
         XCTAssertEqual(sent(review), order("200.40"))
     }
 
+    /// The lift can be reported before the action or after it: both send the figures the finger landed on, and neither
+    /// sends when the price had left.
+    func testTheOrderOfLiftAndActionDoesNotMatter() {
+        for liftsFirst in [true, false] {
+            for (price, sends) in [("200.60", true), ("201.00", false)] {
+                var review = notPlaced(order("200.00"))
+                review.pressBegan()
+                review.priceUpdated(order(price))
+                if liftsFirst { review.pressEnded() }
+                review.act()
+                if !liftsFirst { review.pressEnded() }
+                XCTAssertEqual(sent(review), sends ? order("200.00") : nil, "\(liftsFirst) \(price)")
+            }
+        }
+    }
+
+    /// A press that was taken back leaves nothing behind for an action with no finger.
+    func testAPressTakenBackIsForgotten() {
+        var review = notPlaced(order("200.00"))
+        review.pressBegan()
+        review.pressEnded()
+        review.pressForgotten()
+        review.priceUpdated(order("204.00"))
+        review.act()
+        XCTAssertEqual(sent(review), order("204.00"))
+    }
+
     /// The price comes back while the finger is on Accept new price: it neither accepts nor sends.
     func testAcceptNeverSends() {
         var review = OrderReview(order("200.00"))

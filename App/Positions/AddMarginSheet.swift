@@ -24,8 +24,10 @@ struct AddMarginSheet: View {
     @State private var added: AddedMargin?
     /// The chip that filled the amount; typing clears it.
     @State private var chosenChip: AddMarginChips.Chip?
-    /// A finger is on Add: what it sends is the amount it landed on.
-    @State private var isPressing = false
+    /// A finger is on Add, and for a moment after it lifts: the amount stands still, so its action sends what it landed
+    /// on whichever is reported first.
+    @State private var isStill = false
+    @State private var forget: Task<Void, Never>?
     @State private var addingFunds = false
     @State private var contentHeight: CGFloat = 640
     @Environment(\.dynamicTypeSize) private var typeSize
@@ -81,7 +83,7 @@ struct AddMarginSheet: View {
 
     /// The chosen chip goes on getting where it says, until it is sent.
     private func follow() {
-        guard let chosen = chosenChip, !isPressing, added == nil, write?.isBusy != true else { return }
+        guard let chosen = chosenChip, !isStill, added == nil, write?.isBusy != true else { return }
         let next = AddMarginChips.following(chosen, chipsNow)
         guard next != chosen else { return }
         let hadEnough = !state.needsFunds
@@ -246,14 +248,16 @@ struct AddMarginSheet: View {
     }
 
     private func pressed(_ isDown: Bool) {
-        if isDown {
-            isPressing = true
-        } else {
-            // After what the press did.
-            Task {
-                isPressing = false
-                follow()
-            }
+        forget?.cancel()
+        guard !isDown else {
+            isStill = true
+            return
+        }
+        forget = Task {
+            try? await Task.sleep(for: .milliseconds(250))
+            guard !Task.isCancelled else { return }
+            isStill = false
+            follow()
         }
     }
 
