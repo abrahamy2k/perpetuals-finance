@@ -9,6 +9,8 @@ import TradingCore
 struct DistanceFigure: View {
     enum Size {
         case full
+        /// A reading in a sheet: Leverage, Review and Add margin.
+        case sheet
         case display
     }
 
@@ -47,6 +49,9 @@ struct DistanceFigure: View {
         case (.full, .safe): .distanceFullSafe
         case (.full, .caution): .distanceFullCaution
         case (.full, .danger): .distanceFullDanger
+        case (.sheet, .safe): .distanceSheetSafe
+        case (.sheet, .caution): .distanceSheetCaution
+        case (.sheet, .danger): .distanceSheetDanger
         case (.display, .safe): .distanceDisplaySafe
         case (.display, .caution): .distanceDisplayCaution
         case (.display, .danger): .distanceDisplayDanger

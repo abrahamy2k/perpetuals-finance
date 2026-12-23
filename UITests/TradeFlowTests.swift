@@ -28,7 +28,7 @@ final class TradeFlowTests: XCTestCase {
 
         app.buttons["leverage.chip.Max"].tap()
         XCTAssertTrue(app.staticTexts["25X"].waitForExistence(timeout: 5))
-        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        XCTAssertTrue(cautionCard(in: app).waitForExistence(timeout: 5))
         keepScreenshot(named: "trade-6-leverage-25x-caution")
 
         app.buttons["leverage.done"].tap()
@@ -51,7 +51,7 @@ final class TradeFlowTests: XCTestCase {
         let safeDone = done.frame.minY
         let safeCard = card.frame.height
         app.buttons["leverage.chip.Max"].tap()
-        XCTAssertTrue(app.staticTexts["Caution"].waitForExistence(timeout: 5))
+        XCTAssertTrue(cautionCard(in: app).waitForExistence(timeout: 5))
         sleep(1)
         XCTAssertEqual(ruler.frame.minY, safeRuler, accuracy: 0.5)
         XCTAssertEqual(done.frame.minY, safeDone, accuracy: 0.5)
@@ -64,8 +64,9 @@ final class TradeFlowTests: XCTestCase {
         let chips = app.buttons["leverage.chip.Min"]
         let scale = ruler.frame.height / 132
         let frames = "scale \(scale) size \(size.frame) ruler \(ruler.frame) chips \(chips.frame) done \(done.frame)"
-        // §14.6: size line to chips is value-to-ruler 4 + ruler 132 + 16.
-        XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 152, accuracy: 1, frames)
+        // Size line to chips is value-to-ruler 4 + ruler 132 + 16, plus the 2 pt its 20 pt line leaves under the glyphs,
+        // which the accessibility frame does not count.
+        XCTAssertEqual((chips.frame.minY - size.frame.maxY) / scale, 154, accuracy: 1, frames)
         // Chips 44, 16, then Done 8 pt lower: Done's top is 68 under the chips' top, and its bottom sits 8 pt
         // above the sheet's bottom content edge (Figma at 874: chips 716, Done 784).
         XCTAssertEqual((done.frame.minY - chips.frame.minY) / scale, 68, accuracy: 1, frames)
@@ -283,6 +284,13 @@ final class TradeFlowTests: XCTestCase {
     @MainActor
     private func type(_ digits: String, in app: XCUIApplication) {
         for digit in digits { app.buttons[String(digit)].tap() }
+    }
+
+    @MainActor
+    private func cautionCard(in app: XCUIApplication) -> XCUIElement {
+        app.descendants(matching: .any)
+            .matching(NSPredicate(format: "identifier == %@ AND label CONTAINS %@", "leverage.card", "Caution"))
+            .firstMatch
     }
 
     @MainActor

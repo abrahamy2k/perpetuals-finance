@@ -202,6 +202,19 @@ extension TextStyleToken {
         size: 20, lineHeight: 24, width: 88, weight: 680,
         usesTabularFigures: true, relativeTo: .title3, maximumSize: 55
     )
+    /// Distance/Sheet: the figure of a reading in a sheet, 36 on 40, in the same three width steps.
+    public static let distanceSheetSafe = TextStyleToken(
+        size: 36, lineHeight: 40, width: 125, weight: 400,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
+    public static let distanceSheetCaution = TextStyleToken(
+        size: 36, lineHeight: 40, width: 106, weight: 520,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
+    public static let distanceSheetDanger = TextStyleToken(
+        size: 36, lineHeight: 40, width: 88, weight: 680,
+        usesTabularFigures: true, relativeTo: .largeTitle, maximumSize: 60
+    )
     /// Distance/Display: the position's figure on P2, in the same three width steps.
     public static let distanceDisplaySafe = TextStyleToken(
         size: 44, lineHeight: 52, width: 125, weight: 400,

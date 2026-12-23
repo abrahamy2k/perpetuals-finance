@@ -56,6 +56,19 @@ struct PositionReading {
         stateWord = preview.assessment.label ?? "Safe"
     }
 
+    /// The position a leverage would open.
+    init(leverage: LeverageReading) {
+        distanceText = leverage.distanceText
+        liquidationText = leverage.liquidationText
+        priceText = "at " + NumberFormat.liquidationPrice(leverage.liquidationPrice, direction: leverage.direction)
+        shortState = leverage.assessment.rowLabel ?? "Safe"
+        meter = leverage.meter
+        entryFraction = meter.fraction
+        state = leverage.state
+        reasonText = nil
+        stateWord = leverage.assessment.label ?? "Safe"
+    }
+
     /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
     let stateWord: String
 }
@@ -79,6 +92,12 @@ struct PositionDistanceCard: View {
 struct DistanceReading: View {
     @Environment(\.dangerColor) private var dangerColor
     let reading: PositionReading
+    var size = DistanceFigure.Size.display
+    /// The position before a change, as a hollow marker (Add margin).
+    var before: PositionReading?
+    var showsState = true
+    /// The digits roll to a figure the person has asked for.
+    var rolls = false
     var birth: MeterBirth?
 
     var body: some View {
@@ -88,30 +107,35 @@ struct DistanceReading: View {
                 VStack(alignment: .leading, spacing: Spacing.s4) { figure }
             }
             MeterLine(
-                fraction: reading.meter.fraction, state: reading.state, entry: reading.entryFraction, birth: birth
+                fraction: reading.meter.fraction, state: reading.state,
+                before: before.map { ($0.meter.fraction, $0.state) },
+                entry: size == .display ? reading.entryFraction : nil, birth: birth
             )
             .frame(height: 20)
-            VStack(alignment: .leading, spacing: Spacing.s12) {
-                HStack(spacing: Spacing.s4) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill")
-                            .font(.system(size: 12, weight: .semibold))
-                            .accessibilityHidden(true)
-                    }
-                    Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
+            if showsState { stateLine.follows(birth) }
+        }
+    }
+
+    private var stateLine: some View {
+        VStack(alignment: .leading, spacing: Spacing.s12) {
+            HStack(spacing: Spacing.s4) {
+                if reading.state == .danger {
+                    Image(systemName: "exclamationmark.triangle.fill")
+                        .font(.system(size: 12, weight: .semibold))
+                        .accessibilityHidden(true)
                 }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
-                if reading.state == .danger, let reason = reading.reasonText {
-                    Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                }
+                Text(reading.shortState).textStyle(.wideCaption).accessibilityLabel(reading.stateWord)
             }
-            .follows(birth)
+            .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondaryStrong)
+            if size == .display, reading.state == .danger, let reason = reading.reasonText {
+                Text(reason).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+            }
         }
     }
 
     @ViewBuilder private var figure: some View {
         // Shown once, final, when the marker rests: it never counts up.
-        DistanceFigure(text: reading.distanceText, state: reading.state, size: .display)
+        DistanceFigure(text: reading.distanceText, state: reading.state, size: size, rolls: rolls)
             .opacity(birth?.hasLanded == false ? 0 : 1)
             .animation(
                 .timingCurve(0.165, 0.84, 0.44, 1, duration: Double(OpenTimeline.figureFade) / 1_000),
@@ -122,6 +146,21 @@ struct DistanceReading: View {
         }
         .textStyle(.wideCaption)
         .foregroundStyle(Color.textSecondaryStrong)
+    }
+}
+
+/// The reading in a sheet, on an opaque raised card.
+struct DistanceSheetCard: View {
+    let reading: PositionReading
+    var before: PositionReading?
+    var showsState = true
+    var rolls = false
+
+    var body: some View {
+        DistanceReading(reading: reading, size: .sheet, before: before, showsState: showsState, rolls: rolls)
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
     }
 }
 

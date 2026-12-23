@@ -43,33 +43,14 @@ struct AutoCloseRows: View {
     }
 }
 
-/// The distance on an opaque card above the rows: figure, state word, meter and liquidation price.
+/// The distance on an opaque card above the rows.
 struct ReviewDistanceCard: View {
-    @Environment(\.dangerColor) private var dangerColor
     let reading: LeverageReading
 
     var body: some View {
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            HStack(alignment: .firstTextBaseline) {
-                HStack(spacing: Spacing.s8) {
-                    if reading.state == .danger {
-                        Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                    }
-                    Text(reading.stateWord).textStyle(.bodyStrong)
-                }
-                .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
-                Spacer(minLength: Spacing.s8)
-                DistanceFigure(text: reading.distanceText, state: reading.state)
-                Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-            }
-            DistanceMeter(reading: reading).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-        }
-        .padding(Spacing.s16)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("review.card")
+        DistanceSheetCard(reading: PositionReading(leverage: reading))
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("review.card")
     }
 }
 

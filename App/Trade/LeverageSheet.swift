@@ -42,7 +42,7 @@ struct LeverageSheet: View {
                         .accessibilityHidden(true)
                     Text(reading.sizeText)
                         .accessibilityIdentifier("leverage.size")
-                        .textStyle(.wideCaption)
+                        .textStyle(.bodyDefault)
                         .foregroundStyle(Color.textSecondaryStrong)
                         .transaction { $0.animation = nil }
                 }
@@ -85,86 +85,24 @@ struct LeverageSheet: View {
 
 // MARK: - Reading card
 
-/// The live reading on an opaque card: state word, distance figure, meter and liquidation price,
-/// 104 pt at Safe; the reason line adds 28 pt at Caution and Danger.
+/// The live reading on an opaque card: figure, meter and, in Caution and Danger, the state with its cause.
+/// 104 pt at Safe; the state line adds 28 pt.
 private struct ReadingCard: View {
-    @Environment(\.dangerColor) private var dangerColor
     let reading: LeverageReading
 
     @Environment(\.dynamicTypeSize) private var typeSize
 
     var body: some View {
-        let warning = reading.reasonText != nil
-        VStack(alignment: .leading, spacing: Spacing.s8) {
-            ViewThatFits(in: .horizontal) {
-                HStack(alignment: .firstTextBaseline) {
-                    stateLabel
-                    Spacer(minLength: Spacing.s8)
-                    figure
-                }
-                VStack(alignment: .leading, spacing: Spacing.s4) {
-                    stateLabel
-                    figure
-                }
-            }
-            DistanceMeter(reading: reading)
-                .frame(height: 12)
-            Text(reading.liquidationText)
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textPrimary)
-                .transaction { $0.animation = nil }
-            if let reason = reading.reasonText {
-                Text(reason)
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondaryStrong)
-                    .id(reading.state)
-                    .transition(.opacity)
-            }
-        }
-        .padding(Spacing.s16)
-        .frame(
-            maxWidth: .infinity,
-            minHeight: typeSize.isAccessibilitySize ? nil : (warning ? 132 : 104),
-            maxHeight: typeSize.isAccessibilitySize ? nil : (warning ? 132 : 104),
-            alignment: .top
-        )
-        .clipped()
-        .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
-        .animation(.timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: reading.state)
-        .accessibilityElement(children: .combine)
-        .accessibilityIdentifier("leverage.card")
-    }
-
-    private var stateLabel: some View {
-        HStack(spacing: Spacing.s8) {
-            if reading.state == .danger {
-                Image(systemName: "exclamationmark.triangle.fill")
-                    .font(.system(size: 14, weight: .semibold))
-                    .accessibilityHidden(true)
-            }
-            Text(reading.stateWord).textStyle(.bodyStrong)
-        }
-        .foregroundStyle(reading.state == .danger ? dangerColor : Color.textPrimary)
-        .id(reading.state)
-        .transition(.opacity)
-    }
-
-    private var figure: some View {
-        HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-            DistanceFigure(text: reading.distanceText, state: reading.state)
-            Text("to liquidation")
-                .textStyle(.wideCaption)
-                .foregroundStyle(Color.textSecondaryStrong)
-        }
-    }
-}
-
-/// The meter for a leverage reading.
-struct DistanceMeter: View {
-    let reading: LeverageReading
-
-    var body: some View {
-        MeterLine(fraction: reading.meter.fraction, state: reading.state)
+        let warning = reading.state != .safe
+        let height: CGFloat? = typeSize.isAccessibilitySize ? nil : (warning ? 132 : 104)
+        DistanceReading(reading: PositionReading(leverage: reading), size: .sheet, showsState: warning)
+            .padding(Spacing.s16)
+            .frame(maxWidth: .infinity, minHeight: height, maxHeight: height, alignment: .topLeading)
+            .clipped()
+            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .animation(.timingCurve(0.165, 0.84, 0.44, 1, duration: 0.24), value: reading.state)
+            .accessibilityElement(children: .combine)
+            .accessibilityIdentifier("leverage.card")
     }
 }
 

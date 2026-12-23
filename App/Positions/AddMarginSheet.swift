@@ -229,12 +229,10 @@ struct AddMarginSheet: View {
     }
 }
 
-/// The preview (flows.md §5 F v2.4, DistanceMeter Full): line 1 the after figure and "to liquidation", never
-/// broken inside the phrase; line 2 the full after label on its own line; the track; the liquidation price.
+/// The preview: the reading after on its card, with the position now as the hollow marker.
 /// Below the card, Leverage and State, where the State row takes the row label so Caution keeps its threshold.
 /// The text comes from the core's `AddMarginPreviewCopy`, which the shared vectors check.
 private struct AfterCard: View {
-    @Environment(\.dangerColor) private var dangerColor
     /// The position now, shown before any amount is chosen.
     let now: PositionSnapshot
     /// The fresh recompute for a valid amount; nil while nothing valid is typed.
@@ -257,33 +255,10 @@ private struct AfterCard: View {
             "Liquidation at " + NumberFormat.liquidationPrice(shown.liquidationPrice, direction: now.position.direction)
         let copy = result.map { AddMarginPreviewCopy($0, reachSafeChosen: reachSafeChosen) }
         VStack(alignment: .leading, spacing: Spacing.s8) {
-            VStack(alignment: .leading, spacing: Spacing.s8) {
-                HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
-                    DistanceFigure(text: reading.distanceText, state: reading.state, rolls: result != nil)
-                    Text("to liquidation").textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                }
-                .lineLimit(1)
-                .fixedSize(horizontal: true, vertical: false)
-                if let label {
-                    HStack(spacing: Spacing.s8) {
-                        if reading.state == .danger {
-                            Image(systemName: "exclamationmark.triangle.fill").accessibilityHidden(true)
-                        }
-                        Text(label).textStyle(.bodyStrong).lineLimit(1).minimumScaleFactor(0.9)
-                    }
-                    .foregroundStyle(reading.state == .danger ? dangerColor : Color.textSecondary)
-                }
-                // The hollow marker keeps the position now once an after reading is shown.
-                MeterLine(
-                    fraction: reading.meter.fraction, state: reading.state,
-                    before: result.map { _ in (PositionReading(snapshot: now).meter.fraction, now.assessment.state) }
-                )
-                .frame(height: 12)
-                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
-            }
-            .padding(Spacing.s16)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised, in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            // The hollow marker keeps the position now once an after reading is shown.
+            DistanceSheetCard(
+                reading: reading, before: result.map { _ in PositionReading(snapshot: now) }, rolls: result != nil
+            )
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(Self.spoken(reading.distanceText, label: label, liquidation: liquidation))
             .accessibilityIdentifier("addMargin.card")
