@@ -1,3 +1,4 @@
+import DesignSystem
 import Observation
 import SwiftUI
 import TradingCore
@@ -70,7 +71,7 @@ extension View {
         modifier(SheetCover(isSending: isSending, makesRoom: makesRoom))
     }
 
-    /// The title of a result over the whole screen: an event may be told above it.
+    /// What an ending says, from its title down: an event is told above it, and it moves down as far as it has to.
     func keepsEventsAbove(waits: Bool = false) -> some View {
         modifier(TitleCover(waits: waits))
     }
@@ -122,11 +123,15 @@ private struct TitleCover: ViewModifier {
     @State private var top: CGFloat = 0
     @State private var isGone = false
     @Environment(EventStage.self) private var stage: EventStage?
+    @Environment(\.reducesMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let room: CGFloat = stage?.room(for: id) ?? 0
         content
+            .padding(.top, room)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: room)
             .onGeometryChange(for: CGFloat.self) {
-                $0.frame(in: .global).minY
+                $0.frame(in: .global).minY + Spacing.s8
             } action: {
                 top = $0
                 update()

@@ -8,8 +8,15 @@ public struct EventPlaces: Hashable, Sendable {
     public enum Cover: Hashable, Sendable {
         /// From the bottom of the screen. One that scrolls can move its content down.
         case sheet(height: Double, makesRoom: Bool)
-        /// The whole screen, with its title starting here.
+        /// The whole screen, with its title starting here. It scrolls too.
         case screen(titleTop: Double)
+
+        var canMakeRoom: Bool {
+            switch self {
+            case .sheet(_, let makesRoom): makesRoom
+            case .screen: true
+            }
+        }
     }
 
     private struct Entry: Hashable, Sendable {
@@ -62,14 +69,13 @@ public struct EventPlaces: Hashable, Sendable {
             return .waits
         }
         let missing = missing(for: front.cover, bottom, screenHeight)
-        if missing <= 0 { return .whole }
-        if case .sheet(_, makesRoom: true) = front.cover, missing <= Self.mostRoom { return .whole }
+        if missing <= 0 || (front.cover.canMakeRoom && missing <= Self.mostRoom) { return .whole }
         return cannotWait ? .tight : .waits
     }
 
-    /// How far the content of a sheet moves down for an event told whole over it.
+    /// How far the content under it moves down for an event told whole over it.
     public func room(for id: String, endingAt bottom: Double, screenHeight: Double) -> Double {
-        guard let front = entries.last, front.id == id, case .sheet(_, makesRoom: true) = front.cover,
+        guard let front = entries.last, front.id == id, front.cover.canMakeRoom,
             telling(endingAt: bottom, screenHeight: screenHeight, cannotWait: false) == .whole
         else { return 0 }
         return max(0, missing(for: front.cover, bottom, screenHeight))

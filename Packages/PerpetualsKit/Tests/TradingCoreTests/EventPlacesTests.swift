@@ -86,19 +86,25 @@ final class EventPlacesTests: XCTestCase {
         XCTAssertEqual(telling(places, on: 667), .tight)
         places.set(.sheet(height: 640, makesRoom: false), isBusy: true, for: "a")
         XCTAssertEqual(telling(places, on: 667), .waits)
-        places.set(.screen(titleTop: 60), isBusy: false, for: "b")
+        places.set(.screen(titleTop: 28), isBusy: false, for: "b")
         XCTAssertEqual(telling(places), .waits)
         places.remove("a")
         XCTAssertEqual(telling(places), .tight)
-        places.set(.screen(titleTop: 60), isBusy: true, for: "b")
+        places.set(.screen(titleTop: 28), isBusy: true, for: "b")
         XCTAssertEqual(telling(places), .waits, "An opening being drawn")
     }
 
-    func testAResultKeepsItsTitle() {
+    /// The title of a result moves down as far as it has to, and no further than its buttons allow.
+    func testAResultMovesDown() {
         var places = EventPlaces()
         places.set(.screen(titleTop: 177), isBusy: false, for: "a")
         XCTAssertTrue(told(places))
-        places.set(.screen(titleTop: 110), isBusy: false, for: "a")
+        XCTAssertEqual(places.room(for: "a", endingAt: bottom, screenHeight: screen), 0)
+        places.set(.screen(titleTop: 70), isBusy: false, for: "a")
+        XCTAssertTrue(told(places))
+        XCTAssertEqual(places.room(for: "a", endingAt: bottom, screenHeight: screen), 60)
+        places.set(.screen(titleTop: 41), isBusy: false, for: "a")
         XCTAssertFalse(told(places))
+        XCTAssertEqual(telling(places), .tight)
     }
 }

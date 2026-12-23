@@ -140,7 +140,7 @@ struct EventBannerView: View {
                     TablerIcon(name: event.positionID == nil ? "info-circle" : "circle-check")
                 }
             }
-            .textStyle(isTight ? .wideCaption : .bodyDefault)
+            .textStyle(open == nil ? .wideCaption : .bodyDefault)
             .foregroundStyle(Color.textPrimary)
             .padding(.horizontal, Spacing.s16)
             .padding(.vertical, isTight ? Spacing.s8 : Spacing.s12)
