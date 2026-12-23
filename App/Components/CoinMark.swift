@@ -37,3 +37,25 @@ struct CoinMark: View {
         ticker == "RENDER" ? "rndr" : ticker.lowercased()
     }
 }
+
+/// The title of a screen about one market: the coin, then its ticker with a second line under it.
+struct CoinTitle: View {
+    let ticker: String
+    let subtitle: String
+
+    var body: some View {
+        HStack(spacing: Spacing.s8) {
+            CoinMark(ticker: ticker, size: 24)
+            VStack(alignment: .leading, spacing: 0) {
+                Text(ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
+                Text(subtitle)
+                    .textStyle(.wideCaption)
+                    .foregroundStyle(Color.textSecondaryStrong)
+                    .lineLimit(1)
+                    .contentTransition(.numericText())
+            }
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(.isHeader)
+    }
+}

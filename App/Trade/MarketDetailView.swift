@@ -106,15 +106,7 @@ struct MarketDetailView: View {
     private var header: some View {
         VStack(spacing: Spacing.s16) {
             ZStack {
-                HStack(spacing: Spacing.s8) {
-                    VStack(spacing: 0) {
-                        Text(row.ticker).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                        Text(row.name).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
-                    }
-                    CoinMark(ticker: row.ticker, size: 32)
-                }
-                .accessibilityElement(children: .combine)
-                .accessibilityAddTraits(.isHeader)
+                CoinTitle(ticker: row.ticker, subtitle: row.name)
                 HStack {
                     BackButton(action: back)
                     Spacer()

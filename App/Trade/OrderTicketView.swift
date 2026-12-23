@@ -252,20 +252,8 @@ private struct TicketToolbar: View {
     var body: some View {
         HStack(spacing: Spacing.s8) {
             BackButton(action: back)
-            VStack(spacing: 0) {
-                HStack(spacing: Spacing.s8) {
-                    CoinMark(ticker: model.market.baseAsset, size: 24)
-                    Text(model.market.baseAsset).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                }
-                Text(NumberFormat.price(model.market.price))
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondary)
-                    .lineLimit(1)
-                    .contentTransition(.numericText())
-            }
-            .frame(maxWidth: .infinity)
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            CoinTitle(ticker: model.market.baseAsset, subtitle: NumberFormat.price(model.market.price))
+                .frame(maxWidth: .infinity)
             Color.clear.frame(width: 44, height: 44)
         }
         // It grows with the text, so the price never runs into Long and Short.

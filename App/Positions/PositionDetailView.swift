@@ -232,20 +232,10 @@ struct PositionDetailView: View {
     private func header(_ snapshot: PositionSnapshot) -> some View {
         let position = snapshot.position
         return ZStack {
-            HStack(spacing: Spacing.s8) {
-                VStack(spacing: 0) {
-                    Text(base(position.marketSymbol)).textStyle(.wideTicker).foregroundStyle(Color.textPrimary)
-                    Text(
-                        "\(position.direction == .long ? "Long" : "Short") "
-                            + NumberFormat.effectiveLeverage(snapshot.effectiveLeverage)
-                    )
-                    .textStyle(.wideCaption)
-                    .foregroundStyle(Color.textSecondaryStrong)
-                }
-                CoinMark(ticker: base(position.marketSymbol), size: 32)
-            }
-            .accessibilityElement(children: .combine)
-            .accessibilityAddTraits(.isHeader)
+            CoinTitle(
+                ticker: base(position.marketSymbol),
+                subtitle: "\(position.direction == .long ? "Long" : "Short") "
+                    + NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
             HStack {
                 BackButton(action: back)
                 Spacer()
