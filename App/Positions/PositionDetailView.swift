@@ -3,7 +3,7 @@ import SwiftUI
 import TradingCore
 
 /// Position detail (Figma 1506:2564 Safe, 1506:2758 Caution, 1506:2955 Danger): the distance as the
-/// display figure on its card, PnL before fees, the chart, the position's figures, Auto close, recent
+/// display figure on its card, the unrealised PnL, the chart, the position's figures, Auto close, recent
 /// activity, then Add margin and Close.
 struct PositionDetailView: View {
     let model: HomeModel
@@ -255,22 +255,32 @@ struct PositionDetailView: View {
     }
 
     private func pnl(_ snapshot: PositionSnapshot) -> some View {
-        VStack(spacing: Spacing.s4) {
-            Text("Unrealised PnL, before fees").textStyle(.wideCaption).foregroundStyle(Color.textSecondary)
-            ViewThatFits(in: .horizontal) {
-                HStack(spacing: Spacing.s8) { pnlFigures(snapshot) }
-                VStack(spacing: Spacing.s4) { pnlFigures(snapshot) }
-            }
-        }
-        .multilineTextAlignment(.center)
-        .frame(maxWidth: .infinity)
-        .accessibilityElement(children: .combine)
-    }
-
-    @ViewBuilder private func pnlFigures(_ snapshot: PositionSnapshot) -> some View {
         let pnl = snapshot.unrealisedPnL.cents
-        Text(NumberFormat.signedDollars(pnl)).textStyle(.widePrice).foregroundStyle(Color.textPrimary).amountLine()
-        ChangeChip(text: NumberFormat.signedPercent(snapshot.returnOnMargin), isGain: pnl == 0 ? nil : pnl > 0)
+        let amount = NumberFormat.signedDollars(pnl)
+        let share = NumberFormat.signedPercent(snapshot.returnOnMargin)
+        let title = Text("Unrealised PnL").textStyle(.wideLabel).foregroundStyle(Color.textSecondary)
+        let figures = HStack(alignment: .firstTextBaseline, spacing: Spacing.s8) {
+            Text(amount).textStyle(.wideBanner).amountLine()
+            Text(share).textStyle(.wideCaption).amountLine()
+        }
+        .foregroundStyle(pnl == 0 ? Color.textSecondary : pnl > 0 ? Color.textGain : Color.textLoss)
+        return ViewThatFits(in: .horizontal) {
+            HStack(alignment: .firstTextBaseline, spacing: Spacing.s16) {
+                title.fixedSize()
+                Spacer(minLength: 0)
+                figures.fixedSize()
+            }
+            // At large text, one over the other.
+            VStack(alignment: .leading, spacing: Spacing.s4) {
+                title
+                figures
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+        // Seen where Positions says it, and heard here.
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("Unrealised PnL, before fees, \(amount), \(share)")
+        .accessibilityIdentifier("position.pnl")
     }
 
     private func figures(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
@@ -286,7 +296,6 @@ struct PositionDetailView: View {
                 label: "Liquidation price",
                 value: NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
             )
-            FigureRow(label: "Leverage", value: NumberFormat.effectiveLeverage(snapshot.effectiveLeverage))
         }
     }
 

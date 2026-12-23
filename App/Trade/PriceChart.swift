@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// The price chart of a market or a position, with its range chips under it. On a position it also carries the scale,
-/// the entry and the liquidation price, worked out again for each range.
+/// The price chart of a market or a position, with its range chips under it. On a position it also carries the entry
+/// and the liquidation price, placed again for each range.
 struct PriceChartSection: View {
     let symbol: String
     let history: PriceHistory
@@ -22,8 +22,11 @@ struct PriceChartSection: View {
     var body: some View {
         let reader = reader ?? ownReader
         let shown = shown(reader)
-        VStack(spacing: Spacing.s12) {
-            PriceChart(series: shown, reader: reader, stale: stale)
+        let edgeLabel = edgeLabel(shown, reader)
+        // The words under the plot, for a long whose liquidation is further than it reaches, take their room.
+        let gap = edgeLabel != nil && snapshot?.position.direction == .long ? Spacing.s28 : Spacing.s12
+        VStack(spacing: gap) {
+            PriceChart(series: shown, edgeLabel: edgeLabel, reader: reader, stale: stale)
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel(summary(shown.points, shown.references))
                 .accessibilityIdentifier("chart")
@@ -55,6 +58,13 @@ struct PriceChartSection: View {
         }
         let points = history.points(in: range, now: Date())
         return ChartSeries(points: points, references: references(points), range: range)
+    }
+
+    /// The distance in it is the one of now, also while the series is held still under a finger.
+    private func edgeLabel(_ shown: ChartSeries, _ reader: ChartReader) -> String? {
+        guard let held = shown.references?.scale.edgeLabel else { return nil }
+        guard reader.isOn else { return held }
+        return references(history.points(in: range, now: Date()))?.scale.edgeLabel ?? held
     }
 
     private func references(_ points: [PricePoint]) -> ChartReferences? {
@@ -102,6 +112,7 @@ struct PriceChartSection: View {
 /// The price line in the brand teal with a soft fill, ending on a dot at the mark. Grey while prices are Stale.
 struct PriceChart: View {
     let series: ChartSeries
+    let edgeLabel: String?
     let reader: ChartReader
     var stale = false
 
@@ -109,11 +120,15 @@ struct PriceChart: View {
         GeometryReader { proxy in
             let plotter = ChartPlotter(points: series.points, references: series.references, in: proxy.size)
             ZStack(alignment: .topLeading) {
-                if let references = series.references {
-                    ChartReferenceLayer(references: references, clearsTop: reader.isOn, y: plotter.y)
-                }
                 line(plotter)
                     .mask(alignment: .leading) { ChartDimMask(reader: reader, plotter: plotter) }
+                if let references = series.references {
+                    ChartReferenceLayer(
+                        references: references, edgeLabel: edgeLabel, clearsTop: reader.isOn, plotter: plotter)
+                }
+                if series.points.count > 1, let last = series.points.last {
+                    ChartEndDot(reader: reader, place: plotter.whole(plotter.place(last)))
+                }
             }
         }
         // A new range or a new mark redraws at once.
@@ -123,6 +138,8 @@ struct PriceChart: View {
     @ViewBuilder private func line(_ plotter: ChartPlotter) -> some View {
         let color = stale ? Color.textSecondary : Color.brandAccent
         let points = series.points.count > 1 ? series.points.map(plotter.place) : []
+        // Quieter behind the two lines of a position.
+        let fill = stale || series.references != nil ? 0.16 : 0.42
         ZStack(alignment: .topLeading) {
             if let last = points.last {
                 Path { path in
@@ -133,20 +150,31 @@ struct PriceChart: View {
                 }
                 .fill(
                     LinearGradient(
-                        colors: [color.opacity(stale ? 0.16 : 0.42), color.opacity(0)],
+                        colors: [color.opacity(fill), color.opacity(0)],
                         startPoint: .top,
                         endPoint: .bottom
                     )
                 )
                 Path { path in path.addLines(points) }
                     .stroke(color, style: StrokeStyle(lineWidth: 1.5, lineJoin: .round))
-                Circle()
-                    .fill(Color.textPrimary)
-                    .frame(width: ChartPlotter.dot, height: ChartPlotter.dot)
-                    // Whole inside the plot at its right edge.
-                    .position(x: last.x - ChartPlotter.dot / 2, y: last.y)
             }
         }
         .frame(width: plotter.size.width, height: plotter.size.height, alignment: .topLeading)
+    }
+}
+
+/// The price of now, on the end of the line. It dims with what comes after a point being read.
+private struct ChartEndDot: View {
+    let reader: ChartReader
+    let place: CGPoint
+    @Environment(\.reducesMotion) private var reduceMotion
+
+    var body: some View {
+        Circle()
+            .fill(Color.textPrimary)
+            .frame(width: ChartPlotter.dot, height: ChartPlotter.dot)
+            .opacity(reader.isOn ? 0.3 : 1)
+            .animation(reduceMotion ? nil : .easeOut(duration: reader.isOn ? 0.12 : 0.18), value: reader.isOn)
+            .offset(x: place.x - ChartPlotter.dot / 2, y: place.y - ChartPlotter.dot / 2)
     }
 }

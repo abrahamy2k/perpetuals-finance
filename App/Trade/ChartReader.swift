@@ -107,10 +107,8 @@ struct ChartPlotter {
     private let inset: CGFloat
 
     init(points: [PricePoint], references: ChartReferences?, in size: CGSize) {
-        // With references a right gutter holds the gridline prices. The series and its dot end 12 pt before it, so no
-        // label sits on the line and the dot ends whole inside the plot.
-        let width = references.map { max(0, size.width - $0.labelGutter - 12) } ?? size.width
-        self.size = CGSize(width: width, height: size.height)
+        // The plot ends half a dot before the edge, so the last dot sits on the end of its line and is whole.
+        self.size = CGSize(width: max(0, size.width - Self.dot / 2), height: size.height)
         start = points.first?.time ?? Date()
         seconds = max(1, points.last?.time.timeIntervalSince(points.first?.time ?? Date()) ?? 1)
         let prices = points.map(\.price)
@@ -127,5 +125,11 @@ struct ChartPlotter {
 
     func place(_ point: PricePoint) -> CGPoint {
         CGPoint(x: size.width * CGFloat(point.time.timeIntervalSince(start) / seconds), y: y(point.price))
+    }
+
+    /// Where the dot is drawn for a place, so it is whole at the top and the bottom.
+    func whole(_ place: CGPoint) -> CGPoint {
+        let edge = Self.dot / 2
+        return CGPoint(x: place.x, y: min(max(place.y, edge), size.height - edge))
     }
 }

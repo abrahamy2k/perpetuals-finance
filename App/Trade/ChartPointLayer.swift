@@ -14,6 +14,8 @@ struct ChartPointLayer: View {
 
     @Environment(\.reducesMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
+    /// At the most, a character of the label.
+    @ScaledMetric(relativeTo: .footnote) private var character: CGFloat = 8.8
 
     var body: some View {
         ZStack(alignment: .topLeading) {
@@ -65,9 +67,6 @@ struct ChartPointLayer: View {
 
     private func drawn(_ point: PricePoint) -> some View {
         let place = plotter.place(point)
-        let isRight = place.x >= plotter.size.width / 2
-        // Beside the line and never over the point: on the side with more room, so it has half the plot.
-        let room = max(0, (isRight ? place.x : plotter.size.width - place.x) - 9)
         return ZStack(alignment: .topLeading) {
             Rectangle().fill(Color.textMuted)
                 .frame(width: 1, height: plotter.size.height)
@@ -77,30 +76,41 @@ struct ChartPointLayer: View {
                 .padding(Spacing.s2)
                 .background(Color.bgCanvas, in: Circle())
                 .offset(x: place.x - 7, y: place.y - 7)
-            label(point, isRight: isRight)
-                .frame(width: room, alignment: isRight ? .topTrailing : .topLeading)
-                .offset(x: isRight ? 0 : place.x + 9)
+            label(point, at: place)
         }
         .frame(width: plotter.size.width, height: plotter.size.height, alignment: .topLeading)
     }
 
-    private func label(_ point: PricePoint, isRight: Bool) -> some View {
+    /// Beside the point's line, on the side with more room. A price and another day need more than half a plot: near
+    /// the middle the label stays inside, over the line, and under the point when that is up there too.
+    private func label(_ point: PricePoint, at place: CGPoint) -> some View {
         let time = reader.timeText ?? ""
-        // A price and another day do not fit on one line in half a plot; nor does large text.
-        let stacks = showsPrice && (time.contains(" ") || typeSize.isAccessibilitySize)
-        let layout =
-            stacks
-            ? AnyLayout(VStackLayout(alignment: isRight ? .trailing : .leading, spacing: 0))
-            : AnyLayout(HStackLayout(spacing: Spacing.s4))
-        return layout {
-            if showsPrice { Text(stacks ? price(point) : price(point) + " \u{00B7}") }
-            Text(time)
+        let line = showsPrice ? price(point) + " \u{00B7} " + time : time
+        let width = plotter.size.width
+        let isRight = place.x >= width / 2
+        let needed = min(width, CGFloat(line.count) * character + Spacing.s8)
+        let room = max(needed, (isRight ? place.x : width - place.x) - 9)
+        let isUnder = showsPrice && place.y < plotter.size.height * 0.16
+        return words(line, price: price(point), time: time)
+            .textStyle(.wideCaption)
+            .foregroundStyle(Color.textPrimary)
+            .amountLine()
+            .padding(.horizontal, Spacing.s4)
+            .background(Color.bgCanvas.opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
+            .frame(width: room, alignment: isRight ? .topTrailing : .topLeading)
+            .offset(x: isRight ? 0 : width - room, y: isUnder ? place.y + Spacing.s8 : 0)
+    }
+
+    /// On one line. Only at the accessibility sizes the price and its time are one over the other.
+    @ViewBuilder private func words(_ line: String, price: String, time: String) -> some View {
+        if showsPrice, typeSize.isAccessibilitySize {
+            VStack(alignment: .leading, spacing: 0) {
+                Text(price)
+                Text(time)
+            }
+        } else {
+            Text(line)
         }
-        .textStyle(.wideCaption)
-        .foregroundStyle(Color.textPrimary)
-        .amountLine()
-        .padding(.horizontal, Spacing.s4)
-        .background(Color.bgCanvas.opacity(0.9), in: RoundedRectangle(cornerRadius: 6, style: .continuous))
     }
 }
 
