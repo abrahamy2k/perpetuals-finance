@@ -7,6 +7,8 @@ struct PositionDetailView: View {
     let position: Position
     @State private var isClosing = false
     @State private var isClosed = false
+    @Environment(Portfolio.self) private var portfolio
+    @Environment(\.dismiss) private var dismiss
 
     private var snapshot: PositionSnapshot? {
         DemoData.market(position.marketSymbol).map { position.snapshot(markPrice: $0.price, rules: DemoData.rules) }
@@ -38,7 +40,11 @@ struct PositionDetailView: View {
         }
         .navigationBarTitleDisplayMode(.inline)
         .confirmationDialog("Close \(position.marketSymbol)?", isPresented: $isClosing, titleVisibility: .visible) {
-            Button("Close position", role: .destructive) { isClosed = true }
+            Button("Close position", role: .destructive) {
+                isClosed = true
+                portfolio.close(position)
+                dismiss()
+            }
         } message: {
             if let snapshot {
                 let estimate = snapshot.closeEstimate(share: 1, rules: DemoData.rules)

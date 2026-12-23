@@ -61,6 +61,7 @@ struct LeverageSheet: View {
             .sensoryFeedback(.warning, trigger: state) { old, new in new > old }
         }
         .presentationDetents([.medium])
+        .presentationBackground(Color.bgSheet)
         .onAppear { value = Double(ticket.leverage) }
     }
 }

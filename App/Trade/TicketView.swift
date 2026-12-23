@@ -10,6 +10,7 @@ struct TicketView: View {
     @State private var isAutoCloseOpen = false
     @State private var isReviewOpen = false
     @Environment(\.dismiss) private var dismiss
+    @Environment(Portfolio.self) private var portfolio
 
     init(market: Market, direction: Direction = .long) {
         _ticket = State(initialValue: OrderTicket(market: market, direction: direction, leverage: 5))
@@ -55,7 +56,7 @@ struct TicketView: View {
         }
         .sheet(isPresented: $isReviewOpen) {
             if let preview {
-                ReviewSheet(preview: preview) { dismiss() }
+                ReviewSheet(preview: preview, onPlace: { portfolio.open(preview) }, onDone: { dismiss() })
             }
         }
         .sensoryFeedback(.selection, trigger: input.text)

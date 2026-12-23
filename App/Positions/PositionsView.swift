@@ -4,13 +4,15 @@ import TradingCore
 
 /// Open positions, each with its distance to liquidation and risk state.
 struct PositionsView: View {
+    @Environment(Portfolio.self) private var portfolio
+
     var body: some View {
         ScrollView {
             VStack(alignment: .leading, spacing: Spacing.s12) {
                 Text("Positions")
                     .textStyle(.titleScreen)
                     .foregroundStyle(Color.textPrimary)
-                ForEach(DemoData.snapshots, id: \.position.id) { snapshot in
+                ForEach(portfolio.snapshots, id: \.position.id) { snapshot in
                     NavigationLink(value: snapshot.position) {
                         PositionCard(snapshot: snapshot)
                     }

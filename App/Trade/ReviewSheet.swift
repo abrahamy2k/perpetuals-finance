@@ -5,6 +5,7 @@ import TradingCore
 /// Review: every figure of the order before it is placed, then the result.
 struct ReviewSheet: View {
     let preview: OrderPreview
+    let onPlace: () -> Void
     let onDone: () -> Void
     @State private var isPlaced = false
     @Environment(\.dismiss) private var dismiss
@@ -55,6 +56,7 @@ struct ReviewSheet: View {
             .glassEffect(.regular, in: .rect(cornerRadius: Radius.lg))
             Spacer()
             Button {
+                onPlace()
                 withAnimation(.smooth(duration: 0.4)) { isPlaced = true }
             } label: {
                 Text(preview.direction == .long ? "Open long" : "Open short")

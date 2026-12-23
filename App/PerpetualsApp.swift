@@ -4,6 +4,8 @@ import SwiftUI
 /// Entry point. Registers the bundled Archivo font, then shows the app shell.
 @main
 struct PerpetualsApp: App {
+    @State private var portfolio = Portfolio()
+
     init() {
         Archivo.register()
     }
@@ -12,6 +14,7 @@ struct PerpetualsApp: App {
         WindowGroup {
             RootView()
                 .preferredColorScheme(.dark)
+                .environment(portfolio)
         }
     }
 }
