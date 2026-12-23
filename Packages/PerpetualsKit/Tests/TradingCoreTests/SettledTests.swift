@@ -30,7 +30,7 @@ final class SettledTests: XCTestCase {
         for price in prices {
             XCTAssertEqual(reading(.long, price, 3, 3).distanceText, "20.0%", "\(price)")
             XCTAssertEqual(reading(.long, price, 2, 3).distanceText, "40.0%", "\(price)")
-            XCTAssertEqual(reading(.long, price, 1, 3).distanceText, "100.0%", "\(price)")
+            XCTAssertEqual(reading(.long, price, 1, 3).distanceText, "100%", "\(price)")
             XCTAssertEqual(reading(.long, price, 5, 5).distanceText, "11.1%", "\(price)")
             XCTAssertEqual(reading(.short, price, 3, 3).distanceText, "14.2%", "\(price)")
         }

@@ -155,7 +155,7 @@ public struct HomeOverview: Hashable, Sendable {
                     positionID: snapshot.position.id,
                     ticker: bySymbol[snapshot.position.marketSymbol]?.listing.baseAsset
                         ?? snapshot.position.marketSymbol,
-                    distanceText: NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation) + " to liquidation",
+                    distanceText: NumberFormat.distancePercent(snapshot.risk.distanceToLiquidation) + " to liquidation",
                     state: riskRule.assess(snapshot.risk).state,
                     direction: snapshot.position.direction,
                     label: riskRule.assess(snapshot.risk).label

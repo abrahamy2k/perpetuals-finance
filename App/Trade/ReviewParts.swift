@@ -78,7 +78,9 @@ struct ReviewDistanceCard: View {
                 }
             }
             DistanceMeter(reading: reading).frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+            if let liquidation = reading.liquidationText {
+                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+            }
         }
         .padding(Spacing.s16)
         .frame(maxWidth: .infinity, alignment: .leading)

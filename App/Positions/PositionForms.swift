@@ -3,7 +3,7 @@ import SwiftUI
 import TradingCore
 
 /// The corner of the cards and of the quiet group, as the ticket's rows card.
-private let positionRadius: CGFloat = 20
+let positionRadius: CGFloat = 20
 /// Between a card's lines, and around its figure.
 private let lineGap: CGFloat = 6
 private let figureGap: CGFloat = 10
@@ -59,7 +59,7 @@ struct PositionCardView: View {
             Text(row.distanceText).textStyle(.wideFigure).foregroundStyle(Color.textPrimary)
             VStack(alignment: .leading, spacing: 0) {
                 Text("to liquidation")
-                Text(row.priceText)
+                if let price = row.priceText { Text(price) }
             }
             .textStyle(.wideCaption)
             .foregroundStyle(Color.textSecondaryStrong)

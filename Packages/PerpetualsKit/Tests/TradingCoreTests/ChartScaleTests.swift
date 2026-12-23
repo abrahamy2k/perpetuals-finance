@@ -49,6 +49,36 @@ final class ChartScaleTests: XCTestCase {
         XCTAssertEqual(NumberFormat.price(scale.domainLow), "$93.47")
     }
 
+    /// On the venue's rules a long at 1X cannot be liquidated: no price is said for it, and the chart has no line
+    /// and no room for one.
+    func testALongAtOneTimesHasNoLiquidationPrice() throws {
+        let sol = try XCTUnwrap(DemoData.market("SOL-USD"))
+        let rules = TradingRules.live(margin: VenueMarginRule(maxLeverage: 20))
+        let position = Position(
+            id: "p", marketSymbol: sol.symbol, direction: .long, leverage: 1, margin: 70, size: 70,
+            entryPrice: sol.price)
+        let snapshot = position.snapshot(markPrice: sol.price, rules: rules)
+        let row = PositionRow(snapshot: snapshot, baseAsset: "SOL")
+        XCTAssertEqual(row.distanceLine, "100% to liquidation")
+        XCTAssertNil(row.priceText)
+        XCTAssertEqual(NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: .long), "None")
+        let preview = OrderPreview(
+            ticket: OrderTicket(market: sol, direction: .long, leverage: 1), amount: 70, rules: rules)
+        let reading = LeverageReading(preview, maximum: 20)
+        XCTAssertEqual(reading.ticketLine, "100% to liquidation")
+        XCTAssertNil(reading.liquidationText)
+        XCTAssertEqual(TicketCopy.priceMoved(preview, ticker: "SOL"), "SOL moved to $187.01.")
+        XCTAssertEqual(
+            TicketCopy.marginAdded(amount: 20, liquidation: snapshot.liquidationPrice, direction: .long),
+            "$20.00 added. PnL in dollars stays the same.")
+        let scale = ChartScale(
+            low: sol.price - 5, high: sol.price + 5, entry: sol.price, liquidation: snapshot.liquidationPrice,
+            mark: sol.price, direction: .long)
+        XCTAssertNil(scale.edgeLabel)
+        XCTAssertFalse(scale.liquidationInside)
+        XCTAssertGreaterThan(scale.domainLow, sol.price - 6)
+    }
+
     /// The edge label and the card over the chart say one distance, also when it is exactly on a step.
     func testTheEdgeLabelReadsTheDistanceOfThePosition() {
         for market in DemoData.markets {

@@ -51,17 +51,19 @@ public struct LeverageReading: Hashable, Sendable {
     public var state: RiskState { assessment.state }
 
     /// `19.5%`, rounded toward danger.
-    public var distanceText: String { NumberFormat.riskPercent(distance) }
+    public var distanceText: String { NumberFormat.distancePercent(distance) }
 
-    /// `Liquidation at $150.55`.
-    public var liquidationText: String {
-        "Liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
+    /// `Liquidation at $150.55`; nothing for a long at 1X, which has no such price.
+    public var liquidationText: String? {
+        NumberFormat.liquidationLine(liquidationPrice, direction: direction)
     }
 
-    /// The ticket's line, one phrase so it stays one line at every demo price (flows.md v2.3):
+    /// The ticket's line, one phrase so it stays one line at every demo price:
     /// `19.5% to liquidation at $150.55`.
     public var ticketLine: String {
-        "\(distanceText) to liquidation at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
+        let line = "\(distanceText) to liquidation"
+        guard liquidationPrice > 0 else { return line }
+        return line + " at " + NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
     }
 
     /// `Safe`, `Caution` or `Danger`.
@@ -91,6 +93,7 @@ public struct LeverageReading: Hashable, Sendable {
 
     /// The slider's spoken value: `25X. Liquidation price $180.47, 3.5% below. Caution.`
     public var accessibilityValue: String {
+        guard liquidationPrice > 0 else { return "\(leverage)X. No liquidation price." }
         let side = direction == .long ? "below" : "above"
         let price = NumberFormat.liquidationPrice(liquidationPrice, direction: direction)
         let word = state == .safe ? "" : " \(stateWord)."
@@ -116,7 +119,7 @@ public struct LeverageChip: Hashable, Sendable, Identifiable {
 public enum TicketCopy {
     public static let enterAmount = "Enter an amount to see the liquidation price."
 
-    /// The error line for the first issue, as flows.md §8 words it.
+    /// The error line for the first issue.
     public static func message(for issue: TicketIssue) -> String {
         switch issue {
         case .aboveAvailable(let available):

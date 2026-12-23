@@ -2,8 +2,8 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// An open position on its market's detail (flows.md §4): a calm text card with the result, then the distance and the
-/// liquidation price on their own lines. The whole card opens the position.
+/// An open position on its market's detail: a calm text card with the result, then the distance and the liquidation
+/// price as one phrase. The whole card opens the position.
 struct MarketPositionCard: View {
     let row: PositionRow
     let open: () -> Void
@@ -33,14 +33,15 @@ struct MarketPositionCard: View {
                     }
                     .amountLine()
                 }
-                Text(row.distanceText + " to liquidation").textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
-                Text(row.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textSecondaryStrong)
+                Text(row.distanceLine).textStyle(.wideLabel).foregroundStyle(Color.textPrimary)
                 if let label = row.rowLabel { stateLine(label) }
             }
             .multilineTextAlignment(.leading)
             .padding(Spacing.s16)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .background(Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: Radius.lg, style: .continuous))
+            .background(
+                Color.bgRaised.opacity(0.8), in: RoundedRectangle(cornerRadius: positionRadius, style: .continuous)
+            )
             .contentShape(Rectangle())
             .accessibilityElement(children: .combine)
         }

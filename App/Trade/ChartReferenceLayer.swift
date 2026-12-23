@@ -2,7 +2,7 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
-/// What the P2 chart reads against: the core's scale, the entry and the liquidation price.
+/// What a position's chart reads against: the core's scale, the entry and the liquidation price.
 struct ChartReferences: Equatable {
     let scale: ChartScale
     let entry: Decimal
@@ -21,10 +21,11 @@ struct ChartReferences: Equatable {
 
     /// Added to the chart's summary: `Entry $0.2340. Liquidation $0.2118, 4.3% below the mark.`
     func accessibilitySummary(mark: Decimal) -> String {
+        guard liquidation > 0 else { return "Entry \(NumberFormat.price(entry)). No liquidation price." }
         let distance = mark > 0 ? Decimal.settled(abs(mark - liquidation) / mark) : 0
         return "Entry \(NumberFormat.price(entry)). Liquidation "
             + "\(NumberFormat.liquidationPrice(liquidation, direction: direction)), "
-            + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above") the mark."
+            + "\(NumberFormat.distancePercent(distance)) \(direction == .long ? "below" : "above") the mark."
     }
 }
 
@@ -100,7 +101,7 @@ struct ChartReferenceLayer: View {
             label(edge, color: .textSecondaryStrong)
                 .offset(x: 4, y: references.direction == .long ? height - 18 : 0)
                 .opacity(isUnderReading(references.direction == .long ? height - 18 : 0) ? 0 : 1)
-        } else {
+        } else if references.liquidation > 0 {
             let line = y(NSDecimalNumber(decimal: references.liquidation).doubleValue)
             Path { $0.addLines([CGPoint(x: 0, y: line), CGPoint(x: plot, y: line)]) }
                 .stroke(color, lineWidth: 1)

@@ -25,7 +25,7 @@ final class TicketModel {
     /// Follows the account, so funds added from the ticket clear its error (flow H).
     var available: Decimal
     private(set) var input = AmountInput()
-    private(set) var limitInput = AmountInput(maxIntegerDigits: 7, maxFractionDigits: 6)
+    private(set) var limitInput = AmountInput.price
     private(set) var isLimit = false
     /// Which field the keypad types into.
     private(set) var target = Target.amount

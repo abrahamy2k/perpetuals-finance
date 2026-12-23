@@ -1,8 +1,8 @@
 import Foundation
 
-/// The P2 chart's references (flows.md §5 N, v2.6): a domain widened to the entry and, when it is within 10% of
+/// The references of a position's chart: a domain widened to the entry and, when it is within 10% of
 /// the mark, the liquidation price, padded 8% of the span; "nice" gridlines; and an edge label when liquidation
-/// is too far to plot without crushing the scale.
+/// is too far to plot without crushing the scale. A long at 1X has neither line nor label.
 public struct ChartScale: Hashable, Sendable {
     public let domainLow: Decimal
     public let domainHigh: Decimal
@@ -29,7 +29,7 @@ public struct ChartScale: Hashable, Sendable {
         }
         // The edge label gets its own band on liquidation's side, so no line runs through it: a quarter of the
         // span is added there, a fifth of the plot (32 pt of 160, more than a 14 pt label plus 8).
-        if !inside {
+        if !inside, liquidation > 0 {
             let band = (top - bottom) / 4
             if direction == .long { bottom -= band } else { top += band }
         }
@@ -38,10 +38,10 @@ public struct ChartScale: Hashable, Sendable {
         domainHigh = top
         gridlines = Self.gridlines(low: domainLow, high: domainHigh)
         edgeLabel =
-            inside
+            inside || liquidation <= 0
             ? nil
             : "Liquidation \(NumberFormat.liquidationPrice(liquidation, direction: direction)) \u{00B7} "
-                + "\(NumberFormat.riskPercent(distance)) \(direction == .long ? "below" : "above")"
+                + "\(NumberFormat.distancePercent(distance)) \(direction == .long ? "below" : "above")"
     }
 
     /// One label height plus 8 pt, as a share of the plot's span: 22 pt of 160, rounded up to a fifth.
@@ -106,7 +106,7 @@ public struct ContextPanelReading: Hashable, Sendable {
         title =
             riskiest.position.marketSymbol.replacingOccurrences(of: "-USD", with: "") + " "
             + riskiest.position.direction.rawValue
-        figure = NumberFormat.riskPercent(riskiest.risk.distanceToLiquidation)
+        figure = NumberFormat.distancePercent(riskiest.risk.distanceToLiquidation)
         state = riskiest.assessment.state
         label = riskiest.assessment.label ?? (riskiest.assessment.state == .safe ? "Safe" : nil)
     }

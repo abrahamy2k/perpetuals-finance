@@ -112,7 +112,7 @@ private struct ReadingCard: View {
             }
             DistanceMeter(reading: reading)
                 .frame(height: 12)
-            Text(reading.liquidationText)
+            Text(reading.liquidationText ?? " ")
                 .textStyle(.wideCaption)
                 .foregroundStyle(Color.textPrimary)
                 .transaction { $0.animation = nil }

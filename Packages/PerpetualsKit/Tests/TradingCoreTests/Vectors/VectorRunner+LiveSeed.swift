@@ -183,7 +183,9 @@ extension VectorRunner {
         }
         let expected = item["expected"]
         expect(readings.map { name($0.state) }, expected["states"].array.map(\.text), "\(id) states")
-        expect(readings.map(\.distanceText), expected["distances"].array.map(\.text), "\(id) distances")
+        // The figures. A screen writes the whole way as 100%.
+        let distances = readings.map { NumberFormat.riskPercent($0.distance) }
+        expect(distances, expected["distances"].array.map(\.text), "\(id) distances")
         expect(readings.last?.distanceText, expected["atMaximum"].string, "\(id) at the maximum")
         if let atFive = expected["at5X"].string { expect(readings[4].distanceText, atFive, "\(id) at 5X") }
         expect(readings.first { $0.state != .safe }?.leverage, expected["cautionFrom"].int, "\(id) Caution from")

@@ -82,16 +82,22 @@ public enum NumberFormat {
     /// A liquidation price, rounded toward the mark at display precision: up for a long,
     /// down for a short. `146.832` reads `$146.84` on a long; `4,207.5375` reads `$4,207.53` on a short.
     /// The band comes from the value rounded that way: `0.99994` reads `$1.00` on a long and
-    /// `0.99996` reads `$0.9999` on a short.
+    /// `0.99996` reads `$0.9999` on a short. A long at 1X cannot be liquidated: `None`.
     public static func liquidationPrice(
         _ price: Decimal,
         direction: Direction,
         separators: Separators = .us
     ) -> String {
+        guard price > 0 else { return "None" }
         let toward: Decimal.RoundingDirection = direction == .long ? .up : .down
         let scale = priceScale(for: price) { $0.rounded(scale: $1, toward: toward) }
         let rounded = price.rounded(scale: scale, toward: toward)
         return localise(priceText(rounded, scale: scale), separators)
+    }
+
+    /// `Liquidation at $150.55`; nothing when there is no such price.
+    public static func liquidationLine(_ price: Decimal, direction: Direction) -> String? {
+        price > 0 ? "Liquidation at " + liquidationPrice(price, direction: direction) : nil
     }
 
     /// Decimals for a price of this magnitude: 1 and above, two; 0.1 to under 1, four; under 0.1, six.
@@ -137,6 +143,9 @@ public enum NumberFormat {
     public static func bufferPercent(_ fraction: Decimal, separators: Separators = .us) -> String {
         fraction == 1 ? "100%" : riskPercent(fraction, separators: separators)
     }
+
+    /// The distance to liquidation: `19.5%`, and `100%` for a long that cannot be liquidated.
+    public static func distancePercent(_ fraction: Decimal) -> String { bufferPercent(fraction) }
 
     /// A funding rate, four decimals: `0.0041%`, `−0.0041%`.
     public static func fundingPercent(_ fraction: Decimal, separators: Separators = .us) -> String {

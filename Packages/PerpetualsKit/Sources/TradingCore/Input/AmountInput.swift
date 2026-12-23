@@ -13,6 +13,8 @@ public struct AmountInput: Hashable, Sendable {
 
     public let maxIntegerDigits: Int
     public let maxFractionDigits: Int
+    /// A price takes only the decimals it is shown with: two from $1, four from $0.10 and six under it.
+    public let isPrice: Bool
 
     /// Canonical text: digits with a period as the decimal mark. Empty when nothing is typed.
     public private(set) var text: String = ""
@@ -20,7 +22,17 @@ public struct AmountInput: Hashable, Sendable {
     public init(maxIntegerDigits: Int = 7, maxFractionDigits: Int = 2) {
         self.maxIntegerDigits = maxIntegerDigits
         self.maxFractionDigits = maxFractionDigits
+        isPrice = false
     }
+
+    private init(priceIntegerDigits: Int) {
+        maxIntegerDigits = priceIntegerDigits
+        maxFractionDigits = 6
+        isPrice = true
+    }
+
+    /// An empty price.
+    public static let price = AmountInput(priceIntegerDigits: 7)
 
     public var isEmpty: Bool {
         text.isEmpty
@@ -86,7 +98,9 @@ public struct AmountInput: Hashable, Sendable {
         if let separator = text.firstIndex(of: ".") {
             let fractionCount = text.distance(from: separator, to: text.endIndex) - 1
             guard fractionCount < maxFractionDigits else { return false }
-            text.append(String(digit))
+            let next = text + String(digit)
+            if isPrice, fractionCount + 1 > NumberFormat.priceScale(for: Decimal.exact(next)) { return false }
+            text = next
             return true
         }
         if text == "0" {

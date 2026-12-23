@@ -11,9 +11,9 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
     public let returnText: String
     public let isGain: Bool?
     public let distanceText: String
-    public let liquidationText: String
+    public let liquidationText: String?
     /// `at $0.2118`, the price half of line two (flows.md v2.3).
-    public let priceText: String
+    public let priceText: String?
     public let state: RiskState
 
     public init(snapshot: PositionSnapshot, baseAsset: String) {
@@ -28,10 +28,12 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
         pnlText = NumberFormat.signedDollars(pnl)
         returnText = NumberFormat.signedPercent(snapshot.returnOnMargin)
         isGain = pnl == 0 ? nil : pnl > 0
-        distanceText = NumberFormat.riskPercent(snapshot.risk.distanceToLiquidation)
+        distanceText = NumberFormat.distancePercent(snapshot.risk.distanceToLiquidation)
         liquidationText =
-            "Liquidation at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
-        priceText = "at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction)
+            NumberFormat.liquidationLine(snapshot.liquidationPrice, direction: position.direction)
+        priceText =
+            snapshot.liquidationPrice > 0
+            ? "at " + NumberFormat.liquidationPrice(snapshot.liquidationPrice, direction: position.direction) : nil
         state = snapshot.assessment.state
         stateWord = snapshot.assessment.label
         rowLabel = snapshot.assessment.rowLabel
@@ -44,7 +46,12 @@ public struct PositionRow: Identifiable, Hashable, Sendable {
 
     /// Line two as one string: `4.3% to liquidation at $0.2118 · Caution · under 5%`.
     public var rowLine: String {
-        "\(distanceText) to liquidation \(priceText)" + (rowLabel.map { " \u{00B7} \($0)" } ?? "")
+        distanceLine + (rowLabel.map { " \u{00B7} \($0)" } ?? "")
+    }
+
+    /// `19.9% to liquidation at $45.89`.
+    public var distanceLine: String {
+        "\(distanceText) to liquidation" + (priceText.map { " " + $0 } ?? "")
     }
 
     /// The list's summary line: `3 open · Unrealised −$78.39, before fees`.

@@ -99,6 +99,25 @@ final class AmountInputTests: XCTestCase {
         XCTAssertFalse(input.paste("1,950.14", separators: commaDecimal))
     }
 
+    /// A price takes the decimals it is shown with, so the line that repeats it says the same.
+    func testAPriceTakesTheDecimalsItIsShownWith() {
+        func typed(_ keys: String) -> String {
+            var input = AmountInput.price
+            for key in keys {
+                input.press(key == "." ? .decimalSeparator : .digit(key.wholeNumberValue ?? 0))
+            }
+            return input.text
+        }
+        XCTAssertEqual(typed("57.123456"), "57.12")
+        XCTAssertEqual(typed("0.234567"), "0.2345")
+        XCTAssertEqual(typed("0.0453589"), "0.045358")
+        for keys in ["57.123456", "0.234567", "0.0453589", "1.999", "0.99999"] {
+            XCTAssertEqual(NumberFormat.price(.exact(typed(keys))), "$" + typed(keys), keys)
+        }
+        var pasted = AmountInput.price
+        XCTAssertTrue(pasted.paste("$0.045358"))
+    }
+
     func testPasteRefusesWhatItCannotRead() {
         var input = typed("70")
         let unreadable = [

@@ -5,7 +5,8 @@ import TradingCore
 /// The distance reading of a position, open or just opened.
 struct PositionReading {
     let distanceText: String
-    let liquidationText: String
+    /// Nothing when the position has no such price, as a long at 1X.
+    let liquidationText: String?
     let state: RiskState
     /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
     let stateWord: String
@@ -32,8 +33,8 @@ struct PositionReading {
     private init(
         distance: Decimal, liquidation: Decimal, direction: Direction, assessment: RiskAssessment, entryGap: Decimal
     ) {
-        distanceText = NumberFormat.riskPercent(distance)
-        liquidationText = "Liquidation at " + NumberFormat.liquidationPrice(liquidation, direction: direction)
+        distanceText = NumberFormat.distancePercent(distance)
+        liquidationText = NumberFormat.liquidationLine(liquidation, direction: direction)
         state = assessment.state
         stateWord = assessment.label ?? "Safe"
         // The threshold is said once: when the label already carries it, the distance reason is dropped.
@@ -87,7 +88,9 @@ struct DistanceReadingView: View {
             // A tap ends the draw where it is final: a new meter, already there.
             .id(opening == nil)
             .frame(height: 12)
-            Text(reading.liquidationText).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+            if let liquidation = reading.liquidationText {
+                Text(liquidation).textStyle(.wideCaption).foregroundStyle(Color.textPrimary)
+            }
         }
         .frame(maxWidth: .infinity, alignment: .leading)
     }

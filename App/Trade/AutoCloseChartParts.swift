@@ -68,11 +68,13 @@ struct AutoCloseBackdrop: View {
         // On the side of the entry the price is not on.
         label("Entry \(NumberFormat.price(entry))", color: .textSecondaryStrong)
             .offset(x: Spacing.s12, y: y(basis.referencePrice) <= entryY ? entryY + 2 : entryY - 18)
-        label(
-            "Liquidation \(NumberFormat.liquidationPrice(basis.liquidationPrice, direction: basis.direction))",
-            color: source.isDanger ? dangerColor : (against == .liquidation ? .textPrimary : .textSecondaryStrong)
-        )
-        .offset(x: Spacing.s12, y: y(basis.liquidationPrice) + (isLong ? 2 : -18))
+        if basis.liquidationPrice > 0 {
+            label(
+                "Liquidation \(NumberFormat.liquidationPrice(basis.liquidationPrice, direction: basis.direction))",
+                color: source.isDanger ? dangerColor : (against == .liquidation ? .textPrimary : .textSecondaryStrong)
+            )
+            .offset(x: Spacing.s12, y: y(basis.liquidationPrice) + (isLong ? 2 : -18))
+        }
     }
 
     private func label(_ text: String, color: Color) -> some View {
