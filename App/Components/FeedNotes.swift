@@ -77,7 +77,7 @@ struct ConfirmationBannerView: View {
             Label {
                 Text(text).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                // Tabler info-circle for an outcome, circle-check for a confirmation (shared/icons/ui).
+                // Tabler info-circle for an outcome, circle-check for a confirmation.
                 TablerIcon(name: isOutcome ? "info-circle" : "circle-check")
             }
             // Figma 1741:3002: a capsule in Body/Default; opaque, as the Reduce Transparency variant 1746:28405.
@@ -126,20 +126,15 @@ struct EventBannerView: View {
     let dismiss: () -> Void
     /// Over the title of a sheet with no room above it: small enough to leave the figure under the title in sight.
     var isTight = false
-    /// VoiceOver says it once, at default priority, wherever it is told first.
+    /// VoiceOver says it once, wherever it is told first.
     let isNews: () -> Bool
-
-    private var isLiquidated: Bool {
-        if case .away(let away) = event { return away.kind == .liquidated }
-        return false
-    }
 
     var body: some View {
         Button(action: open ?? dismiss) {
             Label {
                 Text(event.text).fixedSize(horizontal: false, vertical: true)
             } icon: {
-                if isLiquidated {
+                if event.isLiquidation {
                     TablerIcon(name: "alert-triangle").foregroundStyle(dangerColor)
                 } else {
                     TablerIcon(name: event.positionID == nil ? "info-circle" : "circle-check")
@@ -160,9 +155,22 @@ struct EventBannerView: View {
         .accessibilityHint(event.positionID == nil || open == nil ? "Dismisses" : "Opens the position")
         .accessibilityAction(named: "Dismiss", dismiss)
         .accessibilityIdentifier("banner.event")
-        .onAppear { if isNews() { AccessibilityNotification.Announcement(event.text).post() } }
+        .onAppear { if isNews() { announce() } }
         // Beyond this it would reach the buttons under it.
-        .dynamicTypeSize(...(isTight ? DynamicTypeSize.accessibility3 : .accessibility5))
+        .dynamicTypeSize(...largest)
+    }
+
+    private var largest: DynamicTypeSize { isTight ? .accessibility3 : .accessibility5 }
+
+    /// A liquidation is said over what VoiceOver is reading. The others wait, and may be left unsaid.
+    private func announce() {
+        guard event.isLiquidation else {
+            AccessibilityNotification.Announcement(event.text).post()
+            return
+        }
+        var words = AttributedString(event.text)
+        words.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(words).post()
     }
 }
 

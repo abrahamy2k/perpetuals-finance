@@ -125,13 +125,15 @@ final class HomeModel {
     }
 
     /// A sheet or a result covers the screen, and with it Home's own line: an event is told over it.
-    var isCovered = false {
-        didSet {
-            // Uncovered on Home, its line tells what ended.
-            guard oldValue, !isCovered, isOnHome else { return }
-            events.removeAway(nil)
-            showQueuedBanner()
-        }
+    private var isCovered = false
+
+    func cover(_ isCovered: Bool) {
+        let wasCovered = self.isCovered
+        self.isCovered = isCovered
+        // Uncovered on Home, its line tells what ended.
+        guard wasCovered, !isCovered, isOnHome else { return }
+        events.removeAway(nil)
+        showQueuedBanner()
     }
 
     /// Put away, not read: Home's line keeps it until View.

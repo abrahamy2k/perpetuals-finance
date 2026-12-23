@@ -15,8 +15,10 @@ final class EventStage {
     var strip = CGRect.zero
     var screenHeight: CGFloat = 0
     @ObservationIgnored private var spoken: Set<String> = []
+    @ObservationIgnored private var between: Task<Void, Never>?
 
-    var isCovered: Bool { places.isCovered }
+    /// Kept apart from the places: the root hears of a sheet coming and going, not of each height it is dragged to.
+    private(set) var isCovered = false
     /// Covered, or uncovered a moment ago.
     var isBusy: Bool { isCovered || isBetween }
 
@@ -34,19 +36,29 @@ final class EventStage {
     }
 
     fileprivate func room(for id: String) -> CGFloat {
-        places.room(for: id, endingAt: wholeBottom, screenHeight: screenHeight)
+        guard wholeBottom > 0 else { return 0 }
+        return places.room(for: id, endingAt: wholeBottom, screenHeight: screenHeight)
     }
 
     fileprivate func set(_ cover: EventPlaces.Cover, isBusy: Bool, for id: String) {
-        places.set(cover, isBusy: isBusy, for: id)
+        between?.cancel()
+        var next = places
+        next.set(cover, isBusy: isBusy, for: id)
+        if next != places { places = next }
+        if !isCovered { isCovered = true }
+        if isBetween { isBetween = false }
     }
 
+    /// The last to leave starts the wait: an earlier one never ends it.
     fileprivate func remove(_ id: String) {
+        between?.cancel()
         places.remove(id)
         guard !places.isCovered else { return }
-        isBetween = true
-        Task {
+        if !isBetween { isBetween = true }
+        if isCovered { isCovered = false }
+        between = Task {
             try? await Task.sleep(for: .milliseconds(600))
+            guard !Task.isCancelled else { return }
             isBetween = false
         }
     }
@@ -70,11 +82,16 @@ private struct SheetCover: ViewModifier {
 
     @State private var id = UUID().uuidString
     @State private var height: CGFloat = 0
+    /// Nothing is said of a sheet that has left: it would cover the tabs for the rest of the visit.
+    @State private var isGone = false
     @Environment(EventStage.self) private var stage: EventStage?
+    @Environment(\.reducesMotion) private var reduceMotion
 
     func body(content: Content) -> some View {
+        let room: CGFloat = stage?.room(for: id) ?? 0
         content
-            .padding(.top, stage?.room(for: id) ?? 0)
+            .padding(.top, room)
+            .animation(reduceMotion ? nil : .easeOut(duration: 0.2), value: room)
             .onGeometryChange(for: CGFloat.self) {
                 $0.size.height + $0.safeAreaInsets.bottom
             } action: {
@@ -82,10 +99,18 @@ private struct SheetCover: ViewModifier {
                 update()
             }
             .onChange(of: [isSending, makesRoom], initial: true) { _, _ in update() }
-            .onDisappear { stage?.remove(id) }
+            .onAppear {
+                isGone = false
+                update()
+            }
+            .onDisappear {
+                isGone = true
+                stage?.remove(id)
+            }
     }
 
     private func update() {
+        guard !isGone else { return }
         stage?.set(.sheet(height: height, makesRoom: makesRoom), isBusy: isSending || height == 0, for: id)
     }
 }
@@ -95,6 +120,7 @@ private struct TitleCover: ViewModifier {
 
     @State private var id = UUID().uuidString
     @State private var top: CGFloat = 0
+    @State private var isGone = false
     @Environment(EventStage.self) private var stage: EventStage?
 
     func body(content: Content) -> some View {
@@ -106,8 +132,18 @@ private struct TitleCover: ViewModifier {
                 update()
             }
             .onChange(of: waits, initial: true) { _, _ in update() }
-            .onDisappear { stage?.remove(id) }
+            .onAppear {
+                isGone = false
+                update()
+            }
+            .onDisappear {
+                isGone = true
+                stage?.remove(id)
+            }
     }
 
-    private func update() { stage?.set(.screen(titleTop: top), isBusy: waits, for: id) }
+    private func update() {
+        guard !isGone else { return }
+        stage?.set(.screen(titleTop: top), isBusy: waits, for: id)
+    }
 }

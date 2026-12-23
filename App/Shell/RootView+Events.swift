@@ -7,16 +7,15 @@ import TradingCore
 extension RootView {
     func withEventsOverSheets(_ content: some View) -> some View {
         let event = stage.isCovered ? model.eventBanner : nil
+        let isWaiting: Bool = event.map { stage.telling($0) == .waits } ?? true
+        let touchable: CGRect = isWaiting ? .zero : stage.strip
         return
             content
             .environment(stage)
             .onChange(of: event == nil) { _, isOver in if isOver { stage.clear() } }
-            .onChange(of: stage.isBusy) { _, isBusy in model.isCovered = isBusy }
+            .onChange(of: stage.isBusy) { _, isBusy in model.cover(isBusy) }
             .background {
-                EventWindow(
-                    isActive: event != nil,
-                    touchable: event.map { stage.telling($0) == .waits } ?? true ? .zero : stage.strip
-                ) {
+                EventWindow(isActive: event != nil, touchable: touchable) {
                     EventStrip(event: event, stage: stage, dismiss: model.dismissEvent)
                         .environment(\.dangerColor, overlayDanger)
                         .environment(\.reducesMotion, reduceMotion)
