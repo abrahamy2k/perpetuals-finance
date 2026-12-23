@@ -106,6 +106,8 @@ struct SheetHeader: View {
     let title: String
     /// A word at the trailing edge that changes how the sheet is used.
     var action: TextLink?
+    /// What the sheet sent has no answer yet: it cannot be left.
+    var isSending = false
     let close: () -> Void
 
     var body: some View {
@@ -117,11 +119,14 @@ struct SheetHeader: View {
                 .padding(.horizontal, 56)
             HStack {
                 RoundGlassButton(icon: "x", label: "Close", action: close)
+                    .disabled(isSending)
+                    .opacity(isSending ? 0.5 : 1)
                 Spacer()
                 action
             }
         }
         .frame(minHeight: 44)
+        .background(NoticeTitle(isQuiet: isSending))
     }
 }
 

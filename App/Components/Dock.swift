@@ -1,7 +1,8 @@
 import DesignSystem
 import SwiftUI
 
-/// The dock: four labelled tabs in a glass pill and the + for a new trade in its own glass circle.
+/// The dock: four labelled tabs in a glass pill and Trade in its own glass circle, with the icon and
+/// the name it has on Home. The plus means Add funds, nowhere else.
 struct Dock: View {
     @Binding var selection: AppTab
     let newTrade: () -> Void
@@ -19,7 +20,7 @@ struct Dock: View {
                 .dockGlass(in: Capsule())
 
                 Button(action: newTrade) {
-                    Image("UI/plus")
+                    Image("UI/trade")
                         .resizable()
                         .frame(width: 24, height: 24)
                         .foregroundStyle(Color.iconPrimary)
@@ -28,16 +29,17 @@ struct Dock: View {
                 }
                 .buttonStyle(.press)
                 .dockGlass(in: Circle())
-                .accessibilityLabel("New trade")
+                .accessibilityLabel("Trade")
                 .accessibilityShowsLargeContentViewer {
                     Label {
-                        Text("New trade")
+                        Text("Trade")
                     } icon: {
-                        Image("UI/plus")
+                        Image("UI/trade")
                     }
                 }
             }
         }
+        .enters(9)
         .padding(.horizontal, Spacing.s16)
         .padding(.top, Spacing.s16)
         .background(alignment: .top) {
@@ -76,10 +78,11 @@ private struct DockTab: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .background {
                 if isSelected {
-                    Capsule()
-                        .fill(Color.brandAccent.opacity(0.24))
+                    RoundedRectangle(cornerRadius: 22)
+                        .fill(Color.brandAccent.opacity(0.28))
                         .frame(width: 56, height: 44)
-                        .blur(radius: 8)
+                        .blur(radius: 7)
+                        .offset(y: -8)
                 }
             }
             .contentShape(Rectangle())

@@ -52,6 +52,8 @@ enum Palette {
     static let whiteA08 = Color(hex: 0xFFFFFF, opacity: 0.08)
     static let whiteA04 = Color(hex: 0xFFFFFF, opacity: 0.04)
     static let ink925A62 = Color(hex: 0x04121E, opacity: 0.62)
+    static let whiteA10 = Color(hex: 0xFFFFFF, opacity: 0.1)
+    static let whiteA20 = Color(hex: 0xFFFFFF, opacity: 0.2)
     static let whiteA06 = Color(hex: 0xFFFFFF, opacity: 0.06)
     static let slate700 = Color(hex: 0x25313A)
     static let ink950A28 = Color(hex: 0x020F1A, opacity: 0.28)
@@ -73,6 +75,11 @@ extension Color {
 
 extension Color {
     public static let surfaceGlass = Palette.whiteA08
+    /// The ground of a note.
+    public static let surfaceNote = Palette.whiteA06
+    /// A digit of the keypad.
+    public static let surfaceKey = Palette.whiteA10
+    public static let surfaceKeyPressed = Palette.whiteA20
     /// Lift under a quiet card.
     public static let surfaceQuiet = Palette.whiteA04
     /// Ink of a glass card, over the backdrop.
@@ -94,7 +101,6 @@ extension Color {
     public static let surfaceTintStrongOpaque = Palette.slate700
     /// Tint over the native glass of the dock and the + button.
     public static let glassTint = Palette.ink950A28
-    public static let glassWash = Palette.whiteA06
     public static let glassRim = Palette.whiteA14
     /// Light caught on the sides of a content card.
     public static let glassEdge = Palette.whiteA64

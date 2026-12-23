@@ -2,6 +2,12 @@ import DesignSystem
 import SwiftUI
 import TradingCore
 
+/// One tap on a screen. Two in the same place are two.
+struct ScreenTap: Equatable {
+    let place: CGPoint
+    let time: TimeInterval
+}
+
 /// The write button of an order that opens in Danger. The finger holds it while it fills, and letting go cancels. A
 /// tap or VoiceOver takes two steps instead: the first asks, the second sends, and it is heard only once the same
 /// pause has passed. The rule is `HoldToSend`. When the order changes under it, the button goes back to rest.
@@ -10,12 +16,15 @@ struct HoldButton<Order: Equatable>: View {
     let confirmLabel: String
     /// What it would send.
     let order: Order
+    /// Where a finger tapped on the screen last: one that is not on the button drops its question.
+    var tapped: ScreenTap?
     /// It is being held, or its question waits for an answer: the figures stand still meanwhile.
     let onPressing: (Bool) -> Void
     let send: () -> Void
 
     @State private var state = HoldToSend.rest
     @State private var size = CGSize.zero
+    @State private var frame = CGRect.zero
     /// When the finger that is down landed; the system clears it when it takes the touch away.
     @GestureState private var finger: TimeInterval?
     /// A finger that slid off and came back has let go: it must land again.
@@ -52,6 +61,9 @@ struct HoldButton<Order: Equatable>: View {
                 if isHolding { handle(.lost) }
             }
             .onChange(of: order) { handle(.changed) }
+            .onChange(of: tapped) { _, tap in
+                if let tap, !frame.contains(tap.place) { handle(.dismissed) }
+            }
             .onChange(of: isEnabled) { _, enabled in if !enabled { handle(.changed) } }
             .onChange(of: state.isPress) { _, pressing in onPressing(pressing) }
             .onDisappear { if state.isPress { onPressing(false) } }
@@ -66,6 +78,11 @@ struct HoldButton<Order: Equatable>: View {
             .background { fill }
             .contentShape(Capsule())
             .onGeometryChange(for: CGSize.self, of: \.size) { size = $0 }
+            .onGeometryChange(for: CGRect.self) {
+                $0.frame(in: .global)
+            } action: {
+                frame = $0
+            }
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(text)
             .accessibilityAddTraits(.isButton)
