@@ -91,7 +91,7 @@ struct AddedMarginResult: View {
         }
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(copy.changeLine.replacingOccurrences(of: "\u{2192}", with: "to"))
-        .accessibilityValue(added.after.assessment.label ?? "Safe")
+        .accessibilityValue(added.after.assessment.label ?? TicketCopy.noWarning)
         .accessibilityIdentifier("addMargin.change")
     }
 }

@@ -53,10 +53,10 @@ public struct LeverageReading: Hashable, Sendable {
         NumberFormat.distanceLine(distance, liquidation: liquidationPrice, direction: direction)
     }
 
-    /// `Safe`, `Caution` or `Danger`.
+    /// `No warning`, `Caution` or `Danger`.
     public var stateWord: String {
         switch state {
-        case .safe: "Safe"
+        case .safe: TicketCopy.noWarning
         case .caution: "Caution"
         case .danger: "Danger"
         }
@@ -106,6 +106,10 @@ public struct LeverageChip: Hashable, Sendable, Identifiable {
 
 /// The ticket's lines for a typed amount.
 public enum TicketCopy {
+    /// What a reading says, aloud or in a row, while neither Caution nor Danger applies. No state is called
+    /// safe: a distance to liquidation promises nothing.
+    public static let noWarning = "No warning"
+
     public static let enterAmount = "Enter an amount to see the liquidation price."
 
     /// The error line for the first issue, as flows.md §8 words it.

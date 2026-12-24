@@ -62,7 +62,7 @@ struct OrderResultView: View {
                 "\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation "
                     + NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
             )
-            .accessibilityValue(preview.assessment.label ?? "Safe")
+            .accessibilityValue(preview.assessment.label ?? TicketCopy.noWarning)
             .accessibilityIdentifier("result.toLiquidation")
     }
 

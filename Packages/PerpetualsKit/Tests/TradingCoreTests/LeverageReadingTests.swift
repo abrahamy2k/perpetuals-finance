@@ -12,7 +12,7 @@ final class LeverageReadingTests: XCTestCase {
             market: try market("SOL-USD"), direction: .long, leverage: 5, margin: 70, rules: DemoData.rules
         )
         XCTAssertEqual(reading.ticketLine, "19.5% to liquidation at $150.55")
-        XCTAssertEqual(reading.stateWord, "Safe")
+        XCTAssertEqual(reading.stateWord, "No warning")
         XCTAssertNil(reading.reasonText)
         XCTAssertEqual(reading.sizeText, "Size $350.00")
         XCTAssertEqual(reading.accessibilityValue, "5X. Liquidation price $150.55, 19.5% below.")

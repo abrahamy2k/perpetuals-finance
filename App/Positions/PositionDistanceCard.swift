@@ -8,7 +8,7 @@ struct PositionReading {
     let liquidationText: String
     /// `at $0.2118`, under `to liquidation`.
     let priceText: String
-    /// `Safe`, `Caution \u{00B7} under 5%`, `Danger`: the word on the card. VoiceOver reads `stateWord`.
+    /// `No warning`, `Caution \u{00B7} under 5%`, `Danger`: the word on the card. VoiceOver reads `stateWord`.
     let shortState: String
     /// Where the entry sits on the meter.
     let entryFraction: Decimal
@@ -23,7 +23,7 @@ struct PositionReading {
             NumberFormat.liquidationSentence(snapshot.liquidationPrice, direction: snapshot.position.direction)
         let position = snapshot.position
         priceText = NumberFormat.liquidationAt(snapshot.liquidationPrice, direction: position.direction)
-        shortState = snapshot.assessment.rowLabel ?? "Safe"
+        shortState = snapshot.assessment.rowLabel ?? TicketCopy.noWarning
         let entryGap =
             snapshot.markPrice > 0 ? abs(position.entryPrice - snapshot.liquidationPrice) / snapshot.markPrice : 0
         entryFraction = MeterPosition(gap: entryGap).fraction
@@ -39,7 +39,7 @@ struct PositionReading {
             case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
             }
         meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
-        stateWord = snapshot.assessment.label ?? "Safe"
+        stateWord = snapshot.assessment.label ?? TicketCopy.noWarning
     }
 
     /// The position an order has just opened: its entry is the price of now.
@@ -49,12 +49,12 @@ struct PositionReading {
         liquidationText = NumberFormat.liquidationSentence(
             preview.liquidationPrice, direction: preview.direction)
         priceText = NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
-        shortState = preview.assessment.rowLabel ?? "Safe"
+        shortState = preview.assessment.rowLabel ?? TicketCopy.noWarning
         meter = MeterPosition(gap: preview.distanceToLiquidation)
         entryFraction = meter.fraction
         state = preview.assessment.state
         reasonText = nil
-        stateWord = preview.assessment.label ?? "Safe"
+        stateWord = preview.assessment.label ?? TicketCopy.noWarning
     }
 
     /// The position a leverage would open.
@@ -62,15 +62,15 @@ struct PositionReading {
         distanceText = leverage.distanceText
         liquidationText = leverage.liquidationText
         priceText = NumberFormat.liquidationAt(leverage.liquidationPrice, direction: leverage.direction)
-        shortState = leverage.assessment.rowLabel ?? "Safe"
+        shortState = leverage.assessment.rowLabel ?? TicketCopy.noWarning
         meter = leverage.meter
         entryFraction = meter.fraction
         state = leverage.state
         reasonText = nil
-        stateWord = leverage.assessment.label ?? "Safe"
+        stateWord = leverage.assessment.label ?? TicketCopy.noWarning
     }
 
-    /// `Safe`, `Caution · under 5% to liquidation`, `Danger`.
+    /// `No warning`, `Caution · under 5% to liquidation`, `Danger`.
     let stateWord: String
 }
 

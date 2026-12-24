@@ -13,7 +13,7 @@ extension VectorRunner {
         runNoticeAndMarginAddedCopy()
     }
 
-    /// Chips shown Reach Safe first, none selected on open.
+    /// Chips shown Clear warning first, none selected on open.
     private func runChipOrder() {
         for item in vectors["addMarginChips"].array where item["expected"].has("order") {
             let id = item["id"].text
