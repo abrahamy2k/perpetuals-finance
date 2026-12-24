@@ -67,6 +67,14 @@ final class LeverageReadingTests: XCTestCase {
         XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5])
     }
 
+    /// The day's move reads with its direction, to two decimals, and says nothing without a previous price.
+    func testDayMove() {
+        XCTAssertEqual(TicketCopy.dayMove(asset: "SOL", change24h: Decimal(string: "-0.048")), "SOL down 4.80% in 24h")
+        XCTAssertEqual(TicketCopy.dayMove(asset: "BTC", change24h: Decimal(string: "0.0018")), "BTC up 0.18% in 24h")
+        XCTAssertEqual(TicketCopy.dayMove(asset: "ETH", change24h: 0), "ETH flat in 24h")
+        XCTAssertNil(TicketCopy.dayMove(asset: "DOGE", change24h: nil))
+    }
+
     func testTicketCopy() {
         XCTAssertEqual(
             TicketCopy.message(for: .aboveAvailable(available: DemoData.account.available)),

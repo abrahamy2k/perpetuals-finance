@@ -110,6 +110,14 @@ public enum TicketCopy {
     /// safe: a distance to liquidation promises nothing.
     public static let noWarning = "No warning"
 
+    /// How far the market has gone in a day, to read the distance against: `SOL down 4.80% in 24h`. It stands
+    /// under the meter where a warning would, while there is none. Nothing when the venue gave no previous price.
+    public static func dayMove(asset: String, change24h: Decimal?) -> String? {
+        guard let change24h else { return nil }
+        if change24h == 0 { return "\(asset) flat in 24h" }
+        return "\(asset) \(change24h < 0 ? "down" : "up") \(NumberFormat.percent(abs(change24h))) in 24h"
+    }
+
     public static let enterAmount = "Enter an amount to see the liquidation price."
 
     /// The error line for the first issue, as flows.md §8 words it.

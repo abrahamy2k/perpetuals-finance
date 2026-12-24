@@ -8,7 +8,8 @@ struct PositionReading {
     let liquidationText: String
     /// `at $0.2118`, under `to liquidation`.
     let priceText: String
-    /// `No warning`, `Caution \u{00B7} under 5%`, `Danger`: the word on the card. VoiceOver reads `stateWord`.
+    /// `SOL down 4.80% in 24h`, `Caution \u{00B7} under 5%`, `Danger`: the line on the card. With no warning it is
+    /// the day's move when the caller has one, otherwise `No warning`. VoiceOver reads `stateWord`.
     let shortState: String
     /// Where the entry sits on the meter.
     let entryFraction: Decimal
@@ -16,14 +17,14 @@ struct PositionReading {
     let reasonText: String?
     let meter: MeterPosition
 
-    init(snapshot: PositionSnapshot) {
+    init(snapshot: PositionSnapshot, dayMove: String? = nil) {
         distanceText = NumberFormat.distance(
             snapshot.risk.distanceToLiquidation, liquidation: snapshot.liquidationPrice)
         liquidationText =
             NumberFormat.liquidationSentence(snapshot.liquidationPrice, direction: snapshot.position.direction)
         let position = snapshot.position
         priceText = NumberFormat.liquidationAt(snapshot.liquidationPrice, direction: position.direction)
-        shortState = snapshot.assessment.rowLabel ?? TicketCopy.noWarning
+        shortState = snapshot.assessment.rowLabel ?? dayMove ?? TicketCopy.noWarning
         let entryGap =
             snapshot.markPrice > 0 ? abs(position.entryPrice - snapshot.liquidationPrice) / snapshot.markPrice : 0
         entryFraction = MeterPosition(gap: entryGap).fraction
@@ -39,38 +40,38 @@ struct PositionReading {
             case .bufferUnder20?: "It has lost more than 80% of what it can lose before liquidation."
             }
         meter = MeterPosition(gap: snapshot.risk.distanceToLiquidation)
-        stateWord = snapshot.assessment.label ?? TicketCopy.noWarning
+        stateWord = snapshot.assessment.label ?? dayMove ?? TicketCopy.noWarning
     }
 
     /// The position an order has just opened: its entry is the price of now.
-    init(preview: OrderPreview) {
+    init(preview: OrderPreview, dayMove: String? = nil) {
         distanceText = NumberFormat.distance(
             preview.distanceToLiquidation, liquidation: preview.liquidationPrice)
         liquidationText = NumberFormat.liquidationSentence(
             preview.liquidationPrice, direction: preview.direction)
         priceText = NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
-        shortState = preview.assessment.rowLabel ?? TicketCopy.noWarning
+        shortState = preview.assessment.rowLabel ?? dayMove ?? TicketCopy.noWarning
         meter = MeterPosition(gap: preview.distanceToLiquidation)
         entryFraction = meter.fraction
         state = preview.assessment.state
         reasonText = nil
-        stateWord = preview.assessment.label ?? TicketCopy.noWarning
+        stateWord = preview.assessment.label ?? dayMove ?? TicketCopy.noWarning
     }
 
     /// The position a leverage would open.
-    init(leverage: LeverageReading) {
+    init(leverage: LeverageReading, dayMove: String? = nil) {
         distanceText = leverage.distanceText
         liquidationText = leverage.liquidationText
         priceText = NumberFormat.liquidationAt(leverage.liquidationPrice, direction: leverage.direction)
-        shortState = leverage.assessment.rowLabel ?? TicketCopy.noWarning
+        shortState = leverage.assessment.rowLabel ?? dayMove ?? TicketCopy.noWarning
         meter = leverage.meter
         entryFraction = meter.fraction
         state = leverage.state
         reasonText = nil
-        stateWord = leverage.assessment.label ?? TicketCopy.noWarning
+        stateWord = leverage.assessment.label ?? dayMove ?? TicketCopy.noWarning
     }
 
-    /// `No warning`, `Caution · under 5% to liquidation`, `Danger`.
+    /// `SOL down 4.80% in 24h` or `No warning`, `Caution · under 5% to liquidation`, `Danger`.
     let stateWord: String
 }
 
