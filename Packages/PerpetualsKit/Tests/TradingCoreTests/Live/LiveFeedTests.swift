@@ -126,7 +126,10 @@ final class LiveFeedTests: XCTestCase {
 
     // MARK: Pieces
 
-    func testTheTrailKeepsTwoMinutesWholeAndThenOneMarkAMinute() {
+    // These need no actor. On Linux, XCTest lists a synchronous test as a plain function, and one bound to the
+    // main actor stops the whole run before the first test.
+
+    nonisolated func testTheTrailKeepsTwoMinutesWholeAndThenOneMarkAMinute() {
         var trail = PriceTrail()
         for second in 0..<600 {
             trail.append(PricePoint(time: Date(timeIntervalSince1970: Double(second)), price: 1), drawnAt: nil)
@@ -136,7 +139,7 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertEqual(trail.points.count - old.count, 121)
     }
 
-    func testOnlyTheLastMarkBetweenTwoDrawsIsKept() {
+    nonisolated func testOnlyTheLastMarkBetweenTwoDrawsIsKept() {
         var trail = PriceTrail()
         for second in 1...4 {
             trail.append(
@@ -146,7 +149,7 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertEqual(trail.points.map(\.price), [1, 4])
     }
 
-    func testEachRangeReadsItsOwnCandles() {
+    nonisolated func testEachRangeReadsItsOwnCandles() {
         let minute: Int64 = 60_000
         let now = 1_440 * minute
         func candle(_ from: Int64, _ length: Int64, _ price: Decimal) -> VenueCandle {
@@ -169,7 +172,7 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertEqual(ChartSeries(status: .ready(history), high24h: 91).highText(mark: 95), "$95.00")
     }
 
-    func testTheSavedMarketsReadByTheVenuesRules() throws {
+    nonisolated func testTheSavedMarketsReadByTheVenuesRules() throws {
         let markets = SavedMarkets.load()
         XCTAssertEqual(markets.count, 22)
         let sol = try XCTUnwrap(markets.first { $0.id == "SOL-USD" })
@@ -178,7 +181,7 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertNotNil(DemoAccount.opening { id in markets.first { $0.id == id } })
     }
 
-    func testALiquidationInAGapSaysWhenAndThatPricesWereDelayed() {
+    nonisolated func testALiquidationInAGapSaysWhenAndThatPricesWereDelayed() {
         var account = DemoAccount()
         let at = Date(timeIntervalSince1970: 1_000)
         XCTAssertTrue(account.liquidate(positionID: "demo-doge-long", price: 0.2, whileDelayedAt: at))
@@ -187,7 +190,7 @@ final class LiveFeedTests: XCTestCase {
         XCTAssertFalse(account.liquidate(positionID: "demo-doge-long", price: 0.2, whileDelayedAt: at))
     }
 
-    func testTheHighCountsWhatTheVisitHasSeen() {
+    nonisolated func testTheHighCountsWhatTheVisitHasSeen() {
         let candle = VenueCandle(openTime: 0, closeTime: 59_999, open: 100, high: 101, low: 99, close: 100)
         let candles = ChartCandles(hour: [candle], day: [candle], now: 60_000)
         let visit = [PricePoint(at: 100_000, price: 110), PricePoint(at: 200_000, price: 105)]
