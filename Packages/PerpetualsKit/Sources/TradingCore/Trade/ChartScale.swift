@@ -108,6 +108,6 @@ public struct ContextPanelReading: Hashable, Sendable {
             + riskiest.position.direction.rawValue
         figure = NumberFormat.riskPercent(riskiest.risk.distanceToLiquidation)
         state = riskiest.assessment.state
-        label = riskiest.assessment.label ?? (riskiest.assessment.state == .safe ? "Safe" : nil)
+        label = riskiest.assessment.label ?? (riskiest.assessment.state == .safe ? TicketCopy.noWarning : nil)
     }
 }

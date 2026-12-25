@@ -79,6 +79,11 @@ extension HomeModel {
         markets.first { $0.listing.symbol == symbol }
     }
 
+    /// The day's move of a market, for under a meter that carries no warning: `SOL down 4.80% in 24h`.
+    func dayMove(symbol: String) -> String? {
+        market(symbol: symbol).flatMap { TicketCopy.dayMove(asset: $0.listing.baseAsset, change24h: $0.change24h) }
+    }
+
     /// The leverage last chosen on a market, or that of its open position: what the ticket starts from.
     func lastLeverage(on symbol: String) -> Int? {
         memory.leverage[symbol] ?? account.positions.first { $0.marketSymbol == symbol }?.leverage

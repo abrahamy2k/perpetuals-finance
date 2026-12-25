@@ -26,11 +26,11 @@ final class AddMarginAndConfirmationCopyTests: XCTestCase {
     func testAddMarginChips() throws {
         let doge = try position("demo-doge-long")
         let caution = AddMarginChips.chips(doge, markPrice: .exact("0.2214"), rules: DemoData.rules)
-        XCTAssertEqual(caution.map(\.title), ["Reach Safe"])
+        XCTAssertEqual(caution.map(\.title), ["Clear warning"])
         XCTAssertEqual(caution.map(\.amount), [50])
         let sol = try position("demo-sol-long")
         let danger = AddMarginChips.chips(sol, markPrice: .exact("150.80"), rules: DemoData.rules)
-        XCTAssertEqual(danger.map(\.title), ["Reach Safe", "Leave Danger"])
+        XCTAssertEqual(danger.map(\.title), ["Clear warning", "Leave Danger"])
         XCTAssertEqual(danger.map(\.amount), [67, 13])
         let dogeDanger = AddMarginChips.chips(doge, markPrice: .exact("0.2150"), rules: DemoData.rules)
         XCTAssertEqual(dogeDanger.map(\.amount), [171, 27])

@@ -55,7 +55,7 @@ final class HomeOverviewTests: XCTestCase {
         XCTAssertEqual(HomeOverview.demoPositions(.danger), DemoData.positions)
         let doge2 = try XCTUnwrap(HomeOverview.demoPositions(.danger).first { $0.id == "demo-doge-long" })
         let chips = AddMarginChips.chips(doge2, markPrice: HomeOverview.dangerDOGEMark, rules: DemoData.rules)
-        XCTAssertEqual(chips.map(\.title), ["Reach Safe", "Leave Danger"])
+        XCTAssertEqual(chips.map(\.title), ["Clear warning", "Leave Danger"])
         XCTAssertEqual(chips.map(\.amount), [171, 27])
     }
 

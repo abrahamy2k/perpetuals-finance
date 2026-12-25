@@ -197,6 +197,7 @@ struct OrderTicketView: View {
             OrderResultView(
                 outcome: item.outcome,
                 ended: session.account.closed[item.id],
+                dayMove: session.dayMove(symbol: item.outcome.preview.marketSymbol),
                 done: {
                     outcome = nil
                     finished(item.outcome, item.id, false)

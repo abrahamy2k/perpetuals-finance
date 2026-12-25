@@ -28,14 +28,15 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         let app = launch()
         openDOGE(app)
         app.buttons["position.addMargin"].tap()
-        let chip = app.buttons["addMargin.chip.Reach Safe"]
+        let chip = app.buttons["addMargin.chip.Clear warning"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
-        XCTAssertEqual(chip.label, "Reach Safe $50")
+        XCTAssertEqual(chip.label, "Clear warning $50")
         // Near the capsule's edge, off the text: the whole chip answers, not only its label.
         chip.coordinate(withNormalizedOffset: CGVector(dx: 0.06, dy: 0.5)).tap()
         XCTAssertEqual(app.buttons["addMargin.confirm"].label, "Add $50")
         XCTAssertEqual(
-            app.staticTexts["addMargin.safeRule"].label, "Safe needs at least 5.5% to liquidation and under 45% lost")
+            app.staticTexts["addMargin.safeRule"].label,
+            "To clear the warning: at least 5.5% to liquidation and under 45% lost")
         keepScreenshot(named: "positions-add-margin-reach-safe")
         app.buttons["addMargin.confirm"].tap()
         // The sheet shows the Added result with the room coming back.
@@ -55,7 +56,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         let app = launch(["-order-answer", "rejected"])
         openDOGE(app)
         app.buttons["position.addMargin"].tap()
-        app.buttons["addMargin.chip.Reach Safe"].tap()
+        app.buttons["addMargin.chip.Clear warning"].tap()
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.staticTexts["addMargin.message"].waitForExistence(timeout: 5))
         XCTAssertEqual(app.staticTexts["addMargin.message"].label, "Not added. Nothing was charged.")
@@ -126,7 +127,7 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         keepScreenshot(named: "wallet-reserved-for-orders")
     }
 
-    /// Danger DOGE at $0.2150. Reach Safe first, Leave Danger second, none selected on open;
+    /// Danger DOGE at $0.2150. Clear warning first, Leave Danger second, none selected on open;
     /// the card keeps the phrase whole and the State row keeps Caution's threshold.
     @MainActor
     func testDangerChipsOrderAndPreview() {
@@ -135,10 +136,10 @@ final class AddMarginCloseAndNoticesTests: XCTestCase {
         app.buttons["positions.row.DOGE"].tap()
         XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
         app.buttons["position.addMargin"].tap()
-        let reachSafe = app.buttons["addMargin.chip.Reach Safe"]
+        let reachSafe = app.buttons["addMargin.chip.Clear warning"]
         let leaveDanger = app.buttons["addMargin.chip.Leave Danger"]
         XCTAssertTrue(reachSafe.waitForExistence(timeout: 5))
-        XCTAssertEqual(reachSafe.label, "Reach Safe $171")
+        XCTAssertEqual(reachSafe.label, "Clear warning $171")
         XCTAssertEqual(leaveDanger.label, "Leave Danger $27")
         XCTAssertLessThan(reachSafe.frame.minX, leaveDanger.frame.minX)
         XCTAssertFalse(reachSafe.isSelected)

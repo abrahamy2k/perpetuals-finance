@@ -9,6 +9,8 @@ struct OrderResultView: View {
     let outcome: OrderOutcome
     /// How the position it opened has ended, if it has.
     var ended: ClosedSummary?
+    /// The market's move over a day, shown under the meter while no warning applies.
+    var dayMove: String?
     let done: () -> Void
     let view: () -> Void
 
@@ -20,10 +22,12 @@ struct OrderResultView: View {
     private let timeline: OpenTimeline
 
     init(
-        outcome: OrderOutcome, ended: ClosedSummary? = nil, done: @escaping () -> Void, view: @escaping () -> Void
+        outcome: OrderOutcome, ended: ClosedSummary? = nil, dayMove: String? = nil,
+        done: @escaping () -> Void, view: @escaping () -> Void
     ) {
         self.outcome = outcome
         self.ended = ended
+        self.dayMove = dayMove
         self.done = done
         self.view = view
         timeline = OpenTimeline(distance: outcome.preview.distanceToLiquidation)
@@ -56,13 +60,13 @@ struct OrderResultView: View {
     }
 
     private var distance: some View {
-        DistanceReading(reading: PositionReading(preview: preview), birth: moment)
+        DistanceReading(reading: PositionReading(preview: preview, dayMove: dayMove), birth: moment)
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(
                 "\(NumberFormat.riskPercent(preview.distanceToLiquidation)) to liquidation "
                     + NumberFormat.liquidationAt(preview.liquidationPrice, direction: preview.direction)
             )
-            .accessibilityValue(preview.assessment.label ?? "Safe")
+            .accessibilityValue(preview.assessment.label ?? dayMove ?? TicketCopy.noWarning)
             .accessibilityIdentifier("result.toLiquidation")
     }
 

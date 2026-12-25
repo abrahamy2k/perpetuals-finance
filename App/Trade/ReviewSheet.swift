@@ -139,7 +139,7 @@ struct ReviewSheet: View {
                             label: isLimit ? "Limit price" : "Price", value: NumberFormat.price(preview.entryPrice))
                         FigureRow(label: "Fee", value: NumberFormat.dollars(preview.fee))
                     }
-                    ReviewDistanceCard(reading: reading)
+                    ReviewDistanceCard(reading: reading, dayMove: session?.dayMove(symbol: market.symbol))
                     AutoCloseRows(autoClose: preview.autoClose)
                     notes
                     Text(TicketCopy.riskLine(preview))

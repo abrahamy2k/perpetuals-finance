@@ -63,9 +63,11 @@ struct AutoCloseRows: View {
 /// The distance on an opaque card above the rows.
 struct ReviewDistanceCard: View {
     let reading: LeverageReading
+    /// The market's move over a day, shown while no warning applies.
+    var dayMove: String?
 
     var body: some View {
-        DistanceSheetCard(reading: PositionReading(leverage: reading))
+        DistanceSheetCard(reading: PositionReading(leverage: reading, dayMove: dayMove))
             .accessibilityElement(children: .combine)
             .accessibilityIdentifier("review.card")
     }

@@ -25,7 +25,8 @@ extension RiskAssessment {
 }
 
 /// Add margin chips (flows.md §7): the smallest whole dollar amount whose fresh recompute clears the band of
-/// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Reach Safe: buffer > 55% and distance ≥ 5.5%.
+/// the target state. Leave Danger: buffer ≥ 25% and distance ≥ 2.5%. Clear warning: buffer > 55% and
+/// distance ≥ 5.5%.
 public enum AddMarginChips {
     public struct Chip: Hashable, Sendable {
         public let title: String
@@ -44,13 +45,13 @@ public enum AddMarginChips {
         return chips
     }
 
-    public static let reachSafe = "Reach Safe"
+    public static let reachSafe = "Clear warning"
 
     public static func chips(
         _ position: Position, markPrice: Decimal, rules: TradingRules, riskRule: RiskRule = .standard
     ) -> [Chip] {
         let state = position.snapshot(markPrice: markPrice, rules: rules, riskRule: riskRule).assessment.state
-        // Shown Reach Safe first, Leave Danger second (flows.md §7, v2.4); order is the only emphasis.
+        // Shown Clear warning first, Leave Danger second (flows.md §7, v2.4); order is the only emphasis.
         var chips: [Chip] = []
         if state != .safe,
             let amount = smallest(
@@ -105,8 +106,8 @@ extension TicketCopy {
             : "This opens a second \(base) \(direction.rawValue)."
     }
 
-    /// Safe's rule, shown only under the Add margin preview when Reach Safe is chosen.
-    public static let safeRule = "Safe needs at least 5.5% to liquidation and under 45% lost"
+    /// What clears every warning, shown only under the Add margin preview when Clear warning is chosen.
+    public static let safeRule = "To clear the warning: at least 5.5% to liquidation and under 45% lost"
 
     /// `$27.00 added. Liquidation now $0.2087. PnL in dollars stays the same.`
     public static func marginAdded(amount: Decimal, liquidation: Decimal, direction: Direction) -> String {
@@ -157,7 +158,7 @@ public enum ConfirmationBanner: Hashable, Sendable {
 }
 
 /// The Add margin preview text (flows.md §5 F and §7, v2.4): the card's two lines, then the Leverage and State
-/// rows, then Safe's rule under the card when Reach Safe is chosen.
+/// rows, then the rule under the card when Clear warning is chosen.
 public struct AddMarginPreviewCopy: Hashable, Sendable {
     /// Line 1, `2.9% to liquidation`, never broken inside the phrase.
     public let distanceLine: String
@@ -167,12 +168,12 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
     public let liquidationLine: String
     /// `10X → 8.8X`.
     public let leverageRow: String
-    /// `Danger → Caution · under 5%`: row labels, so Caution keeps its threshold; Safe is the plain word.
+    /// `Danger → Caution · under 5%`: row labels, so Caution keeps its threshold; with none it reads `No warning`.
     public let stateRow: String
     /// The two halves of the State row, each drawn in its own state's style (Danger keeps triangle and colour).
     public let stateBefore: String
     public let stateAfter: String
-    /// Safe's rule, only with Reach Safe chosen.
+    /// What clears every warning, only with Clear warning chosen.
     public let safeRule: String?
 
     public init(_ result: AddMarginResult, reachSafeChosen: Bool) {
@@ -186,8 +187,8 @@ public struct AddMarginPreviewCopy: Hashable, Sendable {
         leverageRow =
             NumberFormat.effectiveLeverage(result.before.effectiveLeverage) + " \u{2192} "
             + NumberFormat.effectiveLeverage(after.effectiveLeverage)
-        stateBefore = result.before.assessment.rowLabel ?? "Safe"
-        stateAfter = after.assessment.rowLabel ?? "Safe"
+        stateBefore = result.before.assessment.rowLabel ?? TicketCopy.noWarning
+        stateAfter = after.assessment.rowLabel ?? TicketCopy.noWarning
         stateRow = stateBefore + " \u{2192} " + stateAfter
         safeRule = reachSafeChosen ? TicketCopy.safeRule : nil
     }
@@ -231,6 +232,8 @@ public struct AddMarginResultCopy: Hashable, Sendable {
         liquidationRow =
             NumberFormat.liquidationRow(before.liquidationPrice, direction: before.position.direction) + " \u{2192} "
             + NumberFormat.liquidationRow(after.liquidationPrice, direction: after.position.direction)
-        stateRow = (before.assessment.rowLabel ?? "Safe") + " \u{2192} " + (after.assessment.rowLabel ?? "Safe")
+        stateRow =
+            (before.assessment.rowLabel ?? TicketCopy.noWarning) + " \u{2192} "
+            + (after.assessment.rowLabel ?? TicketCopy.noWarning)
     }
 }

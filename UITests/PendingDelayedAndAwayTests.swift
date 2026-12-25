@@ -86,7 +86,7 @@ final class PendingDelayedAndAwayTests: XCTestCase {
         app.buttons["Positions"].tap()
         app.buttons["positions.row.DOGE"].tap()
         app.buttons["position.addMargin"].tap()
-        app.buttons["addMargin.chip.Reach Safe"].tap()
+        app.buttons["addMargin.chip.Clear warning"].tap()
         app.buttons["addMargin.confirm"].tap()
         XCTAssertTrue(app.descendants(matching: .any)["position.closed"].waitForExistence(timeout: 45))
         let banner = app.buttons["banner"]

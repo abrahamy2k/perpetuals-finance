@@ -3,7 +3,7 @@ import Foundation
 @testable import TradingCore
 
 extension VectorRunner {
-    /// Add margin chips: Leave Danger and Reach Safe amounts.
+    /// Add margin chips: Leave Danger and Clear warning amounts.
     func runAddMarginChips() {
         for item in vectors["addMarginChips"].array {
             let id = item["id"].text
@@ -18,7 +18,7 @@ extension VectorRunner {
             expect(
                 name(position.snapshot(markPrice: mark, rules: rules).assessment.state), expected["state"].text,
                 "\(id) state")
-            for (key, title) in [("leaveDanger", "Leave Danger"), ("reachSafe", "Reach Safe")] {
+            for (key, title) in [("leaveDanger", "Leave Danger"), ("reachSafe", "Clear warning")] {
                 let chip = chips.first { $0.title == title }
                 if expected[key].isNull {
                     expect(chip == nil, true, "\(id) \(key) absent")

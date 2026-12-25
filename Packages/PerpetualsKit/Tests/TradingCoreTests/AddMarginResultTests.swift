@@ -14,7 +14,7 @@ final class AddMarginResultTests: XCTestCase {
         XCTAssertEqual(copy.changeLine, "4.3% \u{2192} 6.9% to liquidation")
         XCTAssertEqual(copy.headline, "$50.00 added. Liquidation now $0.2060.")
         XCTAssertEqual(copy.note, "PnL in dollars stays the same.")
-        XCTAssertEqual(copy.stateRow, "Caution \u{00B7} under 5% \u{2192} Safe")
+        XCTAssertEqual(copy.stateRow, "Caution \u{00B7} under 5% \u{2192} No warning")
         XCTAssertEqual(before.assessment.state, .caution)
         XCTAssertEqual(after.assessment.state, .safe)
     }

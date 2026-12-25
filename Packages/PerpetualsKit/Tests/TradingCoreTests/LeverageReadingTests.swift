@@ -12,7 +12,7 @@ final class LeverageReadingTests: XCTestCase {
             market: try market("SOL-USD"), direction: .long, leverage: 5, margin: 70, rules: DemoData.rules
         )
         XCTAssertEqual(reading.ticketLine, "19.5% to liquidation at $150.55")
-        XCTAssertEqual(reading.stateWord, "Safe")
+        XCTAssertEqual(reading.stateWord, "No warning")
         XCTAssertNil(reading.reasonText)
         XCTAssertEqual(reading.sizeText, "Size $350.00")
         XCTAssertEqual(reading.accessibilityValue, "5X. Liquidation price $150.55, 19.5% below.")
@@ -65,6 +65,14 @@ final class LeverageReadingTests: XCTestCase {
     func testChipsStopAtTheMarket() {
         XCTAssertEqual(LeverageReading.chips(maximum: 25).map(\.leverage), [1, 2, 5, 10, 25])
         XCTAssertEqual(LeverageReading.chips(maximum: 5).map(\.leverage), [1, 2, 5])
+    }
+
+    /// The day's move reads with its direction, to two decimals, and says nothing without a previous price.
+    func testDayMove() {
+        XCTAssertEqual(TicketCopy.dayMove(asset: "SOL", change24h: Decimal(string: "-0.048")), "SOL down 4.80% in 24h")
+        XCTAssertEqual(TicketCopy.dayMove(asset: "BTC", change24h: Decimal(string: "0.0018")), "BTC up 0.18% in 24h")
+        XCTAssertEqual(TicketCopy.dayMove(asset: "ETH", change24h: 0), "ETH flat in 24h")
+        XCTAssertNil(TicketCopy.dayMove(asset: "DOGE", change24h: nil))
     }
 
     func testTicketCopy() {

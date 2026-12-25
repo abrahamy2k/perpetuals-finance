@@ -114,7 +114,7 @@ struct PositionDetailView: View {
 
     private func content(_ snapshot: PositionSnapshot, market: LiveMarket) -> some View {
         let position = snapshot.position
-        let reading = PositionReading(snapshot: snapshot)
+        let reading = PositionReading(snapshot: snapshot, dayMove: model.dayMove(symbol: position.marketSymbol))
         return VStack(spacing: 0) {
             ScrollView {
                 VStack(alignment: .leading, spacing: Spacing.s24) {

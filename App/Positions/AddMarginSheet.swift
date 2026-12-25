@@ -99,7 +99,8 @@ struct AddMarginSheet: View {
                     // The position now; a valid amount steps it to where it would leave it (design-system.md §18.1).
                     AfterCard(
                         now: position.snapshot(markPrice: markPrice, rules: rules),
-                        result: validResult, reachSafeChosen: chosenChip?.title == AddMarginChips.reachSafe)
+                        result: validResult, reachSafeChosen: chosenChip?.title == AddMarginChips.reachSafe,
+                        dayMove: session?.dayMove(symbol: position.marketSymbol))
                 }
             }
             if let note { InlineNote(text: note, identifier: "addMargin.message") }
@@ -262,6 +263,8 @@ private struct AfterCard: View {
     let result: AddMarginResult?
     /// Safe's rule shows under the card when Reach Safe is chosen.
     var reachSafeChosen = false
+    /// The market's move over a day, shown under the meter while no warning applies.
+    var dayMove: String?
 
     /// "2.9% to liquidation. Caution, under 5% to liquidation. Liquidation price $0.2087."
     static func spoken(_ distance: String, label: String?, liquidation: String) -> String {
@@ -272,7 +275,7 @@ private struct AfterCard: View {
 
     var body: some View {
         let shown = result?.after ?? now
-        let reading = PositionReading(snapshot: shown)
+        let reading = PositionReading(snapshot: shown, dayMove: dayMove)
         let label = shown.assessment.label
         let liquidation =
             NumberFormat.liquidationSentence(shown.liquidationPrice, direction: now.position.direction)

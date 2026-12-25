@@ -106,8 +106,8 @@ final class RewardsAndScrollTests: XCTestCase {
         keepScreenshot(named: "position-detail-scrolled")
     }
 
-    /// Add margin from Danger to Safe, at a pace that can be watched: CI records the Simulator while this runs, to see
-    /// the sheet resize when Reach Safe is chosen, the change to the result and the figure's step.
+    /// Add margin from Danger to no warning, at a pace that can be watched: CI records the Simulator while this runs,
+    /// to see the sheet resize when Clear warning is chosen, the change to the result and the figure's step.
     @MainActor
     func testAddMarginFromDangerToSafe() {
         let app = launch(state: "danger")
@@ -115,7 +115,7 @@ final class RewardsAndScrollTests: XCTestCase {
         app.buttons["positions.row.DOGE"].tap()
         XCTAssertTrue(app.buttons["position.addMargin"].waitForExistence(timeout: 5))
         app.buttons["position.addMargin"].tap()
-        let chip = app.buttons["addMargin.chip.Reach Safe"]
+        let chip = app.buttons["addMargin.chip.Clear warning"]
         XCTAssertTrue(chip.waitForExistence(timeout: 5))
         sleep(1)
         chip.tap()
